@@ -1609,8 +1609,27 @@
         btn.disabled = false;
         return;
       }
+      // A slow close may succeed on GAS after the browser loses its response.
+      // Do not allow an unsafe second "close" without verifying the event.
+      btn.textContent='⏳ Сохраняем архив, балансы и ачивки…';
+      err.textContent='Завершение может занять несколько минут. Не закрывайте вкладку и не нажимайте кнопку повторно.';
       const r = await api.post('adminArchive', body());
       if (!r.ok) {
+        const uncertain=r.error&&['TIMEOUT','NETWORK'].includes(r.error.code);
+        if(uncertain){
+          err.textContent='Ответ не получен. Проверяем фактическое состояние эфира №'+cur+'…';
+          const status=await api.post('adminState',{password:A.pw});
+          if(status&&status.ok&&String(status.event&&status.event.number)!==String(cur)){
+            A.players=null;
+            setState(status);closeModal();renderTab();
+            toast('✅ Эфир №'+cur+' завершён. Новый эфир №'+String(status.event.number)+'. Ответ о закрытии задержался.','',14000);
+            return;
+          }
+          err.textContent='Не удалось подтвердить результат закрытия. Не нажимайте завершение повторно, пока не проверите архив №'+cur+' и номер текущего эфира. Обновите админку после завершения операции.';
+          btn.textContent='⚠ Проверьте статус перед повторным закрытием';
+          btn.disabled=true;
+          return;
+        }
         err.textContent = r.error.message;
         if(r.error&&r.error.code==='ACH_BACKLOG'){
           reset(); await checkAch();

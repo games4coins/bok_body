@@ -220,7 +220,13 @@
     // Network requests must not leave a mobile browser on "Загрузка…" indefinitely.
     // A timed-out mutation may still finish on GAS: never retry writes automatically.
     const controller=typeof AbortController==='function'?new AbortController():null;
-    const deadline=setTimeout(()=>{if(controller)controller.abort();},method==='GET'?18000:35000);
+    // Archive creation and achievement reconciliation can take substantially
+    // longer than an ordinary write. Aborting at 35 s only hides its result.
+    const timeoutMs=method==='GET'?25000:
+      action==='adminArchive'?180000:
+      (action==='adminAchSync'||action==='adminUndoClose')?120000:
+      (action==='adminState'||action==='adminPlayers')?65000:50000;
+    const deadline=setTimeout(()=>{if(controller)controller.abort();},timeoutMs);
     try {
       let r;
       if (method === 'GET') r = await fetch(CFG.API_URL + '?' + new URLSearchParams(payload || {}),controller?{signal:controller.signal}:{});
