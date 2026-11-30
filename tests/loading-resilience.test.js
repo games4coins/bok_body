@@ -9,7 +9,9 @@ const html=fs.readFileSync('index.html','utf8');
 const admin=fs.readFileSync('admin.html','utf8');
 
 // GET should terminate rather than indefinitely showing a blank/loading screen.
-assert(common.includes("method==='GET'?18000:35000"),'GET/POST deadlines missing');
+assert(common.includes("action==='adminArchive'?180000"),'Archive needs its own long timeout');
+assert(common.includes("action==='adminAchSync'||action==='adminUndoClose'"),'Achievement operations need longer timeout');
+assert(common.includes("method==='GET'?25000"),'GET timeout missing');
 assert(common.includes('AbortController'),'AbortController timeout missing');
 assert(common.includes("clearTimeout(deadline)"),'Request timers leak');
 assert(common.includes("Операция могла выполниться"),'Ambiguous mutation warning missing');
