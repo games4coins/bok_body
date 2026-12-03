@@ -357,92 +357,167 @@
 
   // Friend booking stays inside the authenticated cabinet. The backend
   // authoritatively verifies the VK token and credits tickets to the recipient.
+  // The friend action belongs to the verified account, not to the current
+  // booking phase: never remove the button when an event closes or pauses.
+  // GAS remains authoritative for available tickets and recipient ownership.
   function friendBookingPanel(players,actor){
-    const root=h('section',{class:'bok-cab-panel bok-friend-panel'});
-    const toggle=h('button',{type:'button',class:'btn btn-soft btn-block'},'💌 Забронировать за подругу');
+    const toggle=h('button',{type:'button',class:'bok-friend-action','aria-expanded':'false'},
+      h('span',{class:'bok-friend-action-symbol','aria-hidden':'true'},'💌'),
+      h('span',{class:'bok-friend-action-copy'},
+        h('strong',null,'Бронь за подругу'),
+        h('small',null,'Выбрать участницу и номерки, не выходя из кабинета')),
+      h('span',{class:'bok-friend-action-arrow','aria-hidden':'true'},'⌄'));
     const body=h('div',{class:'bok-friend-form hidden'});
-    let checked=false,recipient=null,busy=false;
-    const search=h('input',{class:'input',type:'search',placeholder:'Имя подруги или ссылка vk.com/id…',autocomplete:'off'});
-    const results=h('div',{class:'bok-friend-results'});
-    const selection=h('p',{class:'hint'},'Выберите участницу из базы либо вставьте ссылку на её профиль ВК.');
-    const slots=h('div',{class:'bok-friend-slots'});
-    const count=h('p',{class:'hint'},'Выберите свободные номерки.');
-    const error=h('p',{class:'msg err',role:'alert'});
-    const send=h('button',{type:'button',class:'btn btn-primary btn-block',disabled:true},'Забронировать за подругу');
+    let checked=false,recipient=null,busy=false,loading=false;
     const chosen=new Set();
-    const free=()=>S.st&&Array.isArray(S.st.tickets)?S.st.tickets:[];
-    const actorKey=String(actor.key||'');
+    const search=h('input',{class:'input bok-friend-search',type:'search',
+      placeholder:'Имя подруги или ссылка на VK',autocomplete:'off','aria-label':'Поиск подруги'});
+    const results=h('div',{class:'bok-friend-results'});
+    const selection=h('div',{class:'bok-friend-recipient'},
+      '👤 Выберите участницу из базы или вставьте ссылку ВК');
+    const slots=h('div',{class:'bok-friend-slots',role:'group','aria-label':'Номерки для подруги'});
+    const count=h('div',{class:'bok-friend-count',role:'status','aria-live':'polite'});
+    const error=h('p',{class:'msg err bok-friend-error',role:'alert'});
+    const send=h('button',{type:'button',class:'btn btn-primary btn-block bok-friend-submit',disabled:true},
+      'Забронировать за подругу');
+    const subtitle=h('p',{class:'bok-friend-hint'},
+      'Номерки зачисляются подруге, а подтверждённая бронь учитывается для вашей ачивки.');
+    const status=h('div',{class:'bok-friend-status'});
+    const legend=h('div',{class:'bok-friend-legend'},
+      h('span',null,h('i',{class:'bok-friend-dot bok-friend-dot-free'}),'Свободно'),
+      h('span',null,h('i',{class:'bok-friend-dot bok-friend-dot-selected'}),'Выбрано'),
+      h('span',null,h('i',{class:'bok-friend-dot bok-friend-dot-taken'}),'Занято'));
+    const totalTitle=h('h4',{class:'bok-friend-grid-title'},'🎟 Выберите номерки');
+    const normalizeUrl=x=>String(x||'').trim().toLowerCase().replace(/^https?:\\/\\//,'').replace(/^www\\./,'').replace(/\\/$/,'');
+    const actorUrl=normalizeUrl(actor.url);
+    const isBookable=()=>!!(S.st&&S.st.open&&!S.st.paused);
+    const ticketList=()=>S.st&&Array.isArray(S.st.tickets)?S.st.tickets:[];
+    const maxAllowed=()=>{
+      const lim=S.st&&S.st.limits;
+      const n=Number(lim&&lim.pending);
+      return Number.isInteger(n)&&n>0?n:Infinity;
+    };
     function redraw(){
-      fill(slots,...free().map((state,i)=>{
-        const n=i+1,ok=state==='f',sel=chosen.has(n);
-        return h('button',{type:'button',class:'bok-friend-number'+(sel?' selected':''),
-          disabled:!ok||busy,'aria-pressed':String(sel),title:'Номерок №'+n,
-          onclick:()=>{if(sel)chosen.delete(n);else chosen.add(n);redraw();}},String(n));
+      const states=ticketList(),ready=isBookable();
+      chosen.forEach(n=>{if(!ready||states[n-1]!=='f')chosen.delete(n);});
+      const remaining=states.filter(x=>x==='f').length;
+      const total=states.length;
+      const cap=maxAllowed();
+      fill(slots,...states.map((t,i)=>{
+        const n=i+1,sel=chosen.has(n),free=t==='f',clickable=free&&ready&&!busy;
+        const klass=sel?'is-selected':free?'is-free':'is-taken';
+        return h('button',{
+          type:'button',class:'bok-friend-number '+klass,
+          disabled:!clickable,
+          'aria-label':'Номерок '+n+' — '+(sel?'выбран':free?'свободен':'занят'),
+          'aria-pressed':String(sel),
+          title:'Номерок №'+n+(sel?' · выбран':free?' · свободен':' · занят'),
+          onclick:()=>{
+            if(!isBookable())return;
+            if(sel)chosen.delete(n);
+            else if(chosen.size>=cap){
+              toast('Лимит номерков на одну бронь: '+cap,'bad');return;
+            }else chosen.add(n);
+            redraw();
+          }
+        },h('span',null,String(n)),sel?h('span',{class:'bok-friend-selected-mark','aria-hidden':'true'},'✓'):null);
       }));
-      count.textContent='Выбрано: '+chosen.size+' · свободные номерки показаны светлым цветом';
-      send.disabled=busy||!chosen.size||!recipient;
+      const amount=chosen.size;
+      count.textContent=amount?'Выбрано: '+amount+' · №'+Array.from(chosen).sort((a,b)=>a-b).join(', '):
+        'Выбрано: 0 · доступно '+remaining+' из '+total;
+      send.disabled=busy||!ready||!amount||!recipient;
+      if(!ready){
+        status.textContent=S.st&&S.st.paused?'⏸ Сейчас технический перерыв. Бронь за подругу появится после возобновления.':
+          '🔒 Бронирование закрыто. Кнопка останется в кабинете до следующего открытия.';
+        slots.classList.add('is-unavailable');
+      }else{
+        status.textContent='● Бронирование открыто · '+remaining+' свободных номерков';
+        slots.classList.remove('is-unavailable');
+      }
+      totalTitle.textContent='🎟 Номерки · '+total+' мест';
     }
     function choose(p){
-      if(!p.url){error.textContent='У участницы нет ссылки ВК. Выберите другую карточку или вставьте ссылку.';return;}
-      if(String(p.url)===String(actor.url)){error.textContent='Для себя используйте обычное бронирование.';return;}
-      recipient={vkUrl:p.url,name:p.name};
+      const url=String(p.url||'').trim();
+      if(!url){error.textContent='Нет ссылки ВК. Выберите другую участницу или вставьте ссылку.';return;}
+      if(normalizeUrl(url)===actorUrl){error.textContent='Для себя используйте обычную бронь.';return;}
+      recipient={vkUrl:url,name:p.name};
       search.value=p.name;error.textContent='';
-      fill(results);selection.textContent='Номерки будут записаны на '+p.name+'.';
+      fill(results);
+      selection.textContent='💝 Номерки получит '+p.name;
       redraw();
     }
     search.addEventListener('input',()=>{
-      recipient=null;send.disabled=true;
+      recipient=null;send.disabled=true;error.textContent='';
       const value=search.value.trim();
-      selection.textContent='Выберите участницу из результатов или укажите ссылку VK.';
+      selection.textContent='👤 Выберите участницу из списка или укажите ссылку VK';
       const matched=value.length>=2&&window.BokPlayerSearch
-        ?window.BokPlayerSearch.filter(players,value,12).filter(p=>p.url&&String(p.url)!==String(actor.url)):[];
-      fill(results,...matched.map(p=>h('button',{type:'button',class:'btn btn-soft btn-sm',onclick:()=>choose(p)},p.name+' · '+(p.url||''))));
-      const urlHost=value.toLowerCase().replace(/^https?:\/\//i,'').replace(/^www\./i,'');
-      if(urlHost.startsWith('vk.com/')||urlHost.startsWith('vk.ru/')){
+        ?window.BokPlayerSearch.filter(players,value,12).filter(p=>p.url&&normalizeUrl(p.url)!==actorUrl):[];
+      fill(results,...matched.map(p=>h('button',{type:'button',class:'bok-friend-search-result',
+        onclick:()=>choose(p)},h('strong',null,String(p.name||'Участница')),
+        h('small',null,String(p.url||'')))));
+      const host=normalizeUrl(value);
+      if(host.startsWith('vk.com/')||host.startsWith('vk.ru/')){
+        if(host===actorUrl){error.textContent='Для себя используйте обычную бронь.';return;}
         recipient={vkUrl:value,name:'По ссылке ВК'};
-        selection.textContent='Получатель по ссылке '+value+'. Сервер проверит профиль ВК.';
+        selection.textContent='💝 Получатель по ссылке: '+value;
         redraw();
       }
     });
     send.addEventListener('click',async()=>{
-      if(busy||!recipient||!chosen.size)return;
+      if(busy||!recipient||!chosen.size||!isBookable())return;
       const nums=Array.from(chosen).sort((a,b)=>a-b);
-      if(!window.confirm('Оформить '+nums.length+' номерков за подругу? Накопления и участие получит подруга, а вам засчитается подтверждённая бронь для ачивки.'))return;
-      busy=true;send.disabled=true;error.textContent='';
+      if(!window.confirm('Оформить '+nums.length+' номерков за '+recipient.name+'? Номерки и накопления будут принадлежать подруге.'))return;
+      busy=true;redraw();error.textContent='';
+      send.textContent='⏳ Создаём бронь…';
       try{
         const token=await window.BokVK.ensureToken();
-        if(!token){error.textContent='Нужно обновить вход через VK ID.';return;}
-        const request={clientId:CLIENT,vkAccessToken:token,friendBooking:true,numbers:nums};
-        if(recipient.playerKey)request.playerKey=recipient.playerKey;
-        else request.vkUrl=recipient.vkUrl;
-        const r=await api.post('book',request);
-        if(!r||!r.ok){error.textContent=(r&&r.error&&r.error.message)||'Бронь не создана';return;}
+        if(!token){error.textContent='Сессия VK ID истекла. Войдите повторно.';return;}
+        if(!isBookable()){error.textContent='Приём броней уже закрыт. Обновите кабинет.';return;}
+        const r=await api.post('book',{clientId:CLIENT,vkAccessToken:token,
+          friendBooking:true,numbers:nums,vkUrl:recipient.vkUrl});
+        if(!r||!r.ok){
+          error.textContent=(r&&r.error&&r.error.message)||'Не удалось получить подтверждение. Проверьте бронь перед повтором.';
+          return;
+        }
         chosen.clear();
         const b=r.booking;
-        fill(body,h('h4',null,'✅ Бронь за подругу создана'),
-          h('p',{class:'lead'},'Бронь '+b.code+' · номерки '+b.numbers.join(', ')),
-          h('p',{class:'hint'},'Эта бронь принадлежит подруге. Для учёта ачивки организатор должен подтвердить оплату.'),
+        fill(body,h('div',{class:'bok-friend-success'},h('h4',null,'✅ Бронь за подругу создана'),
+          h('p',{class:'lead'},'Бронь '+b.code+' · №'+b.numbers.join(', №')),
+          h('p',{class:'hint'},'Подарок и накопления закреплены за подругой. Ачивка засчитывается после подтверждения оплаты и закрытия эфира.'),
           payBlock(b.numbers),commentBlock(b.numbers),
           h('button',{type:'button',class:'btn btn-primary btn-block',onclick:async()=>{
             const x=await api.post('markPaid',{clientId:CLIENT,code:b.code});
             if(x&&x.ok){toast('Заявка об оплате отправлена администратору');refresh(false);}
             else toast(x&&x.error&&x.error.message||'Не удалось отправить подтверждение','bad');
           }},'Я оставил(а) комментарий со скриншотом'),
-          h('button',{type:'button',class:'btn btn-soft btn-block',onclick:()=>{body.classList.add('hidden');}},'Вернуться в кабинет'));
+          h('button',{type:'button',class:'btn btn-soft btn-block',onclick:()=>{
+            body.classList.add('hidden');toggle.setAttribute('aria-expanded','false');
+          }},'Вернуться в кабинет')));
         refresh(false);
-      }finally{busy=false;send.disabled=false;}
+      }catch(e){
+        error.textContent='Связь с сервером прервалась. Проверьте, не появилась ли бронь, прежде чем повторять запрос.';
+      }finally{busy=false;send.textContent='Забронировать за подругу';if(!body.querySelector('.bok-friend-success'))redraw();}
     });
     toggle.addEventListener('click',async()=>{
-      if(!body.classList.contains('hidden')){body.classList.add('hidden');return;}
-      body.classList.remove('hidden');
-      if(!checked){
-        selection.textContent='Проверяем поддержку бронирования за подругу…';
+      const opening=body.classList.contains('hidden');
+      body.classList.toggle('hidden',!opening);
+      toggle.setAttribute('aria-expanded',String(opening));
+      if(!opening||checked||loading)return;
+      loading=true;
+      fill(body,h('p',{class:'bok-friend-hint'},'Проверяем доступность брони за подругу…'));
+      try{
         const x=await api.post('friendBookingCapability',{});
-        checked=!!(x&&x.ok&&x.enabled===true);
-        if(!checked){fill(body,h('p',{class:'msg err'},'Сервер ещё не обновлён для безопасной брони за подругу. Дождитесь обновления GAS.'));return;}
-        fill(body,search,results,selection,h('h4',null,'Выберите номерки'),slots,count,error,send);
+        if(!x||!x.ok||x.enabled!==true){
+          fill(body,h('p',{class:'msg err'},'Сервер не поддерживает эту функцию. Проверьте обновление GAS.'));
+          return;
+        }
+        checked=true;
+        fill(body,subtitle,status,h('label',{class:'bok-friend-search-label'},'Кому бронируем?'),
+          search,results,selection,totalTitle,legend,slots,count,error,send);
         redraw();
-      }
+      }catch(e){
+        fill(body,h('p',{class:'msg err'},'Не удалось связаться с сервером. Закройте и снова откройте этот раздел.'));
+      }finally{loading=false;}
     });
     return h('section',{class:'bok-cab-panel bok-friend-panel'},toggle,body);
   }
@@ -1346,7 +1421,7 @@
               (identity.restored?'VK ID · вход сохранён на устройстве':'VK ID · вход выполнен'):
               'Публичная карточка · без авторизации'))),
         stats,
-        authenticated&&S.st&&S.st.open&&!S.st.paused?friendBookingPanel(players,privatePlayer):null,
+        authenticated&&privatePlayer?friendBookingPanel(players,privatePlayer):null,
         p.frozen?h('p',{class:'msg bok-cab-freeze-note'},left===null?
           '❄ Бессрочная заморозка по старым правилам':
           '❄ До бесплатной разморозки осталось '+left+' дн.'):null,
