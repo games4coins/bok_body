@@ -1822,6 +1822,65 @@
       body,migration);
   }
 
+  function bokExchangeAdminPanel(){
+    const host=h('div',{class:'bok-x-admin-inner'});
+    const panel=h('details',{class:'bok-friend-admin bok-x-admin'},
+      h('summary',null,'🔁 BOK Exchange · Курсы, остатки и сделки'),host);
+    let opened=false,busy=false;
+    const refresh=async()=>{
+      if(busy)return;
+      busy=true;fill(host,h('p',{class:'hint'},'Загружаем настройки и предложения…'));
+      const data=await act('adminBokXState');
+      busy=false;
+      if(!data){fill(host,h('p',{class:'msg err'},'Серверная часть биржи не активирована. Проверьте развёртывание GAS.'));return;}
+      const toggle=h('button',{class:'btn '+(data.enabled?'btn-danger':'btn-primary')+' btn-block',
+        onclick:async()=>{
+          if(!confirm((data.enabled?'Отключить':'Включить')+' биржу BOK Exchange?'))return;
+          if(await act('adminBokXEnable',{enabled:!data.enabled}))refresh();
+        }},data.enabled?'⛔ Приостановить биржу':'✅ Включить биржу после настройки курсов');
+      const rates=(data.rates||[]).map(item=>{
+        const bc=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.bc||0),'aria-label':'Курс BC'});
+        const stock=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.stock||0),'aria-label':'Остаток мастерской'});
+        const active=h('input',{type:'checkbox',checked:!!item.active});
+        const save=h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
+          const r=await act('adminBokXRate',{id:item.id,bc:Number(bc.value),stock:Number(stock.value),active:active.checked});
+          if(r)toast('Курс и остаток обновлены');
+        }},'Сохранить');
+        return h('div',{class:'bok-x-admin-rate'},
+          h('b',null,item.title),
+          h('label',null,'BC',bc),h('label',null,'В наличии',stock),
+          h('label',{class:'sw'},active,' Доступен'),save);
+      });
+      const offers=(data.offers||[]).map(o=>{
+        const label=o.type==='SHOP'?'🏪 Обмен с мастерской':'🔁 Между участниками';
+        const proposed=o.titles.join(', ');
+        const target=o.type==='SHOP'?(data.rates||[]).find(r=>r.id===o.target):
+          null;
+        return h('div',{class:'bok-x-admin-offer'},
+          h('b',null,label+' · '+o.actorName),
+          h('p',{class:'hint'},'Отдаёт: '+proposed+
+            (target?' · Получает: '+target.title:'')+' · '+o.status),
+          h('div',{class:'bok-x-actions'},
+            o.status!=='FINALIZING'?h('button',{class:'btn btn-primary btn-sm',onclick:async()=>{
+              if(!confirm('Проверьте склад и обе стороны. Завершить обмен '+o.id+'? Операция необратима без ручной сверки.'))return;
+              const r=await act('adminBokXSettle',{id:o.id});
+              if(r){toast('Обмен завершён');refresh();}
+            }},'Подтвердить и провести'):null,
+            o.status!=='FINALIZING'?h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
+              if(!confirm('Отклонить заявку?'))return;
+              if(await act('adminBokXReject',{id:o.id}))refresh();
+            }},'Отклонить'):h('p',{class:'msg err'},'Частичная операция. Требуется ручная сверка журнала; повтор заблокирован.')));
+      });
+      fill(host,h('p',{class:'hint'},'BC — справочная оценка, не деньги. Значения и остатки задаются вручную. До включения биржи обмены недоступны.'),
+        toggle,h('h4',null,'Каталог и курсы BOK Coins'),
+        ...rates,h('h4',null,'Предложения на подтверждение · '+offers.length),
+        ...(offers.length?offers:[h('p',{class:'hint'},'Ожидающих сделок нет')]),
+        h('button',{class:'btn btn-soft btn-block',onclick:refresh},'↻ Обновить заявки'));
+    };
+    panel.addEventListener('toggle',()=>{if(panel.open&&!opened){opened=true;refresh();}});
+    return panel;
+  }
+
   function giftsView() {
     const body=h('div'),catalogBox=h('div'),suggestions=h('div');
     const player=h('input',{class:'input',placeholder:'Имя или ссылка ВК'});
@@ -1876,7 +1935,8 @@
     const add=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{if(!chosen)return toast('Выберите участника из подсказок','bad');if(!catalogSelect.value)return toast('Выберите подарок','bad');const r=await act('adminGiftAdd',{key:chosen.key,catalogId:catalogSelect.value,event:event.value});if(r){last=r.gifts;focusedKey=chosen.key;expanded.add(chosen.key);renderList();toast('Подарок назначен');}}},'Назначить подарок');
     refresh();return h('section',{class:'card'},h('h2',null,'🎁 Подарки участников'),h('p',{class:'hint'},'Нажмите на имя, чтобы увидеть все подарки участника. Получение подтверждается вручную.'),
       h('div',{class:'gift-assignment'},h('h3',null,'Назначить подарок'),player,suggestions,catalogSelect,event,add),h('h3',null,'Участники с подарками'),body,
-      h('details',{class:'gift-catalog-panel'},h('summary',null,'⚙ Управление каталогом подарков'),catalogBox));
+      h('details',{class:'gift-catalog-panel'},h('summary',null,'⚙ Управление каталогом подарков'),catalogBox),
+      bokExchangeAdminPanel());
   }
 
   function playersView() {
