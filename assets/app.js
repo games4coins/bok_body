@@ -503,6 +503,13 @@
       body.classList.toggle('hidden',!opening);
       toggle.setAttribute('aria-expanded',String(opening));
       if(!opening||checked||loading)return;
+      // When booking is closed, show status immediately without a slow GAS call.
+      if(!isBookable()){
+        fill(body,subtitle,status,h('p',{class:'bok-friend-hint'},
+          'Кнопка остаётся в кабинете. Выбор номерков появится после открытия бронирования.'));
+        redraw();
+        return;
+      }
       loading=true;
       fill(body,h('p',{class:'bok-friend-hint'},'Проверяем доступность брони за подругу…'));
       try{
@@ -580,7 +587,11 @@
     const select=async p=>{
       store('nomerok_cabinet',p.url||p.name);
       const left=p.freezeTo?Math.max(0,Math.ceil((p.freezeTo-Date.now())/86400000)):null;
-      const authenticated=!!(verifiedSession&&verifiedSession.ok&&verifiedSession.verified&&verifiedSession.player&&verifiedSession.player.url===p.url);
+      // VK profile links may be vk.com / vk.ru, have www, or a trailing slash.
+      // Only the server-verified account may unlock private controls.
+      const verifiedUrl=verifiedSession&&verifiedSession.player&&verifiedSession.player.url;
+      const authenticated=!!(verifiedSession&&verifiedSession.ok&&verifiedSession.verified&&
+        verifiedUrl&&p.url&&vkSlug(verifiedUrl)===vkSlug(p.url));
       const token=window.BokVK&&window.BokVK.token&&window.BokVK.token();
       const privateData=authenticated&&token?verifiedSession:null;
       const verified=!!(privateData&&privateData.ok&&privateData.verified);
