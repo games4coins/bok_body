@@ -1745,3 +1745,36 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-friend-admin summary{cursor:pointer;font-weight:700}
 .bok-friend-audit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:520px){.bok-friend-slots{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.bok-friend-number{font-size:12px;min-height:36px}.bok-friend-audit-fields{grid-template-columns:1fr}}
+
+
+/* BOK Exchange v1 · Premium Boutique */
+.bok-cab-gift-counts,.bok-x-stats{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.bok-cab-gift-counts span,.bok-x-stats span{background:#f9f0e7;border:1px solid #f0dfcf;border-radius:20px;padding:5px 10px;font-size:12px;color:#70472e}
+.bok-cab-gift-group,.bok-x-group{background:#fffaf5;border:1px solid #ecdcd0;border-radius:12px;margin:8px 0;padding:7px 10px}
+.bok-cab-gift-group>summary,.bok-x-group>summary,.bok-x-more>summary{cursor:pointer;font-weight:700;list-style-position:inside;padding:6px 0}
+.bok-cab-gift-row,.bok-x-line{display:flex;align-items:center;gap:9px;padding:7px 4px;border-top:1px solid #f0e4d7;min-width:0}
+.bok-cab-gift-emoji,.bok-x-glyph{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;background:#f3e5d8;border-radius:9px}
+.bok-cab-gift-copy,.bok-x-item{display:flex;flex:1;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.bok-cab-gift-sub,.bok-x-item small,.bok-x-muted{color:#8a7263;font-size:11px}
+.bok-cab-gift-more,.bok-x-more{padding:2px 4px;color:#844928}
+.bok-x-root{border:1px solid #cfb6a3;background:linear-gradient(145deg,#fffaf6,#f7ebdf);border-radius:16px;padding:11px;overflow:hidden}
+.bok-x-root>summary{cursor:pointer;font-weight:800;line-height:1.5;list-style-position:inside}
+.bok-x-layout{display:grid;gap:12px;margin-top:12px}
+.bok-x-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.bok-x-tabs>.btn{min-width:0;padding:9px 3px;font-size:11px;white-space:normal}
+.bok-x-card{border:1px solid #ead4bf;border-radius:12px;background:#fff;padding:12px;margin-bottom:10px;overflow-wrap:anywhere}
+.bok-x-offer{margin-top:9px}
+.bok-x-offer>summary{cursor:pointer;font-weight:600}
+.bok-x-picker{max-height:250px;overflow:auto;display:grid;gap:4px;margin:8px 0}
+.bok-x-check{display:flex;gap:8px;align-items:center;border:1px solid #f1e5d9;border-radius:9px;padding:7px 9px;font-size:12px}
+.bok-x-check input{width:17px;height:17px;flex:0 0 17px}
+.bok-x-actions{display:flex;flex-wrap:wrap;gap:6px}
+.bok-x-add{border-top:1px solid #ead7c8;margin:12px 0;padding-top:12px;display:grid;gap:8px}
+.bok-x-admin-inner{display:grid;gap:10px;margin-top:14px}
+.bok-x-admin-rate{border:1px solid #ead7c8;border-radius:12px;padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bok-x-admin-rate>b{grid-column:1/-1;font-size:13px}
+.bok-x-admin-rate>label:not(.sw){font-size:12px;color:#8c6650;display:grid;gap:4px}
+.bok-x-admin-rate>.sw{align-self:center}
+.bok-x-admin-rate>.btn{align-self:end}
+.bok-x-admin-offer{padding:12px;border:1px solid #ead7c8;border-radius:12px}
+@media(max-width:430px){.bok-x-tabs>.btn{font-size:10px}.bok-x-admin-rate{grid-template-columns:1fr 1fr}}

@@ -1236,14 +1236,24 @@
               'Определяем выигрыш на сервере. Колесо остановится сразу на настоящем призе.'),
             mute,catalogue,
             h('h4',{class:'bok-wheel-history-heading'},'📦 Мои выигрыши'),
-            ...((data.wins||[]).length?(data.wins||[]).slice().reverse().map(w=>{
-              const prize=(data.prizes||[]).find(p=>String(p.title)===String(w.title));
-              return h('div',{class:'gift-item bok-wheel-history-row'},
-                h('span',{class:'bok-wheel-history-icon','aria-hidden':'true'},prize?bokPrizeIcon(prize):bokPrizeIcon(w)),
-                h('span',{class:'bok-wheel-history-title'},String(w.title||'Приз')),
-                h('span',{class:'bok-wheel-history-status'+(w.status==='ВЫДАН'?' is-issued':' is-pending')},
-                  String(w.status||'ОЖИДАЕТ')));
-            }):[h('p',{class:'hint'},'Подарков пока нет')]));
+            ...['ОЖИДАЮТ','ВЫДАНЫ'].map((kind)=>{
+              const all=(data.wins||[]).slice().reverse().filter(w=>
+                kind==='ВЫДАНЫ'?w.status==='ВЫДАН':w.status!=='ВЫДАН');
+              const historyRow=w=>{
+                const prize=(data.prizes||[]).find(p=>String(p.title)===String(w.title));
+                return h('div',{class:'gift-item bok-wheel-history-row'},
+                  h('span',{class:'bok-wheel-history-icon','aria-hidden':'true'},prize?bokPrizeIcon(prize):bokPrizeIcon(w)),
+                  h('span',{class:'bok-wheel-history-title'},String(w.title||'Приз')),
+                  h('span',{class:'bok-wheel-history-status'+(w.status==='ВЫДАН'?' is-issued':' is-pending')},
+                    String(w.status||'ОЖИДАЕТ')));
+              };
+              return h('details',{class:'bok-cab-gift-group',open:kind==='ОЖИДАЮТ'},
+                h('summary',null,(kind==='ВЫДАНЫ'?'✅ Выданы':'📦 Ожидают выдачи')+' · '+all.length),
+                ...(all.length?all.slice(0,3).map(historyRow):[h('p',{class:'hint'},'Нет подарков')]),
+                all.length>3?h('details',{class:'bok-cab-gift-more'},
+                  h('summary',null,'Показать ещё '+(all.length-3)),
+                  ...all.slice(3).map(historyRow)):null);
+            }));
         }).catch(()=>{wheelRequested=false;fill(wheelBox,h('p',{class:'hint'},'Барабан временно недоступен. Закройте и откройте раздел для повторной попытки.'));});
         let wheelRequested=false;
         wheelDetails.addEventListener('toggle',()=>{
@@ -1291,13 +1301,34 @@
           }},'🔑 Активировать автобронь · '+state.availableGrants+' доступно'));
         }).catch(()=>{});
       }
+      const myGifts=p.gifts||[];
+      const pendingGifts=myGifts.filter(g=>!g.received);
+      const deliveredGifts=myGifts.filter(g=>g.received);
+      const giftLine=(g)=>h('div',{class:'bok-cab-gift-row'},
+        h('span',{class:'bok-cab-gift-emoji','aria-hidden':'true'},g.received?'✅':'🎁'),
+        h('div',{class:'bok-cab-gift-copy'},
+          h('b',null,String(g.title||'Подарок')),
+          h('span',{class:'bok-cab-gift-sub'},'Эфир №'+(g.event||'—')+' · '+
+            (g.received?'Получен '+(g.receivedAt||''):'Ожидает выдачи'))));
+      const giftGroup=(title,items,expanded)=>h('details',{class:'bok-cab-gift-group',open:expanded},
+        h('summary',null,title+' · '+items.length),
+        ...items.slice(0,3).map(giftLine),
+        items.length>3?h('details',{class:'bok-cab-gift-more'},
+          h('summary',null,'Показать ещё '+(items.length-3)),
+          ...items.slice(3).map(giftLine)):null);
       const gifts=h('section',{class:'bok-cab-panel bok-cab-gifts'},
-        h('h4',null,'🎁 Подарки эфиров'),
-        h('div',{class:'gift-list'},(p.gifts||[]).length?(p.gifts||[]).map(g=>
-          h('div',{class:'gift-item'},
-            h('b',null,g.title),
-            h('span',{class:'bok-cab-gift-status'},g.received?'✅ Получен '+(g.receivedAt||''):'📦 Ожидает выдачи')))
-          :h('p',{class:'hint'},'Подарков пока нет')));
+        h('h4',null,'🎁 Моя коллекция'),
+        h('div',{class:'bok-cab-gift-counts'},
+          h('span',null,'📦 Ожидают: '+pendingGifts.length),
+          h('span',null,'✅ Получены: '+deliveredGifts.length)),
+        myGifts.length?
+          h('div',null,giftGroup('📦 Ожидают выдачи',pendingGifts,true),
+            giftGroup('✅ Получены',deliveredGifts,false)):
+          h('p',{class:'hint'},'Подарков пока нет'));
+      const exchangeHost=h('section',{class:'bok-cab-panel bok-cab-exchange'});
+      if(authenticated&&window.BokExchange){
+        window.BokExchange.mount(exchangeHost,{api,getToken:()=>window.BokVK.ensureToken()});
+      }
       fill(box,
         h('button',{class:'btn btn-ghost btn-sm bok-cab-change',onclick:()=>{
           if(identity && !confirm('Сменить пользователя? Вход VK ID на этом устройстве будет завершён.'))return;
@@ -1322,7 +1353,7 @@
         (authenticated&&freezeUI&&exchangeUI)?
           h('div',{class:'bok-cab-actions-row'},freezeUI,exchangeUI):
           (authenticated?freezeUI:null),(!authenticated||!freezeUI)?exchangeUI:null,
-        earlyBookingBox,depositUI,achBox,authenticated?wheelDetails:null,gifts,
+        earlyBookingBox,depositUI,achBox,authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
         h('p',{class:'hint bok-cab-footer-note'},authenticated?
           'Действия с балансом подтверждены VK ID.':
           'Публичная карточка. Накопления и статус доступны для просмотра, но тестовый депозит, обмен и управление заморозкой требуют VK ID.'));
