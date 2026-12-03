@@ -18,7 +18,7 @@ for(const marker of ["adminBokXRate","adminBokXEnable","adminBokXSettle","adminB
  "bokExchangeAdminPanel()"])
  assert(admin.includes(marker),'Missing exchange administration marker '+marker);
 assert(css.includes('.bok-x-root')&&css.includes('.bok-cab-gift-row'));
-assert(index.includes('assets/exchange.js?v=6.7.42-bok-exchange'));
+assert(index.includes('assets/exchange.js?v=6.7.43-bok-exchange'));
 assert(index.indexOf('assets/exchange.js')<index.indexOf('assets/app.js'));
-assert(index.includes('6.7.42')&&adminHtml.includes('6.7.42'));
+assert(index.includes('6.7.43')&&adminHtml.includes('6.7.43'));
 console.log('BOK Exchange cabinet/admin UI and compact gift categories PASS');
