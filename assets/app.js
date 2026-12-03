@@ -388,7 +388,7 @@
       h('span',null,h('i',{class:'bok-friend-dot bok-friend-dot-selected'}),'Выбрано'),
       h('span',null,h('i',{class:'bok-friend-dot bok-friend-dot-taken'}),'Занято'));
     const totalTitle=h('h4',{class:'bok-friend-grid-title'},'🎟 Выберите номерки');
-    const normalizeUrl=x=>String(x||'').trim().toLowerCase().replace(/^https?:\\/\\//,'').replace(/^www\\./,'').replace(/\\/$/,'');
+    const normalizeUrl=x=>{let v=String(x||'').trim().toLowerCase();if(v.startsWith('https://'))v=v.slice(8);if(v.startsWith('http://'))v=v.slice(7);if(v.startsWith('www.'))v=v.slice(4);return v.endsWith('/')?v.slice(0,-1):v;};
     const actorUrl=normalizeUrl(actor.url);
     const isBookable=()=>!!(S.st&&S.st.open&&!S.st.paused);
     const ticketList=()=>S.st&&Array.isArray(S.st.tickets)?S.st.tickets:[];
