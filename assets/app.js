@@ -1236,14 +1236,24 @@
               'Определяем выигрыш на сервере. Колесо остановится сразу на настоящем призе.'),
             mute,catalogue,
             h('h4',{class:'bok-wheel-history-heading'},'📦 Мои выигрыши'),
-            ...((data.wins||[]).length?(data.wins||[]).slice().reverse().map(w=>{
-              const prize=(data.prizes||[]).find(p=>String(p.title)===String(w.title));
-              return h('div',{class:'gift-item bok-wheel-history-row'},
-                h('span',{class:'bok-wheel-history-icon','aria-hidden':'true'},prize?bokPrizeIcon(prize):bokPrizeIcon(w)),
-                h('span',{class:'bok-wheel-history-title'},String(w.title||'Приз')),
-                h('span',{class:'bok-wheel-history-status'+(w.status==='ВЫДАН'?' is-issued':' is-pending')},
-                  String(w.status||'ОЖИДАЕТ')));
-            }):[h('p',{class:'hint'},'Подарков пока нет')]));
+            ...['ОЖИДАЮТ','ВЫДАНЫ'].map((kind)=>{
+              const all=(data.wins||[]).slice().reverse().filter(w=>
+                kind==='ВЫДАНЫ'?w.status==='ВЫДАН':w.status!=='ВЫДАН');
+              const historyRow=w=>{
+                const prize=(data.prizes||[]).find(p=>String(p.title)===String(w.title));
+                return h('div',{class:'gift-item bok-wheel-history-row'},
+                  h('span',{class:'bok-wheel-history-icon','aria-hidden':'true'},prize?bokPrizeIcon(prize):bokPrizeIcon(w)),
+                  h('span',{class:'bok-wheel-history-title'},String(w.title||'Приз')),
+                  h('span',{class:'bok-wheel-history-status'+(w.status==='ВЫДАН'?' is-issued':' is-pending')},
+                    String(w.status||'ОЖИДАЕТ')));
+              };
+              return h('details',{class:'bok-cab-gift-group',open:kind==='ОЖИДАЮТ'},
+                h('summary',null,(kind==='ВЫДАНЫ'?'✅ Выданы':'📦 Ожидают выдачи')+' · '+all.length),
+                ...(all.length?all.slice(0,3).map(historyRow):[h('p',{class:'hint'},'Нет подарков')]),
+                all.length>3?h('details',{class:'bok-cab-gift-more'},
+                  h('summary',null,'Показать ещё '+(all.length-3)),
+                  ...all.slice(3).map(historyRow)):null);
+            }));
         }).catch(()=>{wheelRequested=false;fill(wheelBox,h('p',{class:'hint'},'Барабан временно недоступен. Закройте и откройте раздел для повторной попытки.'));});
         let wheelRequested=false;
         wheelDetails.addEventListener('toggle',()=>{
