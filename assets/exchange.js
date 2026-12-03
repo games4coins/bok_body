@@ -51,17 +51,18 @@
      const gifts=state.myGifts||[],pending=gifts.filter(g=>!g.received),
         received=gifts.filter(g=>g.received);
      const myOpen=(state.myLots||[]).filter(l=>l.status==='OPEN'||l.status==='MATCHED');
-     const giftOptions=pending.filter(g=>!g.locked);
+     const giftOptions=pending.filter(g=>!g.locked&&!g.onlyStudio);
      const selector=el('select',{class:'input','aria-label':'Выберите подарок'},
        ...giftOptions.map(g=>el('option',{value:g.id},g.title)));
      const wish=el('input',{class:'input',maxlength:'160',placeholder:'Что хотите получить взамен (необязательно)'});
      const create=giftOptions.length?el('div',{class:'bok-x-add'},el('h4',null,'📣 Выставить на биржу'),
+       el('p',{class:'hint'},'Подарки с отметкой «Только мастерской» здесь не показываются, но доступны во вкладке «Мастерская». Все остальные можно свободно предлагать участницам.'),
        selector,wish,
        btn('Выставить подарок',()=>action('bokXList',{giftId:selector.value,wish:wish.value},
          'Выставить этот подарок на обмен?'),'btn-primary')):null;
      const pendingView=el('details',{class:'bok-x-group',open:true},
        el('summary',null,'📦 Ожидают выдачи · '+pending.length),
-       ...lines(pending.slice(0,3).map(g=>giftLine(g,el('span',{class:'bok-x-muted'},g.locked?'На бирже':'Доступен'))),
+       ...lines(pending.slice(0,3).map(g=>giftLine(g,el('span',{class:'bok-x-muted'},g.locked?'На бирже':g.onlyStudio?'🔒 Только мастерской':'Доступен'))),
            'Нет ожидающих подарков'),
        pending.length>3?el('details',{class:'bok-x-more'},el('summary',null,'Показать ещё '+(pending.length-3)),
          ...pending.slice(3).map(g=>giftLine(g))):null);
@@ -81,8 +82,8 @@
           l.status==='OPEN'?btn('Снять',()=>action('bokXCancelLot',{id:l.id})) :
           el('span',{class:'bok-x-muted'},'Предложение принято'))),'Активных лотов нет'));
    }
-   function pickGifts(callback){
-     const possible=(state.myGifts||[]).filter(g=>!g.received&&!g.locked);
+   function pickGifts(callback,mode){
+     const possible=(state.myGifts||[]).filter(g=>!g.received&&!g.locked&&(mode!=='P2P'||!g.onlyStudio));
      const chosen=new Set(),out=el('div',{class:'bok-x-picker'}),summary=el('p',{class:'hint'});
      function change(){summary.textContent='Выбрано: '+chosen.size+' · максимум 8';callback(Array.from(chosen));}
      fill(out,...possible.map(g=>{
@@ -98,7 +99,7 @@
    function drawMarket(){
      const lots=(state.market||[]).filter(l=>!l.own);
      const entries=lots.map(l=>{
-       const pick=pickGifts(()=>{});
+       const pick=pickGifts(()=>{},'P2P');
        const form=el('details',{class:'bok-x-offer'},
          el('summary',null,'Предложить обмен'),
          el('p',{class:'hint'},'Выберите свои подарки. Подруга подтвердит предложение, затем администратор завершит сделку.'),
@@ -118,7 +119,7 @@
      const options=available.map(p=>el('option',{value:p.id},p.title+' · '+currency(p.bc)));
      const select=el('select',{class:'input'},...options);
      const quote=el('p',{class:'hint'});
-     const owned=pickGifts(()=>refreshQuote());
+     const owned=pickGifts(()=>refreshQuote(),'SHOP');
      function refreshQuote(){
        const chosen=(state.myGifts||[]).filter(g=>owned.ids().includes(g.id));
        let total=0;
