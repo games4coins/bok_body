@@ -7,8 +7,8 @@ const css=fs.readFileSync('assets/styles.css','utf8');
 const index=fs.readFileSync('index.html','utf8');
 const adminHtml=fs.readFileSync('admin.html','utf8');
 for(const marker of ["window.BokExchange={mount:mount}","request('bokXState')",
- "request('bokXOffer'","request('bokXList'","request('bokXDecision'",
- "request('bokXCancelOffer'","giftIds:pick.ids()","type:'SHOP'",
+ "action('bokXOffer'","action('bokXList'","action('bokXDecision'",
+ "action('bokXCancelOffer'","giftIds:pick.ids()","type:'SHOP'",
  "getToken()","!state.capabilities.enabled"])
  assert(x.includes(marker),'Missing exchange UI marker '+marker);
 for(const marker of ["giftGroup('📦 Ожидают выдачи'","giftGroup('✅ Получены'",
