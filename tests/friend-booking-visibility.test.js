@@ -12,7 +12,7 @@ assert(app.includes("S.st.open&&!S.st.paused"));
 assert(app.includes("status.textContent=S.st&&S.st.paused"));
 assert(app.includes("Бронирование закрыто. Кнопка останется в кабинете"));
 assert(app.includes("if(!isBookable())"));
-assert(app.includes("if(!busy"));
+assert(app.includes("if(busy||!recipient||!chosen.size||!isBookable())return"));
 assert(app.includes("friendBooking:true,numbers:nums,vkUrl:recipient.vkUrl"));
 assert(app.includes("api.post('friendBookingCapability'"));
 assert(app.includes("class:'bok-friend-number '+klass"));
