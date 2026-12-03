@@ -1833,6 +1833,19 @@
       const data=await act('adminBokXState');
       busy=false;
       if(!data){fill(host,h('p',{class:'msg err'},'Серверная часть биржи не активирована. Проверьте развёртывание GAS.'));return;}
+      if(data.needsSetup){
+        fill(host,
+          h('h4',null,'📁 Отдельная таблица BOK Exchange'),
+          h('p',{class:'hint'},'Создадим отдельную Google Таблицу для курсов, лотов, предложений, журнала и прав на призы. Основная база бронирования останется без новых листов. Биржа будет выключена до проверки настроек.'),
+          h('p',{class:'hint'},'Из каталога мастерской автоматически добавятся курсы 35 призов, остатки — 0. Технические и виртуальные призы исключены.'),
+          h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+            if(!confirm('Создать отдельную Google Таблицу биржи и заполнить предварительные курсы?'))return;
+            const r=await act('adminBokXSetup',{confirm:'CREATE_BOK_EXCHANGE_DATABASE'});
+            if(r){toast('Таблица биржи создана');refresh();}
+          }},'📁 Создать таблицу BOK Exchange'));
+        return;
+      }
+      const dbLink=data.spreadsheetUrl?h('a',{href:data.spreadsheetUrl,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть отдельную Google Таблицу биржи'):null;
       const toggle=h('button',{class:'btn '+(data.enabled?'btn-danger':'btn-primary')+' btn-block',
         onclick:async()=>{
           if(!confirm((data.enabled?'Отключить':'Включить')+' биржу BOK Exchange?'))return;
@@ -1842,14 +1855,21 @@
         const bc=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.bc||0),'aria-label':'Курс BC'});
         const stock=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.stock||0),'aria-label':'Остаток мастерской'});
         const active=h('input',{type:'checkbox',checked:!!item.active});
+        const issue=h('input',{type:'checkbox',checked:!!item.issue});
+        const studioOnly=h('input',{type:'checkbox',checked:!!item.onlyStudio});
         const save=h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
-          const r=await act('adminBokXRate',{id:item.id,bc:Number(bc.value),stock:Number(stock.value),active:active.checked});
+          const r=await act('adminBokXRate',{id:item.id,bc:Number(bc.value),stock:Number(stock.value),
+            active:active.checked,issue:issue.checked,onlyStudio:studioOnly.checked});
           if(r)toast('Курс и остаток обновлены');
         }},'Сохранить');
         return h('div',{class:'bok-x-admin-rate'},
           h('b',null,item.title),
+          h('span',{class:'hint'},item.category||'Подарок'),
           h('label',null,'BC',bc),h('label',null,'В наличии',stock),
-          h('label',{class:'sw'},active,' Доступен'),save);
+          h('label',{class:'sw'},active,' Принимаем в обмен'),
+          h('label',{class:'sw'},issue,' Выдаём из мастерской'),
+          h('label',{class:'sw'},studioOnly,' 🔒 Только обмен с мастерской'),
+          save);
       });
       const offers=(data.offers||[]).map(o=>{
         const label=o.type==='SHOP'?'🏪 Обмен с мастерской':'🔁 Между участниками';
@@ -1871,7 +1891,9 @@
               if(await act('adminBokXReject',{id:o.id}))refresh();
             }},'Отклонить'):h('p',{class:'msg err'},'Частичная операция. Требуется ручная сверка журнала; повтор заблокирован.')));
       });
-      fill(host,h('p',{class:'hint'},'BC — справочная оценка, не деньги. Значения и остатки задаются вручную. До включения биржи обмены недоступны.'),
+      fill(host,h('p',{class:'hint'},'BC — справочная оценка, не деньги. Значения и остатки можно менять непосредственно в отдельной Google Таблице.'),
+        dbLink,
+        h('p',{class:'hint'},'По умолчанию обмен между участницами разрешён. Чекбокс «Только обмен с мастерской» блокирует прямые обмены этим подарком, но сохраняет возможность предложить его мастерской.'),
         toggle,h('h4',null,'Каталог и курсы BOK Coins'),
         ...rates,h('h4',null,'Предложения на подтверждение · '+offers.length),
         ...(offers.length?offers:[h('p',{class:'hint'},'Ожидающих сделок нет')]),
