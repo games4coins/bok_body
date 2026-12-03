@@ -1778,3 +1778,103 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-x-admin-rate>.btn{align-self:end}
 .bok-x-admin-offer{padding:12px;border:1px solid #ead7c8;border-radius:12px}
 @media(max-width:430px){.bok-x-tabs>.btn{font-size:10px}.bok-x-admin-rate{grid-template-columns:1fr 1fr}}
+
+
+/* BOK 6.7.45 — friend booking premium board, visible even when booking closes */
+.bok-friend-panel{
+  margin:12px 0;padding:10px;border:1px solid #e9d6c4;border-radius:18px;
+  background:linear-gradient(145deg,#fffdf9 0%,#faf0e7 100%);
+  box-shadow:0 6px 22px rgba(95,53,28,.055)
+}
+.bok-friend-action{
+  display:flex;width:100%;align-items:center;text-align:left;gap:11px;
+  border:0;background:transparent;color:#493125;cursor:pointer;
+  min-height:58px;padding:7px 8px;border-radius:12px;
+  font:inherit;touch-action:manipulation
+}
+.bok-friend-action:hover{background:rgba(193,109,58,.07)}
+.bok-friend-action:focus-visible,.bok-friend-number:focus-visible{
+  outline:3px solid #b86735;outline-offset:2px
+}
+.bok-friend-action-symbol{display:grid;place-items:center;width:43px;height:43px;
+  border-radius:13px;background:linear-gradient(140deg,#f7d7bd,#e9ad81);font-size:23px;flex:none}
+.bok-friend-action-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+.bok-friend-action-copy strong{font-size:14px;line-height:1.25}
+.bok-friend-action-copy small{font-size:11px;line-height:1.35;color:#876c5a}
+.bok-friend-action-arrow{font-size:22px;transition:transform .2s ease;color:#9e765d}
+.bok-friend-action[aria-expanded="true"] .bok-friend-action-arrow{transform:rotate(180deg)}
+.bok-friend-form{display:grid;gap:12px;padding:12px 6px 5px;margin-top:4px;
+  border-top:1px solid #eedccf}
+.bok-friend-form.hidden{display:none}
+.bok-friend-hint{margin:0;font-size:12px;line-height:1.5;color:#84644e}
+.bok-friend-status{display:flex;align-items:center;min-height:31px;padding:8px 10px;
+  border-radius:10px;background:#f6e9dd;color:#79513a;font-size:12px;font-weight:600}
+.bok-friend-search-label{font-size:12px;font-weight:700;color:#624531}
+.bok-friend-search{width:100%;min-width:0;box-sizing:border-box}
+.bok-friend-results{display:flex;flex-direction:column;gap:5px;max-height:200px;
+  overflow-y:auto;overscroll-behavior:contain}
+.bok-friend-search-result{display:flex;flex-direction:column;gap:2px;align-items:flex-start;
+  padding:8px 11px;background:#fff;border:1px solid #e9d6c5;border-radius:10px;
+  color:#5d402d;cursor:pointer;width:100%;font:inherit;text-align:left}
+.bok-friend-search-result strong{font-size:12px}
+.bok-friend-search-result small{font-size:10px;color:#917560;overflow-wrap:anywhere}
+.bok-friend-recipient{padding:9px 10px;border-radius:11px;background:#fff8ee;
+  border:1px solid #f0ddc8;color:#704c35;font-size:12px;overflow-wrap:anywhere}
+.bok-friend-grid-title{margin:8px 0 0;font-size:15px;line-height:1.3}
+.bok-friend-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#816956}
+.bok-friend-legend span{display:inline-flex;align-items:center;gap:5px}
+.bok-friend-dot{width:10px;height:10px;display:inline-block;border-radius:3px}
+.bok-friend-dot-free{background:#fff;border:1px solid #ccad90}
+.bok-friend-dot-selected{background:#b8572b}
+.bok-friend-dot-taken{background:#e8dfd6}
+.bok-friend-slots{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:clamp(3px,.75vw,7px);width:100%;max-width:510px;
+  max-height:none;overflow:visible;min-width:0;box-sizing:border-box;
+  border:1px solid #ead5c3;border-radius:16px;padding:clamp(5px,1.2vw,10px);
+  background:linear-gradient(145deg,#fff,#fcf5ed)
+}
+.bok-friend-slots.is-unavailable{opacity:.66}
+.bok-friend-number{
+  position:relative;display:grid;place-items:center;min-width:0;
+  width:100%;aspect-ratio:1.2/1;min-height:0;padding:0;
+  border:1px solid #dbc6af;border-radius:9px;
+  background:linear-gradient(150deg,#fffdfb,#f6e9dc);
+  color:#5d3c28;font:750 clamp(11px,1.9vw,15px)/1 system-ui,sans-serif;
+  box-shadow:0 2px 0 #e8d4c2;cursor:pointer;
+  touch-action:manipulation;transition:background .15s ease,border-color .15s ease,transform .15s ease
+}
+.bok-friend-number.is-free:hover:not(:disabled){transform:translateY(-1px);
+  background:#fce1c8;border-color:#bb7b49}
+.bok-friend-number.is-selected{
+  border-color:#a34320;background:linear-gradient(140deg,#d57339,#a84727);
+  color:#fff;box-shadow:0 2px 0 #893a23,inset 0 1px 0 rgba(255,255,255,.25);
+  font-weight:800
+}
+.bok-friend-selected-mark{position:absolute;top:2px;right:3px;
+  font-size:9px;line-height:1;color:#fff2cf}
+.bok-friend-number.is-taken,.bok-friend-number:disabled:not(.is-selected){
+  border-color:#e6ded6;background:#efebe6;color:#b4a69b;
+  box-shadow:none;cursor:not-allowed
+}
+.bok-friend-number.is-selected:disabled{opacity:.88}
+.bok-friend-count{min-height:20px;padding:2px 3px;font-size:12px;
+  font-weight:700;color:#835034;overflow-wrap:anywhere}
+.bok-friend-submit{min-height:44px;font-weight:750}
+.bok-friend-error:empty{display:none}
+.bok-friend-success{display:grid;gap:12px;padding:12px 4px}
+@media(min-width:760px){
+  .bok-friend-form{grid-template-columns:minmax(0,1fr)}
+  .bok-friend-slots{margin-inline:auto;max-width:510px}
+}
+@media(max-width:520px){
+  .bok-friend-panel{padding:8px;margin:10px 0}
+  .bok-friend-form{padding:11px 3px 4px;gap:10px}
+  .bok-friend-slots{gap:4px;padding:5px;border-radius:12px}
+  .bok-friend-number{aspect-ratio:1.05/1;border-radius:7px;
+    font-size:clamp(10px,3vw,14px)}
+  .bok-friend-action-symbol{width:39px;height:39px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bok-friend-number,.bok-friend-action-arrow{transition:none}
+}
