@@ -18,7 +18,11 @@ for(const marker of ["adminBokXRate","adminBokXEnable","adminBokXSettle","adminB
  "bokExchangeAdminPanel()"])
  assert(admin.includes(marker),'Missing exchange administration marker '+marker);
 assert(css.includes('.bok-x-root')&&css.includes('.bok-cab-gift-row'));
-assert(index.includes('assets/exchange.js?v=6.7.43-bok-exchange'));
+assert(index.includes('assets/exchange.js?v=6.7.44-bok-exchange'));
 assert(index.indexOf('assets/exchange.js')<index.indexOf('assets/app.js'));
-assert(index.includes('6.7.43')&&adminHtml.includes('6.7.43'));
-console.log('BOK Exchange cabinet/admin UI and compact gift categories PASS');
+assert(index.includes('6.7.44')&&adminHtml.includes('6.7.44'));
+assert(admin.includes("adminBokXSetup"),'Admin must offer creation of separate DB');
+assert(admin.includes("onlyStudio:studioOnly.checked"),'Studio-only checkbox must save');
+assert(admin.includes("spreadsheetUrl"),'Admin must expose separate Google Sheet URL');
+assert(x.includes("mode!=='P2P'||!g.onlyStudio"),'P2P gift picker must hide studio-only gifts');
+console.log('BOK Exchange, separate DB admin and studio-only cabinet filters PASS');
