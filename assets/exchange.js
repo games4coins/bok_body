@@ -34,7 +34,7 @@
      return el('div',{class:'bok-x-line'},
        el('span',{class:'bok-x-glyph'},'🎁'),
        el('div',{class:'bok-x-item'},el('b',null,g.title||'Подарок'),
-         el('small',null,g.event?'Эфир №'+g.event:'Коллекция BOK')),
+         el('small',null,(g.source==='WHEEL'?'Приз барабана':g.event?'Эфир №'+g.event:'Коллекция BOK')+' · '+currency(g.bc))),
        extra||el('span',{class:'bok-x-muted'},g.received?'Получен':'Ожидает'));
    }
    function draw(){
@@ -122,7 +122,7 @@
      function refreshQuote(){
        const chosen=(state.myGifts||[]).filter(g=>owned.ids().includes(g.id));
        let total=0;
-       chosen.forEach(g=>{const item=rates.find(r=>r.title===g.title);total+=item?item.bc:0;});
+       chosen.forEach(g=>{total+=Number(g.bc)||0;});
        const target=available.find(p=>p.id===select.value);
        quote.textContent='Предложение: '+currency(total)+' · желаемый подарок: '+currency(target?target.bc:0)+
          (target&&total<target.bc?' · недостаточно BC':' · подходит по курсу');
