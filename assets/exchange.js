@@ -92,7 +92,7 @@
        }});
        return el('label',{class:'bok-x-check'},cb,el('span',null,g.title));
      }));
-     change();
+     summary.textContent='Выбрано: 0 · максимум 8';
      return {node:el('div',null,out,summary),ids:()=>Array.from(chosen)};
    }
    function drawMarket(){
