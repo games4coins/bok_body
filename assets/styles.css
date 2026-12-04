@@ -1878,3 +1878,37 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 @media(prefers-reduced-motion:reduce){
   .bok-friend-number,.bok-friend-action-arrow{transition:none}
 }
+
+
+/* BOK 6.7.46: compact, metric-aware admin achievement correction on phones */
+.bok-ach-counter-panel{padding:11px;margin:10px 0;border-color:#e8d7ca;border-radius:15px}
+.bok-ach-counter-panel>summary{font-size:14px;line-height:1.45}
+.bok-counter-editor{display:grid;gap:10px;min-width:0;margin-top:12px}
+.bok-counter-intro,.bok-counter-help{margin:0;color:#846c5c;font-size:12px;line-height:1.45}
+.bok-counter-label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;font-weight:650;color:#694c3c}
+.bok-counter-label>.input{width:100%;box-sizing:border-box;min-width:0;max-width:100%;font-size:14px}
+.bok-counter-compact-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bok-counter-compact-stats>span{display:flex;align-items:center;justify-content:space-between;gap:6px;
+  border:1px solid #ead7c6;border-radius:10px;background:#fffaf6;padding:8px 10px;
+  font-size:12px;color:#786153;min-width:0}
+.bok-counter-current{font-size:20px;font-variant-numeric:tabular-nums;color:#503525}
+.bok-counter-delta{font-size:16px;font-weight:750;color:#b4592b;font-variant-numeric:tabular-nums}
+.bok-counter-preview{border:1px solid #ead9c8;background:#fff6ea;border-radius:10px;
+  padding:9px 10px;font-size:12px;line-height:1.5;color:#684a35;overflow-wrap:anywhere}
+.bok-counter-edit-fields{display:grid;grid-template-columns:minmax(0,115px) minmax(0,1fr);gap:8px}
+.bok-counter-value{font-variant-numeric:tabular-nums;text-align:center}
+.bok-counter-save{min-height:42px}
+.bok-counter-history-details{padding:8px 10px;border-radius:11px;border:1px solid #eadfd5}
+.bok-counter-history-details>summary{font-size:12px;font-weight:650;cursor:pointer}
+.bok-counter-history{display:grid;gap:7px;margin-top:9px}
+.bok-counter-history-row{display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:3px 8px;border-bottom:1px solid #f0e6de;padding:5px 0;font-size:11px}
+.bok-counter-history-row>small{grid-column:1/-1;overflow-wrap:anywhere;font-size:11px}
+.bok-counter-history-date{color:#998173}
+.bok-ach-ready .bok-ach-status{background:#e7f4eb;color:#206d40}
+@media(max-width:420px){
+  .bok-ach-counter-panel{padding:9px}
+  .bok-counter-editor{gap:8px}
+  .bok-counter-edit-fields{grid-template-columns:minmax(0,92px) minmax(0,1fr)}
+  .bok-counter-label>.input{font-size:13px}
+}
