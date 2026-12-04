@@ -912,27 +912,45 @@
 
   function queueView() {
     const st = A.st;
-    const q = norm(A.q.trim());
-    const match = (b) => !q || norm(b.name).indexOf(q) >= 0 || norm(b.code).indexOf(q) >= 0 || b.numbers.some((n) => String(n) === q);
-    const f = FILTERS.find((x) => x[0] === A.filter) || FILTERS[0];
-    let items = st.bookings.filter(f[2]).filter(match);
-    if (A.filter === 'attention') {
-      items = items.slice().sort((a, b) => {
-        const pa = a.status === 'ОПЛАТА ЗАЯВЛЕНА' ? 0 : 1, pb = b.status === 'ОПЛАТА ЗАЯВЛЕНА' ? 0 : 1;
-        return pa - pb || (a.deadline || 9e15) - (b.deadline || 9e15);
-      });
-    }
-    const chips = h('div', { class: 'chips-row' }, FILTERS.map((x) => {
-      const n = st.bookings.filter(x[2]).length;
-      return h('button', { class: 'fchip' + (A.filter === x[0] ? ' on' : ''), onclick: () => { A.filter = x[0]; renderTab(); } }, x[1] + ' · ' + n);
+    // Keep the input mounted while users type. Rebuilding renderTab() on each
+    // character used to move the cursor (notably on iOS Safari).
+    const results=h('div',{class:'bok-queue-search-results'});
+    const filterItems=()=>{
+      const q=norm(A.q.trim());
+      const match=(b)=>!q||norm(b.name).indexOf(q)>=0||
+        norm(b.code).indexOf(q)>=0||b.numbers.some(n=>String(n)===q);
+      const f=FILTERS.find(x=>x[0]===A.filter)||FILTERS[0];
+      let items=st.bookings.filter(f[2]).filter(match);
+      if(A.filter==='attention'){
+        items=items.slice().sort((a,b)=>{
+          const pa=a.status==='ОПЛАТА ЗАЯВЛЕНА'?0:1,pb=b.status==='ОПЛАТА ЗАЯВЛЕНА'?0:1;
+          return pa-pb||(a.deadline||9e15)-(b.deadline||9e15);
+        });
+      }
+      return items;
+    };
+    const drawResults=()=>{
+      const items=filterItems();
+      fill(results,items.length?items.map(bookingCard):
+        h('div',{class:'card empty'},A.filter==='attention'?
+          'Всё проверено 👌 Новых броней нет.':'Ничего не найдено'));
+    };
+    const chips=h('div',{class:'chips-row'},FILTERS.map(x=>{
+      const count=st.bookings.filter(x[2]).length;
+      return h('button',{class:'fchip'+(A.filter===x[0]?' on':''),
+        onclick:()=>{A.filter=x[0];renderTab();}},x[1]+' · '+count);
     }));
-    const search = h('input', { class: 'input', type: 'search', placeholder: 'Поиск: имя, код, номерок', value: A.q, style: { marginBottom: '12px' },
-      oninput: (e) => { A.q = e.target.value; const pos = e.target.selectionStart; renderTab(); const s = contentEl.querySelector('input[type=search]'); if (s) { s.focus(); s.setSelectionRange(pos, pos); } } });
-    return h('div', null,
-      h('div', { class: 'card', style: { marginBottom: '14px' } },
-        h('b', null, 'Свободно ' + st.counts.free + ' · ждут ' + st.counts.pending + ' · оплата заявлена ' + st.counts.paid + ' · подтверждено ' + st.counts.taken + (st.counts.blocked ? ' · блок ' + st.counts.blocked : ''))),
-      chips, search,
-      items.length ? items.map(bookingCard) : h('div', { class: 'card empty' }, A.filter === 'attention' ? 'Всё проверено 👌 Новых броней нет.' : 'Ничего не найдено'));
+    const search=h('input',{class:'input',type:'search',
+      placeholder:'Поиск: имя, код, номерок',
+      value:A.q,style:{marginBottom:'12px'},
+      oninput:e=>{A.q=e.target.value;drawResults();}});
+    drawResults();
+    return h('div',null,
+      h('div',{class:'card',style:{marginBottom:'14px'}},
+        h('b',null,'Свободно '+st.counts.free+' · ждут '+st.counts.pending+
+        ' · оплата заявлена '+st.counts.paid+' · подтверждено '+st.counts.taken+
+        (st.counts.blocked?' · блок '+st.counts.blocked:''))),
+      chips,search,results);
   }
 
   function timerLine(b) {
