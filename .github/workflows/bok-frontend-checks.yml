@@ -31,6 +31,7 @@ jobs:
           node tests/friend-booking-visibility.test.js
           node tests/achievement-editor-mobile.test.js
           node tests/deposit-search-focus.test.js
+          node tests/input-focus-stability.test.js
       - name: Check release and routing invariants
         run: |
           set -euo pipefail
