@@ -1912,3 +1912,27 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
   .bok-counter-edit-fields{grid-template-columns:minmax(0,92px) minmax(0,1fr)}
   .bok-counter-label>.input{font-size:13px}
 }
+
+
+/* 6.7.49 — BOK PLAY launchpad in the authenticated / public cabinet */
+.bok-play-entry{display:flex;align-items:center;gap:12px;padding:12px 14px;
+  border:1px solid #e7b66d;border-radius:16px;text-decoration:none;margin:13px 0;
+  background:linear-gradient(110deg,#292044,#4c2d63 75%,#8c467b);color:#fff8e9;
+  box-shadow:0 9px 20px rgba(62,29,73,.17);min-height:69px}
+.bok-play-entry-gem{display:grid;place-items:center;flex:none;width:44px;height:44px;
+  border-radius:13px;background:#ffffff1c;font-size:26px}
+.bok-play-entry-info{min-width:0;flex:1;display:grid;gap:4px}
+.bok-play-entry-info strong{font-size:14px;line-height:1.25;color:#fbe6ad}
+.bok-play-entry-info small{color:#f2d8f6;font-size:11px;line-height:1.35}
+.bok-play-entry-arrow{font-size:22px;color:#ffe2ac}
+.bok-play-entry:hover{filter:brightness(1.13)}
+
+
+/* BOK PLAY administration */
+.bok-play-admin-body{margin-top:12px;display:grid;gap:10px}
+.bok-play-admin-body>a{display:block;color:#b65e38;font-weight:750;font-size:13px}
+.bok-play-admin-winner{border-radius:14px;background:linear-gradient(140deg,#fff6eb,#f0e1cb);padding:13px;border:1px solid #e1c6ac}
+.bok-play-admin-winner>p{margin:9px 0;font-size:12px}
+.bok-play-admin-rank{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:9px 4px;
+ border-bottom:1px solid #ede1d6;font-size:12px}
+.bok-play-admin-rank>span{font-variant-numeric:tabular-nums}

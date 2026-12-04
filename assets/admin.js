@@ -1991,6 +1991,50 @@
     return panel;
   }
 
+  function bokPlayAdminPanel(){
+    const host=h('div',{class:'bok-play-admin-body'});
+    let active=false;
+    const panel=h('details',{class:'bok-friend-admin bok-play-admin'},
+      h('summary',null,'🔮 BOK PLAY · Игры, рейтинги и награды'),host);
+    const load=async()=>{
+      fill(host,h('p',{class:'hint'},'Проверяем игровую базу…'));
+      const info=await act('adminBubbleState');
+      if(!info){fill(host,h('p',{class:'msg err'},'Игровой модуль ещё не опубликован в GAS. Обновите серверный /exec.'));return;}
+      if(!info.enabled){
+        fill(host,h('p',{class:'hint'},'Создайте отдельную Google Таблицу BOK PLAY. Она будет хранить партии, игроков и историю призов независимо от базы бронирования.'),
+          h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+            if(!confirm('Создать новую игровую Google Таблицу?'))return;
+            const r=await act('adminBubbleSetup',{confirm:'CREATE_BOK_PLAY_DB'});
+            if(r){toast('Игровая база создана');load();}
+          }},'📁 Создать таблицу BOK PLAY'));
+        return;
+      }
+      const winner=info.winner;
+      fill(host,
+        h('p',{class:'hint'},'Игра бесплатная. Каждая партия проверяется сервером. За прошедшую неделю можно выдать ровно одно бесплатное вращение победительнице.'),
+        h('a',{href:info.url,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть таблицу BOK PLAY'),
+        h('a',{href:'bubble.html',target:'_blank',rel:'noopener noreferrer'},'🔮 Открыть игру'),
+        h('div',{class:'bok-play-admin-winner'},
+          h('strong',null,'🏆 Итоги недели '+info.previousWeek),
+          h('p',null,winner?winner.name+' · '+Number(winner.score).toLocaleString('ru-RU')+' очков':
+            'Пока нет завершённых рейтинговых партий'),
+          h('p',{class:'hint'},info.awarded?'✅ Награда уже выдана':
+            'Ожидает ручного подтверждения администратором'),
+          winner&&!info.awarded?h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+            if(!confirm('Начислить одно бесплатное вращение за победу на неделе '+info.previousWeek+
+              ' участнице '+winner.name+'? Отменить эту операцию автоматически нельзя.'))return;
+            const r=await act('adminBubbleAward',{week:info.previousWeek});
+            if(r){toast('Чемпионке начислено 1 вращение барабана');load();}
+          }},'🎡 Начислить чемпионке 1 вращение'):null),
+        h('h4',null,'Лучшие игроки прошедшей недели'),
+        ...(info.leaders||[]).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
+          h('b',null,(i+1)+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков'))),
+        h('button',{class:'btn btn-soft btn-block',onclick:load},'↻ Обновить результаты'));
+    };
+    panel.addEventListener('toggle',()=>{if(panel.open&&!active){active=true;load();}});
+    return panel;
+  }
+
   function giftsView() {
     const body=h('div'),catalogBox=h('div'),suggestions=h('div');
     const player=h('input',{class:'input',placeholder:'Имя или ссылка ВК'});
@@ -2046,7 +2090,7 @@
     refresh();return h('section',{class:'card'},h('h2',null,'🎁 Подарки участников'),h('p',{class:'hint'},'Нажмите на имя, чтобы увидеть все подарки участника. Получение подтверждается вручную.'),
       h('div',{class:'gift-assignment'},h('h3',null,'Назначить подарок'),player,suggestions,catalogSelect,event,add),h('h3',null,'Участники с подарками'),body,
       h('details',{class:'gift-catalog-panel'},h('summary',null,'⚙ Управление каталогом подарков'),catalogBox),
-      bokExchangeAdminPanel());
+      bokExchangeAdminPanel(),bokPlayAdminPanel());
   }
 
   function playersView() {

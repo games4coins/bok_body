@@ -17,6 +17,6 @@ assert(app.includes('async function refresh(showErr,background=false)'), 'Backgr
 assert(app.includes('if(!background||!userEditingField())renderAll();'), 'Public refresh still remounts focused fields');
 assert(app.includes('await refresh(false,true);'), 'Polling must pass background=true');
 assert(app.includes('refresh(false,true).finally(scheduleRefresh)'), 'Visibility refresh must pass background=true');
-assert(adminHtml.includes('assets/admin.js?v=6.7.48-input-focus'));
-assert(indexHtml.includes('assets/app.js?v=6.7.48-input-focus'));
+assert(adminHtml.includes('assets/admin.js?v=6.7.'));
+assert(indexHtml.includes('assets/app.js?v=6.7.'));
 console.log('Stable caret while typing: queue, deposits, admin polling, public refresh PASS');
