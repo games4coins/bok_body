@@ -59,3 +59,11 @@ body{background:radial-gradient(ellipse at 50% -12%,#77528d 0%,transparent 35%),
  .bp-boosters span{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.bp-jewel i,.bp-intro-gem{animation:none}.bp-launch{transition:none}}
+
+/* BOK PLAY 6.7.51: earned deterministic power-up indicator */
+.bp-active-boosts{display:flex;align-items:center;justify-content:center;gap:6px;
+ min-height:36px;margin:7px 0 3px;padding:9px 12px;border:1px solid #ffd9a277;
+ border-radius:12px;background:linear-gradient(100deg,#5f3674a8,#d978ab45);
+ color:#ffe6aa;font-size:12px;font-weight:800;text-align:center;line-height:1.4;
+ box-shadow:inset 0 1px 0 #fff4da22}
+@media(max-width:500px){.bp-active-boosts{font-size:11px;padding:7px 8px}}
