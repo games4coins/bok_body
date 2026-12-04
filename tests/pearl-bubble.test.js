@@ -55,7 +55,7 @@ assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'
 assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
 assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
 assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
-assert(html.includes('bubble.css?v=6.7.53-levels')&&html.includes('bubble-game.js?v=6.7.53-levels'),
+assert(html.includes('bubble.css?v=6.7.54-survival')&&html.includes('bubble-game.js?v=6.7.54-survival'),
  'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
 // V3: progressive levels must work without a rare full board clearance.
@@ -79,4 +79,26 @@ assert.equal(old.level,1,'Existing V2 sessions preserve progression rules');
 assert(html.includes('bp-level-progress')&&html.includes('bp-challenge'),'Missing level progress UI');
 assert(game.includes('scoreFloats')&&game.includes('impact.cells'),'Missing premium particle choreography');
 assert(game.includes("profile.href='https://vk.com/id'+vkId"),'VK profile link missing');
-console.log('Pearl Bubble engine deterministic replay, 120-shot limit, VK game page integration PASS');
+// V4: no 120-shot game-over, growing chapter difficulty and a new board every 24 shots.
+assert.equal(engine.SCENE_LENGTH,24);
+const endless=engine.init(10239,4),chapterMoves=[];
+let chapters=0;
+for(let j=0;j<90&&!endless.over;j++){
+ const a=[0,40,-50,65,-30,18,-64][j%7],hit=engine.shot(endless,a);
+ assert(hit.ok);chapterMoves.push(a);
+ if(hit.sceneUp){chapters++;assert.equal(endless.sceneShots,0);}
+}
+assert(chapters>=2,'Several different new pearl worlds must open during survival');
+assert.equal(endless.scene,chapters+1);
+const checked=engine.replay(10239,chapterMoves,4);
+assert(checked&&checked.score===endless.score&&checked.level===endless.level);
+assert.equal(JSON.stringify(checked.cells),JSON.stringify(endless.cells));
+assert.equal(endless.over,endless.cells.slice((engine.H-1)*engine.W).some(Boolean),
+ 'V4 must only end after touching the danger row');
+const legacy=engine.init(12,3);legacy.shots=120;
+assert.equal(engine.shot(legacy,0).ok,false,'Old sessions retain their 120-shot limit');
+assert(html.includes('bp-scene-progress')&&html.includes('bp-world'),'New world indicator missing');
+assert(/Количество игр не ограничено/.test(html),'Unlimited game copy missing');
+assert(game.includes("api.post('bubbleAbandon'"),'Abandon game without score is required');
+assert(game.includes('sceneTransition')&&game.includes('WORLDS=['),'World transitions must be illustrated');
+console.log('BOK PLAY V1-V4 replay, endless survival chapters, no ranked-attempt cap, pearl worlds PASS');
