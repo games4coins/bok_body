@@ -177,3 +177,7 @@ body{background:radial-gradient(ellipse at 19% 0,var(--bp-world-a) 0,transparent
  .bp-sensory-toggle input{right:11px}
 }
 @media(prefers-reduced-motion:reduce){.bp-sensory-toggle input:before{transition:none}}
+
+/* Keep Apple's iOS native switch intact so a genuine tap can trigger Taptic feedback. */
+#bp-haptic-on{appearance:auto;-webkit-appearance:auto;accent-color:#e8add5}
+#bp-haptic-on:before{display:none}
