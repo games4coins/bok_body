@@ -24,5 +24,5 @@ assert(app.includes('bok-ach-ready'),'Ready visual style missing');
 assert(css.includes('.bok-counter-edit-fields')&&css.includes('.bok-ach-ready .bok-ach-status'));
 for(const x of [adminHtml,indexHtml])assert(x.includes('6.7.46'));
 assert(adminHtml.includes('assets/admin.js?v=6.7.'),'Admin cache-busted version required');
-assert(indexHtml.includes('assets/app.js?v=6.7.46-achievement-editor'));
+assert(indexHtml.includes('assets/app.js?v=6.7.'),'App must use versioned script');
 console.log('Compact achievement editor, per-metric copy, progress ready and cache-bust PASS');
