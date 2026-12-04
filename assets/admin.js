@@ -1836,8 +1836,10 @@
             photo:(playerDirectory.find(p=>String(p.key)===String(current.key))||{}).photo
           })},'🧾 Чек PNG'):null)):[];
       renderReceipts();
-      fill(body,h('div',{class:'gift-add-row'},search,h('label',null,positive,'Только с остатком')),
-        h('div',null,...cards),
+      // Keep the focused search toolbar outside the redraw subtree. Moving an
+      // active <input> with fill() on every keystroke loses caret/focus,
+      // especially in iOS Safari. Only results and operation controls redraw.
+      fill(body,h('div',null,...cards),
         h('h3',null,current?current.name+' · '+(current.balance||0)+' ₽':'Операции с условным балансом'),
         key,amount,note,credit,h('h4',null,'Ручная корректировка депозита'),h('p',{class:'hint'},'Для уменьшения введите отрицательную сумму, например −250. Остаток не может быть меньше 0 ₽. Каждая корректировка записывается в историю с причиной.'),adjustment,adjustmentNote,adjustBtn,nums,book,h('h4',null,'Привязка старых VK-профилей'),h('p',{class:'hint'},'Выберите участника и введите его числовой VK ID. Старая ссылка и история останутся без изменений. Не связывайте по одному только имени.'),vkId,linkBtn,h('h4',null,'История'),...history);
     }
@@ -1866,6 +1868,8 @@
     fill(migration,h('h3',null,'🔗 Проверка старых никнеймов'),h('p',{class:'hint'},'Сверка через VK API без изменения записей. Подтверждайте только проверенные профили: никнейм мог сменить владельца.'),scan,migrationRows);
     body.parentNode&&body.parentNode.appendChild(migration);
     search.addEventListener('input',draw);positive.addEventListener('change',draw);
+    const searchToolbar=h('div',{class:'gift-add-row bok-deposit-search-toolbar'},
+      search,h('label',{class:'bok-deposit-positive-filter'},positive,'Только с остатком'));
     refresh();
     return h('section',{class:'card'},h('h2',null,'💳 Тестовые балансы'),
       h('p',{class:'hint'},'Только условные суммы. Не принимайте реальные платежи через этот модуль.'),
@@ -1873,7 +1877,7 @@
         h('h3',null,'🧾 Архив чеков депозитных броней'),
         h('p',{class:'hint'},'Все списания из журнала, включая старые эфиры и участников с нулевым текущим остатком. Сумма и остаток чека восстанавливаются на дату операции.'),
         receiptSearch,receiptCount,receiptList,receiptMore),
-      body,migration);
+      searchToolbar,body,migration);
   }
 
   function bokExchangeAdminPanel(){

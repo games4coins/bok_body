@@ -1,0 +1,21 @@
+'use strict';
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const admin=fs.readFileSync('assets/admin.js','utf8');
+const html=fs.readFileSync('admin.html','utf8');
+const st=admin.indexOf('function depositsView()');
+const en=admin.indexOf('function bokExchangeAdminPanel()',st);
+assert(st>=0&&en>st,'Deposits view missing');
+const view=admin.slice(st,en);
+const drawStart=view.indexOf('function draw(){'),drawEnd=view.indexOf("const migration=h('div'",drawStart);
+assert(drawStart>=0&&drawEnd>drawStart,'Redraw function missing');
+const draw=view.slice(drawStart,drawEnd);
+assert(!draw.includes("h('div',{class:'gift-add-row'},search"),'Search input recreated during redraw');
+assert(!draw.includes("fill(body,search"),'Search moved into redrawn body');
+assert(view.includes("const searchToolbar=h('div',{class:'gift-add-row bok-deposit-search-toolbar'}"),
+  'Persistent search toolbar missing');
+assert(view.includes('searchToolbar,body,migration'),'Toolbar must stay outside the redrawn results subtree');
+assert(view.includes("search.addEventListener('input',draw)"),'Input filtering missing');
+assert(view.includes("positive.addEventListener('change',draw)"),'Balance filter missing');
+assert(view.includes('receiptSearch.addEventListener(\'input\''),'Receipt archive search must remain separate');
+assert(html.includes('assets/admin.js?v=6.7.47-deposit-search'),'New admin script cache version missing');
+console.log('Deposit search focus/caret regression PASS');
