@@ -106,3 +106,33 @@ html,body,.bp-shell,.bp-stage,.bp-canvas-wrap,.bp-canvas-wrap *,
 .bp-rank:nth-child(1) img{box-shadow:0 0 0 2px #fce6a5,0 0 20px #ffe5ab55}
 .bp-rank:nth-child(2) img{box-shadow:0 0 0 2px #cad5ec,0 0 15px #d1dbfb44}
 .bp-rank:nth-child(3) img{box-shadow:0 0 0 2px #e9b8a0,0 0 15px #eac3aa44}
+
+/* BOK PLAY 1.4: six handcrafted pearl worlds and a premium chapter ribbon */
+:root{--bp-world-a:#322c70;--bp-world-b:#20123b}
+body{background:radial-gradient(ellipse at 19% 0,var(--bp-world-a) 0,transparent 48%),
+ radial-gradient(ellipse at 90% 37%,#6c3574 0,transparent 42%),var(--bp-world-b)}
+.bp-stage{border-color:#ebc8ff9e;box-shadow:0 21px 78px #05010ebd,0 0 41px #ffabf42c,
+ inset 0 1px 0 #ffffff66}
+.bp-world-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;
+ padding:8px 10px;margin:1px 0 7px;border:1px solid #fff2d058;
+ border-radius:13px;background:linear-gradient(105deg,#ffdbaf22,#d2abff29 57%,#9ddcff1c)}
+#bp-world{font-size:12px;font-weight:900;letter-spacing:.3px;color:#ffead0;min-width:0}
+.bp-world-live{font-size:9px;font-weight:800;color:#a7ffc9;white-space:nowrap;letter-spacing:.5px}
+.bp-scene-track{height:7px;border-radius:999px;background:#ffffff24;overflow:hidden;margin:0 2px 4px;
+ box-shadow:inset 0 2px 3px #07031c7b}
+.bp-scene-track span{display:block;height:100%;width:0;border-radius:inherit;
+ background:linear-gradient(90deg,#9be8ff,#ffb7da 43%,#ffefaa 87%);
+ box-shadow:0 0 10px #ffc8edaa;transition:width .48s cubic-bezier(.21,.76,.29,1)}
+.bp-level-track{height:3px;opacity:.62}
+.bp-challenge{min-height:17px;margin:5px 0 8px;color:#e9d5fd;font-size:10px;line-height:1.45}
+.bp-canvas-wrap{box-shadow:inset 0 0 45px #f2aff42c,0 0 31px #a475f037}
+.bp-rank{transition:transform .2s ease,background .2s ease}
+.bp-rank:hover{transform:translateY(-1px);background:#ffffff13}
+.bp-rank:nth-child(-n+3){border-color:#ffdfc74d}
+@media(max-width:500px){
+ .bp-world-banner{padding:7px 8px}
+ #bp-world{font-size:10px;letter-spacing:0}
+ .bp-world-live{font-size:8px}
+ .bp-challenge{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){.bp-scene-track span,.bp-rank{transition:none}}
