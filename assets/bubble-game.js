@@ -77,7 +77,7 @@ function sync(){
  UI.combo.textContent=state.combo>1?'×'+state.combo:'—';
  UI.next.style.background=colors[state.next]||'#fff';
  UI.start.disabled=!!state&&!gameFinished;
- UI.end.disabled=!state||gameFinished||busy||!!anim;
+ UI.end.disabled=!state||busy||!!anim||(gameFinished&&UI.result.dataset.retry!=='1');
  UI.status.textContent=gameFinished?'Партия завершена':session&&session.ranked?'🏆 Рейтинговая партия':'✨ Тренировочная партия';
 }
 function message(v,type){UI.msg.textContent=v;UI.msg.dataset.type=type||'';}
@@ -111,7 +111,8 @@ function fire(){
 }
 async function loggedToken(){return VK&&VK.ensureToken?await VK.ensureToken():'';}
 async function start(){
- if(busy)return;busy=true;UI.start.disabled=true;UI.result.hidden=true;angles=[];aim=0;
+ if(busy)return;busy=true;UI.start.disabled=true;UI.result.hidden=true;
+ UI.result.dataset.retry='';UI.end.textContent='Завершить';angles=[];aim=0;
  session=null;gameFinished=false;message('Создаём новую партию…');
  try{
   const token=await loggedToken();
@@ -129,13 +130,14 @@ async function start(){
       r.ranked?'🏆 Результат пойдёт в недельный рейтинг':
       '✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
    }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
-  }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
+  }else{state=E.init(Math.floor(Math.random()*2**31));UI.login.hidden=false;
+   message('Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
  }catch(_){state=E.init(Math.floor(Math.random()*2**31));message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
  finally{busy=false;sync();}
 }
 async function finish(){
- if(!state||gameFinished||busy||anim)return;
- gameFinished=true;busy=true;sync();
+ if(!state||busy||anim||(gameFinished&&UI.result.dataset.retry!=='1'))return;
+ gameFinished=true;busy=true;UI.result.dataset.retry='';sync();
  UI.result.hidden=false;UI.result.textContent='Считаем и проверяем результат…';
  try{
   if(session){
@@ -147,8 +149,9 @@ async function finish(){
      ' · '+Number(r.score).toLocaleString('ru-RU')+' очков · уровень '+r.level;
    message(r.ranked?'Ваш результат записан в рейтинг!':'Хорошая тренировка!','success');
   }else UI.result.textContent='✨ Тренировка завершена · '+state.score.toLocaleString('ru-RU')+' очков';
-  await board();
- }catch(e){UI.result.textContent='⚠ '+e.message+'. Не начинайте новую рейтинговую партию до проверки результата.';message('Не удалось проверить сохранение','error');}
+  UI.end.textContent='Завершить';await board();
+ }catch(e){UI.result.textContent='⚠ '+e.message+'. Можно безопасно повторить сохранение той же партии.';
+  UI.result.dataset.retry='1';UI.end.textContent='↻ Проверить сохранение';message('Сервер не подтвердил запись результата','error');}
  finally{busy=false;sync();}
 }
 async function board(){
@@ -175,7 +178,8 @@ async function board(){
 }
 function setupLogin(){
  const profile=VK?.profile?.();UI.player.textContent=profile?.name||'Гость · тренировка';
- UI.login.hidden=!!profile;UI.auth.hidden=!!profile;
+ const valid=!!(profile&&VK?.token?.());
+ UI.login.hidden=valid;UI.auth.hidden=valid;
  UI.login.onclick=()=>{UI.auth.hidden=false;
   VK.mount(UI.auth,()=>{UI.auth.hidden=true;setupLogin();board();},
     e=>message('Ошибка VK ID: '+(e?.message||'повторите вход'),'error'));};
