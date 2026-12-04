@@ -55,7 +55,28 @@ assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'
 assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
 assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
 assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
-assert(html.includes('bubble.css?v=6.7.52-ios')&&html.includes('bubble-game.js?v=6.7.52-ios'),
+assert(html.includes('bubble.css?v=6.7.53-levels')&&html.includes('bubble-game.js?v=6.7.53-levels'),
  'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
+// V3: progressive levels must work without a rare full board clearance.
+for(const seed of [1,5,42,998123]){
+ const fresh=engine.init(seed,3),moves=[];
+ let levelUps=0;
+ for(let i=0;i<65&&!fresh.over;i++){
+  const angle=[-65,-40,0,50,20,-30,75][i%7];
+  const result=engine.shot(fresh,angle);
+  assert(result.ok);moves.push(angle);
+  if(result.levelUp)levelUps++;
+ }
+ assert(levelUps>0,'V3 difficulty must progress automatically');
+ assert(fresh.level>=2,'V3 must progress past level one');
+ const rerun=engine.replay(seed,moves,3);
+ assert(rerun&&rerun.score===fresh.score&&rerun.level===fresh.level);
+ assert.equal(JSON.stringify(rerun.cells),JSON.stringify(fresh.cells));
+}
+const old=engine.init(5,2);for(let i=0;i<12&&!old.over;i++)engine.shot(old,0);
+assert.equal(old.level,1,'Existing V2 sessions preserve progression rules');
+assert(html.includes('bp-level-progress')&&html.includes('bp-challenge'),'Missing level progress UI');
+assert(game.includes('scoreFloats')&&game.includes('impact.cells'),'Missing premium particle choreography');
+assert(game.includes("profile.href='https://vk.com/id'+vkId"),'VK profile link missing');
 console.log('Pearl Bubble engine deterministic replay, 120-shot limit, VK game page integration PASS');
