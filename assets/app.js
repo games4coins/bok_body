@@ -1432,6 +1432,12 @@
               (identity.restored?'VK ID · вход сохранён на устройстве':'VK ID · вход выполнен'):
               'Публичная карточка · без авторизации'))),
         stats,
+        h('a',{href:'bubble.html',class:'bok-play-entry'},
+          h('span',{class:'bok-play-entry-gem','aria-hidden':'true'},'🔮'),
+          h('span',{class:'bok-play-entry-info'},
+            h('strong',null,'BOK PLAY · Жемчужный бабл'),
+            h('small',null,'Играть бесплатно · недельный рейтинг · приз чемпионке')),
+          h('span',{class:'bok-play-entry-arrow','aria-hidden':'true'},'→')),
         authenticated&&privatePlayer?friendBookingPanel(players,privatePlayer):null,
         p.frozen?h('p',{class:'msg bok-cab-freeze-note'},left===null?
           '❄ Бессрочная заморозка по старым правилам':
