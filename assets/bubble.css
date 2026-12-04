@@ -181,3 +181,9 @@ body{background:radial-gradient(ellipse at 19% 0,var(--bp-world-a) 0,transparent
 /* Keep Apple's iOS native switch intact so a genuine tap can trigger Taptic feedback. */
 #bp-haptic-on{appearance:auto;-webkit-appearance:auto;accent-color:#e8add5}
 #bp-haptic-on:before{display:none}
+
+/* Explicit diagnostic when GAS is behind the V4 endless-world frontend. */
+.bp-version-warning{max-width:700px;margin:12px auto;padding:12px 15px;
+ background:#4d284ccc;color:#ffe4ce;border:1px solid #ffc88f88;
+ border-radius:14px;font-size:12px;font-weight:750;line-height:1.55;text-align:center}
+.bp-version-warning[hidden]{display:none}
