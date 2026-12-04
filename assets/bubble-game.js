@@ -32,7 +32,7 @@ let pointerDown=false,leaders=[],me=null,gameFinished=false,serverReady=null;
 const W=460,H=610,UNIT=45,OX=28,OY=40;
 const lowMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const flash=$('bp-combo-flash'),launch=$('bp-launch'),intro=$('bp-intro');
-let rings=[],glints=[],shake=0,impact=null,scoreFloats=[],levelBannerUntil=0,levelBannerText='';
+let rings=[],glints=[],shake=0,impact=null,scoreFloats=[],levelBannerUntil=0,levelBannerText='',deathSplashUntil=0;
 function P(x,y){return{x:OX+x*UNIT,y:OY+y*UNIT};}
 function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
 function tint(hex,alpha){return hex+Math.floor(alpha*255).toString(16).padStart(2,'0');}
@@ -172,8 +172,18 @@ function draw(ts){
   ctx.font='800 19px Manrope,sans-serif';ctx.fillStyle='#ffcaef';
   ctx.fillText(worldFor(sceneTransition.to).emoji+' '+worldFor(sceneTransition.to).name,W/2,H*.48);
   ctx.font='600 13px Manrope,sans-serif';ctx.fillStyle='#e0d8f8';
-  ctx.fillText('+600 очков · НОВЫЕ ЖЕМЧУЖИНЫ',W/2,H*.55);
+  ctx.fillText('+'+(300*sceneTransition.to)+' очков · НОВЫЕ ЖЕМЧУЖИНЫ',W/2,H*.55);
   ctx.restore();
+ }
+ if(ts<deathSplashUntil&&!sceneTransition){
+  const t=Math.max(0,(deathSplashUntil-ts)/1700);
+  ctx.save();ctx.globalAlpha=Math.min(.92,t*4);
+  ctx.fillStyle='rgba(32,16,57,.87)';ctx.fillRect(30,H*.32,W-60,160);
+  ctx.textAlign='center';ctx.shadowColor='#ff8ccc';ctx.shadowBlur=28;
+  ctx.fillStyle='#ffe0f0';ctx.font='900 30px Manrope,sans-serif';ctx.fillText('💔 ИГРА ОКОНЧЕНА',W/2,H*.40);
+  ctx.font='800 21px Manrope,sans-serif';ctx.fillStyle='#ffedb8';ctx.fillText('✦ '+(state?.score||0).toLocaleString('ru-RU')+' очков',W/2,H*.46);
+  ctx.font='600 13px Manrope,sans-serif';ctx.shadowBlur=0;ctx.fillStyle='#ede1ff';
+  ctx.fillText('Откройте ещё больше миров!',W/2,H*.52);ctx.restore();
  }
  if(ts<levelBannerUntil&&!sceneTransition){const t=clamp((levelBannerUntil-ts)/1600,0,1);ctx.save();ctx.globalAlpha=Math.min(1,t*4);
   ctx.fillStyle='rgba(28,17,57,.82)';ctx.fillRect(25,H*.38,W-50,120);
@@ -252,6 +262,7 @@ function fire(){
  sync();
 }
 function showImpact(result,color){
+ if(result.over&&state?.v4){deathSplashUntil=performance.now()+(lowMotion?700:1700);if(!lowMotion)shake=12;}
  if(result.levelUp&&!result.sceneUp){levelBannerText='УРОВЕНЬ '+result.level;levelBannerUntil=performance.now()+(lowMotion?550:1600);
   message('✨ Новый уровень '+result.level+'! Поле становится сложнее.','success');}
  if(result.removed.length){
@@ -282,7 +293,7 @@ async function loggedToken(){return VK&&VK.ensureToken?await VK.ensureToken():''
 async function start(){
  if(busy)return;busy=true;UI.start.disabled=true;UI.result.hidden=true;
  UI.result.dataset.retry='';UI.end.textContent='Выйти';angles=[];aim=0;
- session=null;gameFinished=false;impact=null;sceneTransition=null;setWorld(1);burst=[];rings=[];scoreFloats=[];levelBannerUntil=0;message('Создаём новую партию…');
+ session=null;gameFinished=false;impact=null;sceneTransition=null;setWorld(1);burst=[];rings=[];scoreFloats=[];levelBannerUntil=0;deathSplashUntil=0;message('Создаём новую партию…');
  try{
   const token=await loggedToken();
   if(token){
