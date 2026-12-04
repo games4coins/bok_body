@@ -8,7 +8,7 @@ const UI={score:$('bp-score'),level:$('bp-level'),shots:$('bp-shots'),combo:$('b
  week:$('bp-week'),player:$('bp-player'),auth:$('bp-auth'),login:$('bp-login'),
  start:$('bp-start'),end:$('bp-end'),result:$('bp-result'),label:$('bp-aim-label')};
 let state=null,session=null,angles=[],aim=0,anim=null,burst=[],busy=false,raf=0,lastFrame=0;
-let pointerDown=false,leaders=[],me=null,gameFinished=false;
+let pointerDown=false,leaders=[],me=null,gameFinished=false,serverReady=null;
 const W=460,H=610,UNIT=45,OX=28,OY=40;
 function P(x,y){return{x:OX+x*UNIT,y:OY+y*UNIT};}
 function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
@@ -116,7 +116,7 @@ async function start(){
  session=null;gameFinished=false;message('Создаём новую партию…');
  try{
   const token=await loggedToken();
-  if(token){
+  if(token&&serverReady!==false){
    const r=await api.post('bubbleStart',{vkAccessToken:token});
    if(r&&r.ok){session=r.ranked&&r.id?{id:r.id,ranked:true}:null;state=E.init(r.seed);
     if(r.resumed&&session){
@@ -129,9 +129,11 @@ async function start(){
     message(r.resumed?'🔄 Партия восстановлена. Продолжайте игру.':
       r.ranked?'🏆 Результат пойдёт в недельный рейтинг':
       '✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
-   }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
-  }else{state=E.init(Math.floor(Math.random()*2**31));UI.login.hidden=false;
-   message('Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
+   }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
+  }else{state=E.init(Math.floor(Math.random()*2**31));
+   UI.login.hidden=!(!VK?.token?.());
+   message(serverReady===false?'✨ Рейтинг пока настраивается. Играем бесплатно без ожидания сервера.':
+     'Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
  }catch(_){state=E.init(Math.floor(Math.random()*2**31));message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
  finally{busy=false;sync();}
 }
@@ -158,6 +160,7 @@ async function board(){
  try{
   const r=await api.post('bubblePublic',{});
   if(!r?.ok)throw Error('Нет данных');
+  serverReady=!!r.enabled;
   UI.week.textContent=r.week?'Неделя с '+r.week.split('-').reverse().join('.'):'';
   leaders=r.leaders||[];
   UI.board.replaceChildren();
@@ -174,7 +177,7 @@ async function board(){
    const score=document.createElement('strong');score.textContent=Number(p.score).toLocaleString('ru-RU');
    row.append(place,avatar,name,score);UI.board.append(row);
   });
- }catch(_){UI.board.textContent='Рейтинг временно недоступен. Попробуйте позже.';}
+ }catch(_){serverReady=false;UI.board.textContent='Рейтинг временно недоступен. Попробуйте позже.';}
 }
 function setupLogin(){
  const profile=VK?.profile?.();UI.player.textContent=profile?.name||'Гость · тренировка';
