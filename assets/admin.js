@@ -686,69 +686,123 @@
           delta,reason:friendReason.value.trim(),confirmed:true});
         if(r){toast('Корректировка учтена. Счётчик: '+r.friendCount);friendCode.value='';friendReason.value='';friendConfirmed.checked=false;}
       }},'Записать подтверждённую бронь'));
-    // Correct earned-achievement progress without editing booking balances.
+    // Compact, metric-specific audited corrections: never conflate current
+    // misses with historical maxMiss (the miss3 badge uses maxMiss).
     const counterLookup=adminPlayerLookup('Участник · имя, VK ID или ссылка');
     const counterTypes=[
-      ['friend','💌 Брони за подругу'],['miss','😴 Текущая серия пропусков'],
-      ['maxMiss','😴 Максимум пропусков подряд'],
-      ['visits','🧸 Посещено эфиров'],['streak','🧵 Текущая серия посещений'],
-      ['maxStreak','👑 Максимальная серия посещений'],
-      ['tickets','🎟 Максимум номерков за эфир']
+      ['friend','💌 Брони за подругу','Количество подтверждённых броней за подруг в закрытых эфирах.'],
+      ['miss','😴 Пропуски сейчас','Текущая серия пропусков. Сброс не удаляет прошлый рекорд.'],
+      ['maxMiss','🏅 Рекорд пропусков','Максимальное число пропусков подряд за историю. Именно этот показатель открывает ачивку «Паолка ушла в спячку» при 3.'],
+      ['visits','🧸 Посещённые эфиры','Общее число эфиров с подтверждённым участием.'],
+      ['streak','🧵 Серия посещений','Текущая серия участий подряд.'],
+      ['maxStreak','👑 Рекорд посещений','Самая длинная серия посещений подряд.'],
+      ['tickets','🎟 Максимум номерков','Максимальное количество номерков в одном эфире.']
     ];
     const counterType=h('select',{class:'input'},...counterTypes.map(x=>h('option',{value:x[0]},x[1])));
-    const counterValue=h('input',{class:'input',type:'number',min:'0',max:'100000',step:'1',placeholder:'Новое итоговое значение'});
-    const counterReason=h('input',{class:'input',maxlength:'200',placeholder:'Обязательная причина изменения (не менее 5 символов)'});
-    const counterPreview=h('div',{class:'hint'},'Сначала выберите участника и нажмите «Показать счётчики».');
+    const counterValue=h('input',{class:'input bok-counter-value',type:'number',inputMode:'numeric',min:'0',max:'100000',step:'1','aria-label':'Новое значение'});
+    const counterReason=h('input',{class:'input bok-counter-reason',maxlength:'200',
+      placeholder:'Почему изменяем?', 'aria-label':'Причина изменения'});
+    const counterPreview=h('div',{class:'bok-counter-preview'},'Выберите участника и загрузите его показатели.');
+    const counterHelp=h('p',{class:'bok-counter-help'});
     const counterHistory=h('div',{class:'bok-counter-history'});
+    const counterCurrent=h('strong',{class:'bok-counter-current'},'—');
+    const counterDelta=h('span',{class:'bok-counter-delta'});
+    const counterSave=h('button',{class:'btn btn-primary btn-block bok-counter-save',disabled:true},'💾 Сохранить корректировку');
     let counterState=null,counterBusy=false;
+    const renderHistory=()=>{
+      const entries=counterState&&counterState.history||[];
+      fill(counterHistory,...(entries.length?entries.slice(0,12).map(x=>
+        h('div',{class:'bok-counter-history-row'},
+          h('span',{class:'bok-counter-history-date'},new Date(x.date).toLocaleString('ru-RU')),
+          h('strong',null,(counterTypes.find(t=>t[0]===x.metric)||[x.metric,x.metric])[1]),
+          h('span',null,x.before+' → '+x.after),
+          h('small',null,x.reason))):
+        [h('p',{class:'hint'},'Изменений пока не было.')]));
+    };
+    const updateDelta=()=>{
+      const prev=Number(counterState&&counterState.values[counterType.value])||0;
+      const raw=counterValue.value.trim(),next=Number(raw);
+      const valid=!!counterState&&raw!==''&&Number.isInteger(next)&&next>=0&&next<=100000;
+      counterDelta.textContent=valid&&next!==prev?(next>prev?'+'+String(next-prev):String(next-prev)):'';
+      counterSave.disabled=!valid||next===prev||counterReason.value.trim().length<5||counterBusy;
+    };
     const counterRender=()=>{
-      if(!counterState)return;
-      const k=counterType.value,old=Number(counterState.values[k])||0;
-      counterPreview.textContent='Сейчас: '+old+' · Успешно подтверждённых броней за подругу в текущем эфире (пока не учтены): '+counterState.currentConfirmedFriends+
-        '. После сохранения ачивки будут пересчитаны; выданные награды не отзываются.';
+      const metric=counterType.value,selected=counterTypes.find(t=>t[0]===metric);
+      counterHelp.textContent=selected?selected[2]:'';
+      if(!counterState){
+        counterCurrent.textContent='—';counterPreview.textContent='Сначала загрузите показатели участника.';
+        counterValue.value='';counterSave.disabled=true;return;
+      }
+      const old=Number(counterState.values[metric])||0;
+      counterCurrent.textContent=String(old);
       counterValue.value=String(old);
-      fill(counterHistory,...(counterState.history||[]).slice(0,12).map(x=>h('p',{class:'hint'},
-        new Date(x.date).toLocaleString('ru-RU')+' · '+(counterTypes.find(t=>t[0]===x.metric)||[x.metric,x.metric])[1]+
-        ': '+x.before+' → '+x.after+' ('+(x.delta>0?'+':'')+x.delta+') · '+x.reason)));
+      if(metric==='friend'){
+        counterPreview.textContent='Уже учтено: '+old+'. Подтверждённых броней за подругу в текущем эфире, ещё не вошедших в архив: '+
+          (Number(counterState.currentConfirmedFriends)||0)+'.';
+      }else if(metric==='miss'){
+        counterPreview.textContent='Текущая серия: '+old+' · исторический максимум: '+
+          (Number(counterState.values.maxMiss)||0)+'. Сброс серии не отменяет уже полученную ачивку.';
+      }else if(metric==='maxMiss'){
+        counterPreview.textContent='Исторический максимум: '+old+' · для ачивки «Паолка ушла в спячку» требуется 3 пропуска подряд.';
+      }else counterPreview.textContent='Текущее рассчитанное значение: '+old+'.';
+      updateDelta();renderHistory();
     };
     counterType.addEventListener('change',counterRender);
+    counterValue.addEventListener('input',updateDelta);
+    counterReason.addEventListener('input',updateDelta);
     const loadCounter=h('button',{class:'btn btn-soft btn-block',onclick:async()=>{
       if(counterBusy)return;
       const player=await counterLookup.get();if(!player)return;
-      const r=await act('adminAchCounterState',{key:player.key});
-      if(!r)return;
-      counterState=r;counterRender();
-    }},'🔎 Показать счётчики участника');
-    const counterSave=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+      counterBusy=true;loadCounter.disabled=true;
+      try{
+        const r=await act('adminAchCounterState',{key:player.key});
+        if(!r){counterState=null;counterRender();return;}
+        counterState=r;counterRender();
+      }finally{counterBusy=false;loadCounter.disabled=false;updateDelta();}
+    }},'🔎 Загрузить показатели');
+    counterSave.addEventListener('click',async()=>{
       if(counterBusy)return;
       const player=await counterLookup.get();if(!player)return;
       if(!counterState||String(counterState.key)!==String(player.key))
-        return toast('Сначала загрузите счётчики выбранного участника','bad');
-      const next=Number(counterValue.value),previous=Number(counterState.values[counterType.value])||0;
+        return toast('Загрузите показатели выбранного участника','bad');
+      const raw=counterValue.value.trim(),next=Number(raw);
+      const metric=counterType.value,previous=Number(counterState.values[metric])||0;
       const reason=counterReason.value.trim();
-      if(!Number.isInteger(next)||next<0||next>100000)return toast('Введите целое значение от 0 до 100000','bad');
-      if(reason.length<5)return toast('Укажите причину длиной не менее 5 символов','bad');
+      if(raw===''||!Number.isInteger(next)||next<0||next>100000)return toast('Введите целое число от 0 до 100000','bad');
+      if(reason.length<5)return toast('Укажите причину изменения','bad');
       if(next===previous)return toast('Значение не изменилось','bad');
-      const label=(counterTypes.find(t=>t[0]===counterType.value)||[])[1]||counterType.value;
-      if(!confirm('Корректировка ачивки для '+player.name+'\\n'+label+': '+previous+' → '+next+
-        '\\nПричина: '+reason+'\\n\\nПродолжить?'))return;
-      counterBusy=true;counterSave.disabled=true;
+      const label=(counterTypes.find(t=>t[0]===metric)||[])[1]||metric;
+      if(!confirm('Изменить счётчик для '+player.name+'?\n'+label+': '+previous+' → '+next+'\nПричина: '+reason))return;
+      counterBusy=true;updateDelta();
       try{
-        const id='ach'+Date.now()+'_'+Math.random().toString(36).slice(2,14);
-        const result=await act('adminAchCounterAdjust',{key:player.key,metric:counterType.value,
-          value:next,expected:previous,reason,requestId:id});
-        if(!result)return;
+        const requestId='ach'+Date.now()+'_'+Math.random().toString(36).slice(2,14);
+        const r=await act('adminAchCounterAdjust',{key:player.key,metric,value:next,
+          expected:previous,reason,requestId});
+        if(!r)return;
+        toast('Показатель исправлен: '+previous+' → '+next+(r.awardGranted?' · Ачивка открыта':''));
         counterReason.value='';
-        toast('Счётчик изменён: '+previous+' → '+next+'. Начисление награды требует синхронизации ачивок.');
         const fresh=await act('adminAchCounterState',{key:player.key});
         if(fresh){counterState=fresh;counterRender();}
-      }finally{counterBusy=false;counterSave.disabled=false;}
-    }},'💾 Сохранить корректировку');
+        try{sessionStorage.removeItem('bok_ach_public_v6746_'+String(player.url||''));}catch(_){}
+      }finally{counterBusy=false;updateDelta();}
+    });
     const counterPanel=h('details',{class:'bok-friend-admin bok-ach-counter-panel'},
-      h('summary',null,'🛠 Ручная корректировка счётчиков ачивок'),
-      h('p',{class:'hint'},'Сохраняются отдельные корректировки прогресса. Баланс номерков, текущие штрафы за пропуски и вращения не изменяются. Ранее выданные ачивки автоматически не отзываются.'),
-      counterLookup.container,loadCounter,counterType,counterPreview,counterValue,counterReason,counterSave,
-      h('h4',null,'История корректировок'),counterHistory);
+      h('summary',null,'🛠 Корректировка счётчиков ачивок'),
+      h('div',{class:'bok-counter-editor'},
+        h('p',{class:'bok-counter-intro'},'Только прогресс достижений — без изменений номерков, реальных штрафов и вращений. Все правки сохраняются в журнале.'),
+        counterLookup.container,loadCounter,
+        h('label',{class:'bok-counter-label'},'Какой показатель исправить?',counterType),
+        h('div',{class:'bok-counter-compact-stats'},
+          h('span',null,'Сейчас',counterCurrent),
+          h('span',null,'Изменение',counterDelta)),
+        counterPreview,
+        counterHelp,
+        h('div',{class:'bok-counter-edit-fields'},
+          h('label',{class:'bok-counter-label'},'Новое значение',counterValue),
+          h('label',{class:'bok-counter-label'},'Причина корректировки',counterReason)),
+        counterSave,
+        h('details',{class:'bok-counter-history-details'},
+          h('summary',null,'🗂 История корректировок'),counterHistory)));
     const spinLookup=adminPlayerLookup('Имя, @ник, VK ссылка или ID');
     const awardLookup=adminPlayerLookup('Имя, @ник, VK ссылка или ID');
     const awardType=h('select',{class:'input'},...[
