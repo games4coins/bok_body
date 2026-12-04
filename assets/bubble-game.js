@@ -196,6 +196,8 @@ function sync(){
  if(!state)return;
  UI.score.textContent=state.score.toLocaleString('ru-RU');
  UI.level.textContent=state.level;UI.shots.textContent=state.v4?state.sceneShots+'/'+E.SCENE_LENGTH:state.shots+'/'+E.MAX;
+ const shotLabel=document.querySelector('.bp-stat:has(#bp-shots) span');
+ if(shotLabel)shotLabel.textContent=state.v4?'ЖЕМЧУЖИНЫ МИРА':'ВЫСТРЕЛЫ · СТАРЫЕ ПРАВИЛА';
  const worldLabel=$('bp-world'),sceneProgress=$('bp-scene-progress');
  if(worldLabel)worldLabel.textContent=worldFor(state.scene||1).emoji+' МИР '+(state.scene||1)+' · '+worldFor(state.scene||1).name;
  if(sceneProgress)sceneProgress.style.width=(state.v4?(state.sceneShots/E.SCENE_LENGTH)*100:0)+'%';
@@ -318,9 +320,11 @@ async function start(){
         if(replay){state=replay;angles=saved;setWorld(state.scene||1);}
       }catch(_){}
     }
-    message(r.resumed?'🔄 Партия восстановлена. Продолжайте игру.':
-      r.ranked?'🏆 Результат пойдёт в недельный рейтинг':
-      '✨ Играйте бесплатно. Для рейтинга войдите через VK ID.');
+    message(version<4?
+      '⚠ Сервер BOK PLAY ещё V'+version+'. Здесь действует лимит 120 выстрелов. Для бесконечных миров необходимо обновить развёртывание GAS.':
+      r.resumed?'🔄 Партия V4 восстановлена. Продолжайте игру.':
+      r.ranked?'🏆 Бесконечные миры V4: играйте до поражения, результат попадёт в рейтинг':
+      '✨ Играйте бесплатно. Для рейтинга войдите через VK ID.',version<4?'error':'success');
    }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31),4);message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
   }else{state=E.init(Math.floor(Math.random()*2**31),4);
    UI.login.hidden=!(!VK?.token?.());
@@ -354,6 +358,12 @@ async function board(){
   const r=await api.post('bubblePublic',{});
   if(!r?.ok)throw Error('Нет данных');
   serverReady=!!r.enabled;
+  const serverInfo=$('bp-server-version');
+  if(serverInfo){
+   const version=Number(r.engineVersion||0);
+   serverInfo.hidden=!r.enabled||version>=4;
+   if(!serverInfo.hidden)serverInfo.textContent='⚠ Игровой сервер V'+version+' — для бесконечных миров и игры без лимита нужен GAS V4';
+  }
   UI.week.textContent=r.week?'Неделя с '+r.week.split('-').reverse().join('.'):'';
   leaders=(Array.isArray(r.leaders)?r.leaders:[]).slice().sort((a,b)=>Number(b.score||0)-Number(a.score||0)||Number(a.rank||0)-Number(b.rank||0));
   UI.board.replaceChildren();
