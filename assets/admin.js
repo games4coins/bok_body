@@ -46,10 +46,7 @@
     // Polling must never unmount a field while the user is entering text.
     // It is especially disruptive on iPhone: the caret jumps and the keyboard
     // dismisses. The next poll after editing ends refreshes the screen.
-    const focused=document.activeElement;
-    const editing=!!(focused&&contentEl&&contentEl.contains(focused)&&
-      focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select'));
-    if (!editing && A.tab !== 'settings' && A.tab !== 'players' &&
+    if (!adminInputInProgress() && A.tab !== 'settings' && A.tab !== 'players' &&
         A.tab !== 'winner' && A.tab !== 'gifts' &&
         A.tab !== 'deposits' && A.tab !== 'achievements') renderTab();
     const n = st.bookings.filter((b) => NEEDS_CHECK.indexOf(b.status) >= 0).length;
@@ -158,6 +155,11 @@
 
   // ───── Каркас ─────
   let topEl, pauseEl, warnEl, contentEl;
+  function adminInputInProgress(){
+    const el=document.activeElement;
+    return !!(el&&contentEl&&contentEl.contains(el)&&
+      el.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select'));
+  }
   function buildShell() {
     topEl = h('div', { class: 'adm-top' });
     pauseEl = h('div');
@@ -217,7 +219,9 @@
           if(r){
             A.depositBalances=new Map((r.players||[]).filter(p=>Number(p.balance)>0)
               .map(p=>[String(p.key),Number(p.balance)]));
-            if(A.tab==='queue'&&A.st)fill(contentEl,queueView());
+            // Async deposit refresh must not steal focus from a search or
+            // other input currently being edited in the queue.
+            if(A.tab==='queue'&&A.st&&!adminInputInProgress())fill(contentEl,queueView());
           }
         }).finally(()=>{A.depositFlight=null;});
       }
