@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const E=window.BokBubbleEngine,api=window.Nomerok.api,VK=window.BokVK;
+const E=window.BokBubbleEngine,api=window.Nomerok.api,VK=window.BokVK,Feel=window.BokBubbleFeel;
 const $=id=>document.getElementById(id);
 const canvas=$('pearl-board'),ctx=canvas.getContext('2d');
 const WORLDS=[
@@ -235,6 +235,7 @@ canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false});
 canvas.addEventListener('pointerdown',e=>{
  if(e.pointerType==='touch'||e.pointerType==='pen')cancelNativeGesture(e);
  if(e.isPrimary===false)return;
+ Feel?.unlock();
  pointerDown=true;aim=angleFromPoint(e);
  try{canvas.setPointerCapture(e.pointerId);}catch(_){}
 });
@@ -245,7 +246,9 @@ canvas.addEventListener('pointermove',e=>{
 });
 canvas.addEventListener('pointerup',e=>{
  if(!pointerDown||e.isPrimary===false)return;
- cancelNativeGesture(e);pointerDown=false;aim=angleFromPoint(e);fire();
+ cancelNativeGesture(e);pointerDown=false;aim=angleFromPoint(e);
+ if(state&&!state.over&&!anim&&!impact&&!sceneTransition&&!busy){Feel?.haptic('shot',true);}
+ fire();
 });
 canvas.addEventListener('pointercancel',()=>{pointerDown=false;});
 canvas.addEventListener('lostpointercapture',()=>{pointerDown=false;});
@@ -256,12 +259,20 @@ function fire(){
  const before=state.cells.slice(),color=state.next,result=E.shot(state,aim);
  if(!result.ok){message(result.error,'error');return;}
  angles.push(aim);
+ Feel?.play('shot');
  if(session){try{localStorage.setItem('bok_bubble_'+session.id,JSON.stringify(angles));}catch(_){}}
  anim={start:performance.now(),path:result.path,before:before,color:color,result:result};
  message(result.removed.length?'✨ Попадание!':'Ловите следующую жемчужину');
  sync();
 }
 function showImpact(result,color){
+ if(result.removed.length){
+  const count=result.removed.length+result.fallen.length;
+  Feel?.feedback(result.bombUsed||count>=10?'bonus':count>=5?'combo':'pop',{haptic:count>=5?'combo':'tap'});
+ }
+ if(result.sceneUp)Feel?.feedback('world',{haptic:'world'});
+ else if(result.levelUp)Feel?.feedback('level',{haptic:'tap'});
+ if(result.over&&state?.v4){Feel?.feedback('defeat',{haptic:'tap'});}
  if(result.over&&state?.v4){deathSplashUntil=performance.now()+(lowMotion?700:1700);if(!lowMotion)shake=12;}
  if(result.levelUp&&!result.sceneUp){levelBannerText='УРОВЕНЬ '+result.level;levelBannerUntil=performance.now()+(lowMotion?550:1600);
   message('✨ Новый уровень '+result.level+'! Поле становится сложнее.','success');}
@@ -291,6 +302,7 @@ function showImpact(result,color){
 }
 async function loggedToken(){return VK&&VK.ensureToken?await VK.ensureToken():'';}
 async function start(){
+ Feel?.unlock();Feel?.play('ui');
  if(busy)return;busy=true;UI.start.disabled=true;UI.result.hidden=true;
  UI.result.dataset.retry='';UI.end.textContent='Выйти';angles=[];aim=0;
  session=null;gameFinished=false;impact=null;sceneTransition=null;setWorld(1);burst=[];rings=[];scoreFloats=[];levelBannerUntil=0;deathSplashUntil=0;message('Создаём новую партию…');
@@ -375,6 +387,7 @@ function setupLogin(){
   VK.mount(UI.auth,()=>{UI.auth.hidden=true;setupLogin();board();},
     e=>message('Ошибка VK ID: '+(e?.message||'повторите вход'),'error'));};
 }
+Feel?.mount();
 UI.start.addEventListener('click',start);
 launch.addEventListener('click',()=>{start();document.querySelector('.bp-stage')?.scrollIntoView({behavior:lowMotion?'instant':'smooth',block:'start'});});
 UI.end.addEventListener('click',async()=>{
