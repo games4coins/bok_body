@@ -19,9 +19,10 @@ var BokBubbleEngine=(function(){
    for(var r=0;r<rows;r++)for(var c=0;c<W;c++)
      s.cells[idx(r,c)]=(r===rows-1&&random(s)<.18)?0:color(s);
  }
- function init(seed){
+ function init(seed,version){
    var s={seed:(Number(seed)>>>0)||1,cells:Array(W*H).fill(0),
-     next:0,score:0,shots:0,level:1,combo:0,over:false,won:false};
+     next:0,score:0,shots:0,level:1,combo:0,over:false,won:false,
+     v2:version===2,bombs:0,freeze:0};
    populate(s,4);s.next=color(s);return s;
  }
  function position(r,c){return {x:c+(r%2)*.5,y:r*.866};}
@@ -85,28 +86,52 @@ var BokBubbleEngine=(function(){
    }
    var cell=nearestEmpty(s,x,y);
    if(cell<0){s.over=true;return {ok:false,error:'Поле заполнено'};}
-   var pearl=s.next;
+   var pearl=s.next,bombUsed=!!(s.v2&&s.bombs>0);
+   if(bombUsed)s.bombs--;
    s.cells[cell]=pearl;s.next=color(s);s.shots++;
-   var group=flood(s,cell,true),removed=[],fallen=[],gain=0;
-   if(group.length>=3){
+   var group=flood(s,cell,true),removed=[],fallen=[],gain=0,bonus=0,boost='';
+   if(bombUsed){
+     // Awarded power-up automatically detonates the next shot on impact.
+     // No client-declared booster use: the server derives it from replay.
+     var r0=Math.floor(cell/W),c0=cell%W;
+     removed=[cell];nbr(r0,c0).forEach(function(p){
+       var n=idx(p[0],p[1]);if(s.cells[n])removed.push(n);
+     });
+     removed.forEach(function(n){s.cells[n]=0;});
+     fallen=drop(s);s.combo=Math.min(8,s.combo+1);
+     gain=(removed.length*48+fallen.length*55)*s.combo;
+     boost='bomb';
+   }else if(group.length>=3){
      group.forEach(function(n){s.cells[n]=0;});
      removed=group;fallen=drop(s);
      s.combo=Math.min(8,s.combo+1);
      gain=(group.length*30+fallen.length*55)*s.combo;
-     s.score+=gain;
+     if(s.v2&&group.length>=5){
+       bonus=(group.length-4)*85;
+       s.bombs=Math.min(2,s.bombs+1);
+       boost='pearl-burst';
+       if(group.length>=7){s.freeze=Math.min(2,s.freeze+1);boost='super-combo';}
+       if(group.length>=10){bonus+=250;s.bombs=2;boost='royal-cascade';}
+       gain+=bonus;
+     }
    }else s.combo=0;
+   s.score+=gain;
    if(s.cells.every(function(v){return v===0;})){
      s.level++;s.score+=500*s.level;
      populate(s,Math.min(6,3+Math.floor(s.level/3)));
-   }else if(s.shots%9===0){lowerRows(s);}
+   }else if(s.shots%9===0){
+     if(s.v2&&s.freeze>0)s.freeze--;
+     else lowerRows(s);
+   }
    if(s.cells.slice((H-1)*W).some(function(v){return v!==0;}))s.over=true;
    if(s.shots>=MAX){s.over=true;s.won=true;}
    return {ok:true,cell:cell,color:pearl,removed:removed,fallen:fallen,
-      gain:gain,path:path,score:s.score,level:s.level,combo:s.combo,over:s.over};
+      gain:gain,bonus:bonus,boost:boost,bombUsed:bombUsed,
+      bombs:s.bombs,freeze:s.freeze,path:path,score:s.score,level:s.level,combo:s.combo,over:s.over};
  }
- function replay(seed,angles){
+ function replay(seed,angles,version){
    if(!Array.isArray(angles)||angles.length>MAX)return null;
-   var s=init(seed);
+   var s=init(seed,version);
    for(var i=0;i<angles.length;i++){
      var r=shot(s,angles[i]);if(!r.ok)return null;
      if(s.over&&i!==angles.length-1)return null;
