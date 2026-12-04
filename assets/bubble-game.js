@@ -17,17 +17,32 @@ function P(x,y){return{x:OX+x*UNIT,y:OY+y*UNIT};}
 function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
 function tint(hex,alpha){return hex+Math.floor(alpha*255).toString(16).padStart(2,'0');}
 function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
+// Rasterize one high-resolution jewel per color. Reuse cached textures
+// across frames instead of allocating ~100 gradients at 60 FPS on phones.
+const pearlTextures=[];
+function textureFor(color){
+ if(pearlTextures[color])return pearlTextures[color];
+ const surface=document.createElement('canvas'),size=104,r=43,x=52,y=52;
+ surface.width=surface.height=size;
+ const g=surface.getContext('2d');
+ const radial=g.createRadialGradient(x-r*.35,y-r*.45,r*.1,x,y,r*1.15);
+ radial.addColorStop(0,'#fff');radial.addColorStop(.18,colors[color]);
+ radial.addColorStop(.72,colors[color]);radial.addColorStop(1,'#513b77');
+ g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=radial;g.fill();
+ const rim=g.createLinearGradient(x-r,y-r,x+r,y+r);
+ rim.addColorStop(0,'#ffffffdd');rim.addColorStop(.5,'#ffffff08');rim.addColorStop(1,'#ffffff88');
+ g.strokeStyle=rim;g.lineWidth=3;g.stroke();
+ g.beginPath();g.arc(x+r*.38,y+r*.31,r*.14,0,Math.PI*2);
+ g.fillStyle='rgba(255,255,255,.24)';g.fill();
+ g.beginPath();g.arc(x-r*.35,y-r*.4,r*.19,0,Math.PI*2);
+ g.fillStyle='rgba(255,255,255,.85)';g.fill();
+ pearlTextures[color]=surface;return surface;
+}
 function pearl(x,y,color,r=20,alpha=1){
  if(color<=0)return;
  ctx.save();ctx.globalAlpha=alpha;
- const g=ctx.createRadialGradient(x-r*.35,y-r*.45,r*.1,x,y,r*1.15);
- g.addColorStop(0,'#fff');g.addColorStop(.18,colors[color]);g.addColorStop(.72,colors[color]);
- g.addColorStop(1,'#513b77');
- circle(x,y,r,g);
- ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.stroke();
- const rim=ctx.createLinearGradient(x-r,y-r,x+r,y+r);rim.addColorStop(0,'#ffffffdd');rim.addColorStop(.5,'#ffffff08');rim.addColorStop(1,'#ffffff88');ctx.strokeStyle=rim;ctx.lineWidth=2;ctx.stroke();
- circle(x+r*.38,y+r*.31,r*.14,'rgba(255,255,255,.24)');
- circle(x-r*.35,y-r*.4,r*.19,'rgba(255,255,255,.85)');
+ const width=r*2.42;
+ ctx.drawImage(textureFor(color),x-width/2,y-width/2,width,width);
  ctx.restore();
 }
 function draw(ts){
