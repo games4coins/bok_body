@@ -1411,6 +1411,12 @@
           h('div',null,giftGroup('📦 Ожидают выдачи',pendingGifts,true),
             giftGroup('✅ Получены',deliveredGifts,false)):
           h('p',{class:'hint'},'Подарков пока нет'));
+      const bubbleHost=h('section',{class:'bok-cab-panel bok-cab-games'});
+      if(authenticated&&window.BokBubble){
+        window.BokBubble.mount(bubbleHost,{
+          api,getToken:()=>window.BokVK.ensureToken(),player:privatePlayer
+        });
+      }
       const exchangeHost=h('section',{class:'bok-cab-panel bok-cab-exchange'});
       if(authenticated&&window.BokExchange){
         window.BokExchange.mount(exchangeHost,{api,getToken:()=>window.BokVK.ensureToken()});
@@ -1439,7 +1445,8 @@
         (authenticated&&freezeUI&&exchangeUI)?
           h('div',{class:'bok-cab-actions-row'},freezeUI,exchangeUI):
           (authenticated?freezeUI:null),(!authenticated||!freezeUI)?exchangeUI:null,
-        earlyBookingBox,depositUI,achBox,authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
+        earlyBookingBox,depositUI,achBox,authenticated?bubbleHost:null,
+        authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
         h('p',{class:'hint bok-cab-footer-note'},authenticated?
           'Действия с балансом подтверждены VK ID.':
           'Публичная карточка. Накопления и статус доступны для просмотра, но тестовый депозит, обмен и управление заморозкой требуют VK ID.'));
