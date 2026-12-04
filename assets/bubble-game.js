@@ -12,7 +12,7 @@ let pointerDown=false,leaders=[],me=null,gameFinished=false,serverReady=null;
 const W=460,H=610,UNIT=45,OX=28,OY=40;
 const lowMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const flash=$('bp-combo-flash'),launch=$('bp-launch'),intro=$('bp-intro');
-let rings=[],glints=[],shake=0;
+let rings=[],glints=[],shake=0,impact=null,scoreFloats=[],levelBannerUntil=0,levelBannerText='';
 function P(x,y){return{x:OX+x*UNIT,y:OY+y*UNIT};}
 function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
 function tint(hex,alpha){return hex+Math.floor(alpha*255).toString(16).padStart(2,'0');}
@@ -50,9 +50,11 @@ function draw(ts){
  if(ts-lastFrame<(lowMotion?32:15)){raf=requestAnimationFrame(draw);return;}
  lastFrame=ts;ctx.clearRect(0,0,W,H);
  ctx.save();if(shake>0&&!lowMotion){ctx.translate(Math.sin(ts*.17)*shake,Math.cos(ts*.13)*shake*.6);shake*=.88;if(shake<.15)shake=0;}
+ const glow=ctx.createRadialGradient(W*.50,H*.24,10,W*.50,H*.24,H*.80);
+ glow.addColorStop(0,'rgba(177,99,233,.20)');glow.addColorStop(1,'rgba(13,12,37,0)');
  const bg=ctx.createLinearGradient(0,0,0,H);
  bg.addColorStop(0,'#242049');bg.addColorStop(.7,'#13152f');bg.addColorStop(1,'#241538');
- ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
  for(let i=0;i<50;i++){
   const x=(i*113+17)%W,y=(i*139+31)%H;
   circle(x,y,((i%3)+1)*.45,'rgba(255,255,255,'+(0.12+0.15*Math.sin(ts/1300+i))+')');
@@ -60,13 +62,22 @@ function draw(ts){
  ctx.strokeStyle='rgba(197,151,244,.14)';ctx.lineWidth=1;
  for(let k=0;k<E.H;k++){const y=OY+k*.866*UNIT;ctx.beginPath();ctx.moveTo(19,y);ctx.lineTo(W-19,y);ctx.stroke();}
  if(state){
-  const cells=anim?anim.before:state.cells;
+  const cells=anim?anim.before:impact?impact.cells:state.cells;
+  const impactT=impact?clamp((ts-impact.start)/impact.duration,0,1):0;
   for(let r=0;r<E.H;r++)for(let c=0;c<E.W;c++){
-   const value=cells[r*E.W+c];if(value){const p=E.position(r,c),q=P(p.x,p.y);pearl(q.x,q.y,value);}
+   const i=r*E.W+c,value=cells[i];if(!value)continue;
+   const p=E.position(r,c),q=P(p.x,p.y);
+   if(impact&&impact.removed.has(i)){
+    const scale=Math.max(0,1-impactT*1.75),lift=Math.sin(impactT*Math.PI)*7;
+    if(scale>0)pearl(q.x,q.y-lift,value,20*scale,1-impactT*.65);
+   }else if(impact&&impact.fallen.has(i)){
+    const fall=impactT*impactT*(H+90),alpha=1-impactT;
+    if(alpha>0)pearl(q.x+Math.sin(impactT*5+i)*impactT*8,q.y+fall,value,20,alpha);
+   }else pearl(q.x,q.y,value);
   }
   const shooter=P(4.25,E.H*.866+1.1);
   // Guide mirrors the start direction; full trajectory resolves on release.
-  if(!anim&&!gameFinished){
+  if(!anim&&!impact&&!gameFinished){
    const rad=aim*Math.PI/180,dx=Math.sin(rad),dy=-Math.cos(rad);
    ctx.setLineDash([5,10]);ctx.lineWidth=3;ctx.strokeStyle='rgba(245,231,255,.42)';
    ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);
@@ -78,26 +89,48 @@ function draw(ts){
    const dur=lowMotion?220:450,p=clamp((ts-anim.start)/dur,0,1),path=anim.path;
    const at=p*(path.length-1),i=Math.floor(at),a=path[i],b=path[Math.min(i+1,path.length-1)];
    if(a&&b){const x=a.x+(b.x-a.x)*(at-i),y=a.y+(b.y-a.y)*(at-i),q=P(x,y);pearl(q.x,q.y,displayed,20);}
-   if(p>=1){const completed=anim;anim=null;showImpact(completed.result,completed.color);sync();if(state.over)finish();}
-  }else if(!gameFinished)pearl(shooter.x,shooter.y,displayed,21);
+   if(p>=1){const completed=anim;anim=null;
+    if(completed.result.removed.length||completed.result.fallen.length){
+     const cells=completed.before.slice();cells[completed.result.cell]=completed.color;
+     impact={start:ts,duration:lowMotion?180:610,cells:cells,
+       removed:new Set(completed.result.removed),fallen:new Set(completed.result.fallen)};
+    }
+    showImpact(completed.result,completed.color);
+    sync();if(state.over&&!impact)finish();}
+  }else if(!gameFinished)pearl(shooter.x,shooter.y,displayed,21+Math.sin(ts/220)*.75);
   // Soft launcher halo.
   ctx.beginPath();ctx.arc(shooter.x,shooter.y,31,0,2*Math.PI);
   ctx.lineWidth=2;ctx.strokeStyle='#b18af5';ctx.stroke();
  }
- rings=rings.filter(r=>ts-r.time<680);
- rings.forEach(r=>{const t=clamp((ts-r.time)/680,0,1);ctx.beginPath();ctx.arc(r.x,r.y,6+t*r.radius,0,Math.PI*2);ctx.strokeStyle='rgba(255,224,184,'+(1-t)*.8+')';ctx.lineWidth=3*(1-t)+.2;ctx.stroke();});
- burst=burst.filter(b=>ts-b.time<850);
+ if(impact&&ts-impact.start>=impact.duration){impact=null;sync();if(state&&state.over&&!gameFinished)finish();}
+ rings=rings.filter(r=>ts-r.time<830);
+ rings.forEach(r=>{const t=clamp((ts-r.time)/830,0,1);ctx.beginPath();ctx.arc(r.x,r.y,6+t*r.radius,0,Math.PI*2);ctx.strokeStyle='rgba(255,224,184,'+(1-t)*.85+')';ctx.lineWidth=4*(1-t)+.2;ctx.stroke();
+  if(t<.65){const halo=ctx.createRadialGradient(r.x,r.y,1,r.x,r.y,14+t*r.radius);halo.addColorStop(0,'rgba(255,249,222,'+(.29*(1-t))+')');halo.addColorStop(1,'rgba(255,179,238,0)');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(r.x,r.y,14+t*r.radius,0,Math.PI*2);ctx.fill();}});
+ burst=burst.filter(b=>ts-b.time<1100);
  burst.forEach(b=>{
-  let t=clamp((ts-b.time)/850,0,1);const x=b.x+b.vx*t*95,y=b.y+b.vy*t*95+80*t*t;
+  let t=clamp((ts-b.time)/1100,0,1);const x=b.x+b.vx*t*125,y=b.y+b.vy*t*125+125*t*t;
   const opacity=1-t;circle(x,y,Math.max(.1,b.size*(1-t)),tint(colors[b.color],opacity));
-  if(b.size>3)circle(x-1,y-1,Math.max(.1,b.size*.25*(1-t)),'rgba(255,255,255,'+opacity+')');
+  if(b.size>3){circle(x-1,y-1,Math.max(.1,b.size*.25*(1-t)),'rgba(255,255,255,'+opacity+')');
+   ctx.strokeStyle='rgba(255,250,228,'+(opacity*.7)+')';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(x-b.vx*6,y-b.vy*6);ctx.lineTo(x,y);ctx.stroke();}
  });
+ scoreFloats=scoreFloats.filter(f=>ts-f.time<1400);
+ scoreFloats.forEach(f=>{const t=clamp((ts-f.time)/1400,0,1);ctx.save();ctx.globalAlpha=1-t;
+  ctx.font='900 '+Math.round(24+10*Math.sin(t*Math.PI))+'px Manrope, sans-serif';ctx.textAlign='center';
+  ctx.shadowColor='#ffc4f7';ctx.shadowBlur=18;ctx.fillStyle='#fff0bb';ctx.fillText(f.text,f.x,f.y-t*95);ctx.restore();});
+ if(ts<levelBannerUntil){const t=clamp((levelBannerUntil-ts)/1600,0,1);ctx.save();ctx.globalAlpha=Math.min(1,t*4);
+  ctx.fillStyle='rgba(28,17,57,.82)';ctx.fillRect(25,H*.38,W-50,120);
+  ctx.textAlign='center';ctx.shadowColor='#ffc8f0';ctx.shadowBlur=25;
+  ctx.font='900 29px Manrope,sans-serif';ctx.fillStyle='#ffe7a8';ctx.fillText(levelBannerText,W/2,H*.38+49);
+  ctx.font='600 14px Manrope,sans-serif';ctx.shadowBlur=0;ctx.fillStyle='#fae4ff';ctx.fillText('СЛОЖНОСТЬ РАСТЁТ ✦',W/2,H*.38+79);ctx.restore();}
  ctx.restore();raf=requestAnimationFrame(draw);
 }
 function sync(){
  if(!state)return;
  UI.score.textContent=state.score.toLocaleString('ru-RU');
  UI.level.textContent=state.level;UI.shots.textContent=state.shots+'/'+E.MAX;
+ const progress=$('bp-level-progress'),challenge=$('bp-challenge');
+ if(progress)progress.style.width=(state.v3?((state.shots%8)/8)*100:0)+'%';
+ if(challenge)challenge.textContent=state.v3?'✦ До следующего уровня: '+(8-state.shots%8)+' выстр. · спуск каждые '+E.cadence(state):'✦ Следующий уровень после очистки поля';
  UI.combo.textContent=state.combo>1?'×'+state.combo:'—';
  const boosts=$('bp-active-boosts');
  if(boosts)boosts.textContent=state.v2?(state.bombs?'💥 Взрывной выстрел ×'+state.bombs+' · ':'')+(state.freeze?'❄️ Защита от спуска ×'+state.freeze:'')||'✦ Соберите 5+ жемчужин для бонуса':'Обычные правила · рейтинговые бустеры ожидают обновления GAS';
@@ -105,7 +138,7 @@ function sync(){
  UI.start.disabled=!!state&&!gameFinished;
  launch.hidden=!!state&&!gameFinished;
  intro.hidden=!!state;
- UI.end.disabled=!state||busy||!!anim||(gameFinished&&UI.result.dataset.retry!=='1');
+ UI.end.disabled=!state||busy||!!anim||!!impact||(gameFinished&&UI.result.dataset.retry!=='1');
  UI.status.textContent=gameFinished?'Партия завершена':session&&session.ranked?'🏆 Рейтинговая партия':'✨ Тренировочная партия';
 }
 function message(v,type){UI.msg.textContent=v;UI.msg.dataset.type=type||'';}
@@ -148,7 +181,7 @@ canvas.addEventListener('lostpointercapture',()=>{pointerDown=false;});
 canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();aim=clamp(aim+(e.key==='ArrowLeft'?-5:5),-75,75);UI.label.textContent=aim+'°';}
  if(e.key===' '||e.key==='Enter'){e.preventDefault();fire();}});
 function fire(){
- if(!state||state.over||anim||gameFinished||busy)return;
+ if(!state||state.over||anim||impact||gameFinished||busy)return;
  const before=state.cells.slice(),color=state.next,result=E.shot(state,aim);
  if(!result.ok){message(result.error,'error');return;}
  angles.push(aim);
@@ -158,19 +191,23 @@ function fire(){
  sync();
 }
 function showImpact(result,color){
+ if(result.levelUp){levelBannerText='УРОВЕНЬ '+result.level;levelBannerUntil=performance.now()+(lowMotion?550:1600);
+  message('✨ Новый уровень '+result.level+'! Поле становится сложнее.','success');}
  if(result.removed.length){
   const cleared=result.removed.length+result.fallen.length;
   if(cleared>=5||result.bombUsed){
    const name=result.bombUsed?'💥 БОМБА!':result.boost==='royal-cascade'?'💎 КОРОЛЕВСКИЙ КАСКАД!':result.boost==='super-combo'?'⚡ СУПЕРКОМБО!':'✦ ЖЕМЧУЖНЫЙ ВЗРЫВ!';
    flash.textContent=name+' · '+cleared+' жемчужин';flash.style.animation='none';void flash.offsetWidth;flash.style.animation='';
-   if(!lowMotion)shake=Math.min(7,cleared*.65);
+   if(!lowMotion)shake=Math.min(11,cleared*1.1);
   }
   message('✨ '+(result.combo>1?'КОМБО ×'+result.combo+' · ':'')+'+'+result.gain+' очков!','success');
+  if(result.gain>0)scoreFloats.push({x:W/2,y:H*.40,text:'+'+result.gain,time:performance.now()});
   result.removed.concat(result.fallen).forEach((i,k)=>{
    const p=E.position(Math.floor(i/E.W),i%E.W),q=P(p.x,p.y);
-   if(!lowMotion)rings.push({x:q.x,y:q.y,radius:Math.min(55,25+result.removed.length*3),time:performance.now()});
-   for(let n=0;n<(lowMotion?2:7);n++)burst.push({x:q.x,y:q.y,vx:Math.cos(k+n*2.399)*(0.5+n*.22),
-     vy:Math.sin(k+n*2.399)*(.5+n*.16)-.5,color:color,size:2+n%5,time:performance.now()});
+   if(!lowMotion&&k%2===0)rings.push({x:q.x,y:q.y,radius:Math.min(85,37+cleared*4),time:performance.now()});
+   for(let n=0;n<(lowMotion?2:9);n++)burst.push({x:q.x,y:q.y,vx:Math.cos(k+n*2.399)*(0.6+n*.23),
+     vy:Math.sin(k+n*2.399)*(.6+n*.17)-.8,color:color,size:2+n%5,time:performance.now()});
+   if(burst.length>260)burst.splice(0,burst.length-260);
   });
  }else message('Попробуйте соединить 3 одинаковых жемчужины');
  sync();
@@ -179,12 +216,12 @@ async function loggedToken(){return VK&&VK.ensureToken?await VK.ensureToken():''
 async function start(){
  if(busy)return;busy=true;UI.start.disabled=true;UI.result.hidden=true;
  UI.result.dataset.retry='';UI.end.textContent='Завершить';angles=[];aim=0;
- session=null;gameFinished=false;message('Создаём новую партию…');
+ session=null;gameFinished=false;impact=null;burst=[];rings=[];scoreFloats=[];levelBannerUntil=0;message('Создаём новую партию…');
  try{
   const token=await loggedToken();
   if(token&&serverReady!==false){
    const r=await api.post('bubbleStart',{vkAccessToken:token});
-   if(r&&r.ok){session=r.ranked&&r.id?{id:r.id,ranked:true}:null;const version=r.engineVersion===2?2:1;state=E.init(r.seed,version);
+   if(r&&r.ok){session=r.ranked&&r.id?{id:r.id,ranked:true}:null;const version=r.engineVersion===3?3:r.engineVersion===2?2:1;state=E.init(r.seed,version);
     if(r.resumed&&session){
       try{
         const saved=JSON.parse(localStorage.getItem('bok_bubble_'+session.id)||'[]');
@@ -195,12 +232,12 @@ async function start(){
     message(r.resumed?'🔄 Партия восстановлена. Продолжайте игру.':
       r.ranked?'🏆 Результат пойдёт в недельный рейтинг':
       '✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
-   }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31),2);message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
-  }else{state=E.init(Math.floor(Math.random()*2**31),2);
+   }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31),3);message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
+  }else{state=E.init(Math.floor(Math.random()*2**31),3);
    UI.login.hidden=!(!VK?.token?.());
    message(serverReady===false?'✨ Рейтинг пока настраивается. Играем бесплатно без ожидания сервера.':
      'Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
- }catch(_){state=E.init(Math.floor(Math.random()*2**31),2);message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
+ }catch(_){state=E.init(Math.floor(Math.random()*2**31),3);message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
  finally{busy=false;sync();}
 }
 async function finish(){
