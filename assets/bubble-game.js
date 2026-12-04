@@ -117,8 +117,8 @@ async function start(){
   const token=await loggedToken();
   if(token){
    const r=await api.post('bubbleStart',{vkAccessToken:token});
-   if(r&&r.ok){session={id:r.id,ranked:r.ranked};state=E.init(r.seed);
-    if(r.resumed){
+   if(r&&r.ok){session=r.ranked&&r.id?{id:r.id,ranked:true}:null;state=E.init(r.seed);
+    if(r.resumed&&session){
       try{
         const saved=JSON.parse(localStorage.getItem('bok_bubble_'+session.id)||'[]');
         const replay=E.replay(r.seed,saved);
