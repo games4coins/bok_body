@@ -280,7 +280,7 @@
       if(r.top)renderRanking({ok:true,ready:true,top:r.top});
       startRanked.textContent=rankedRemaining?'🏆 Рейтинг · осталось '+rankedRemaining:
         '🏆 Попытки сегодня исчерпаны';
-      startRanked.disabled=rankedRemaining===0;
+      startRanked.disabled=rankedRemaining===0&&!r.active;
       if(r.active&&!session){
         // Returning to a saved session restarts the same deterministic board;
         // a single server session can only produce one recorded result.
@@ -293,7 +293,7 @@
   toggle.addEventListener('click',async()=>{
     open=!open;toggle.setAttribute('aria-expanded',String(open));
     panel.classList.toggle('hidden',!open);
-    if(!open)return;
+    if(!open){live=false;return;}
     closed=false;
     if(!loaded){loaded=true;localStart();await loadLeaderboard(false);await loadState();}
     else if(!live){live=true;lastPaint=0;requestAnimationFrame(paint);}
