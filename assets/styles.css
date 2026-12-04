@@ -1912,3 +1912,109 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
   .bok-counter-edit-fields{grid-template-columns:minmax(0,92px) minmax(0,1fr)}
   .bok-counter-label>.input{font-size:13px}
 }
+
+
+/* BOK PLAY · Pearl Bubble / Boutique Arcade */
+.bok-play-wrap{margin:12px 0;border:1px solid #efbed0;border-radius:21px;
+  overflow:hidden;background:linear-gradient(135deg,#fff1f6 0%,#f9e6f0 55%,#fff4df 100%);
+  box-shadow:0 14px 36px rgba(146,76,126,.13)}
+.bok-play-entry{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+  border:0;background:transparent;padding:15px 14px;cursor:pointer;font-family:inherit;
+  color:#553252;min-height:76px}
+.bok-play-entry:focus-visible,.bok-play-btn:focus-visible,.bok-play-canvas:focus-visible{
+  outline:3px solid #f3ad49;outline-offset:-3px}
+.bok-play-entry-icon{width:50px;height:50px;display:grid;place-items:center;flex:none;
+  border-radius:16px;background:linear-gradient(145deg,#ffe1ed,#c9b1f0);font-size:29px;
+  box-shadow:0 4px 10px rgba(128,66,124,.15)}
+.bok-play-entry-text{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.bok-play-entry-text strong{font-size:16px;line-height:1.2;font-weight:850}
+.bok-play-entry-text small{font-size:11px;line-height:1.4;color:#8b6482}
+.bok-play-entry-chevron{font-size:25px;color:#af7e9c;transition:transform .18s}
+.bok-play-entry[aria-expanded=true] .bok-play-entry-chevron{transform:rotate(180deg)}
+.bok-play-panel{padding:12px 12px 16px;display:grid;gap:13px;border-top:1px solid #ead6e3}
+.bok-play-panel.hidden{display:none}
+.bok-play-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.bok-play-heading h3{font-size:19px;margin:0;color:#5a2c5e;letter-spacing:.035em;
+  font-weight:900;line-height:1.1}
+.bok-play-heading p{font-size:11px;margin:5px 0 0;color:#95687d}
+.bok-play-chip{font-size:10px;font-weight:800;color:#772a6d;
+  background:#fff;border:1px solid #f3c0de;border-radius:99px;padding:6px 8px}
+.bok-play-hint{font-size:12px;line-height:1.55;color:#743b68;margin:0;
+  background:rgba(255,255,255,.62);padding:10px 12px;border-radius:12px}
+.bok-play-status{padding:9px 12px;border-radius:11px;font-size:11px;line-height:1.5;
+  background:#f6d4e6;color:#74375f;font-weight:650}
+.bok-play-scorebar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.bok-play-scorebar>span{display:flex;align-items:center;flex-direction:column;gap:4px;
+  min-width:0;padding:9px 4px;background:#fff;border:1px solid #f3dbe9;
+  border-radius:11px;text-align:center;box-shadow:0 3px 9px rgba(133,62,113,.06)}
+.bok-play-scorebar small{font-size:9px;font-weight:800;letter-spacing:.03em;color:#a67f9e}
+.bok-play-scorebar strong{color:#593058;font-size:14px;font-variant-numeric:tabular-nums;
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.bok-play-scorebar .bok-play-points{font-size:17px;color:#be4587}
+.bok-play-arena{position:relative;max-width:420px;margin-inline:auto;width:100%;
+  padding:8px;background:linear-gradient(145deg,#75558f,#ba79a4);
+  border-radius:23px;border:2px solid #e1b9d4;
+  box-shadow:0 11px 30px rgba(82,42,89,.25),inset 0 1px rgba(255,255,255,.5)}
+.bok-play-canvas{display:block;width:100%;height:auto;aspect-ratio:400/550;
+  border-radius:17px;touch-action:none;cursor:crosshair;
+  background:#292145;user-select:none;-webkit-user-select:none}
+.bok-play-game-status{position:absolute;bottom:20px;left:14px;right:14px;
+  padding:8px 10px;text-align:center;font-size:12px;font-weight:700;line-height:1.4;
+  color:#fff2fd;background:rgba(44,24,65,.78);border:1px solid rgba(255,255,255,.18);
+  border-radius:12px;backdrop-filter:blur(9px);pointer-events:none}
+.bok-play-game-status.is-success{background:rgba(41,103,74,.88)}
+.bok-play-game-status.is-warn{background:rgba(111,55,79,.9)}
+.bok-play-buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.bok-play-btn{border-radius:13px;padding:12px 8px;min-height:45px;
+  font:800 12px/1.2 system-ui,sans-serif;cursor:pointer;border:1px solid transparent;
+  transition:transform .16s,box-shadow .16s}
+.bok-play-btn:active{transform:scale(.97)}
+.bok-play-btn-primary{background:linear-gradient(135deg,#e85a94,#9c4fc1);color:#fff;
+  box-shadow:0 6px 13px rgba(158,58,142,.24)}
+.bok-play-btn-soft{background:#fff;color:#8c427d;border-color:#edc7e1}
+.bok-play-btn:disabled{opacity:.6;cursor:not-allowed}
+.bok-play-ruler{display:flex;flex-wrap:wrap;justify-content:space-between;
+  gap:6px;color:#896482;font-size:10px;line-height:1.4}
+.bok-play-ladder{background:rgba(255,255,255,.8);border:1px solid #f2d2e5;
+  border-radius:17px;padding:12px 10px;display:grid;gap:8px}
+.bok-play-leaderboard-title{display:flex;justify-content:space-between;align-items:center;
+  gap:10px;border-bottom:1px solid #f4dfeb;padding:2px 0 9px}
+.bok-play-leaderboard-title h4{font-weight:850;color:#60305b;margin:0;font-size:15px}
+.bok-play-refresh{border:1px solid #edcce0;border-radius:8px;color:#914c80;
+  background:#fff;font:750 11px system-ui;padding:7px 9px;cursor:pointer}
+.bok-play-my-rank{background:linear-gradient(120deg,#ffe2ed,#f2e4ff);
+  color:#713b75;font-size:12px;font-weight:800;border-radius:10px;padding:10px}
+.bok-play-leaderboard{display:grid;gap:0}
+.bok-play-rank-row{display:flex;gap:8px;align-items:center;padding:9px 5px;
+  border-bottom:1px solid #f3e5ee;min-width:0}
+.bok-play-rank-row.is-me{background:#fff0f9;border-radius:9px}
+.bok-play-rank-pos{flex:0 0 27px;text-align:center;color:#765670;
+  font-size:15px;font-weight:850}
+.bok-play-rank-row img{height:36px;width:36px;border-radius:50%;object-fit:cover;
+  border:2px solid #fff;box-shadow:0 1px 5px #d6abc6}
+.bok-play-rank-person{display:flex;flex:1;flex-direction:column;min-width:0;gap:3px}
+.bok-play-rank-person strong{font-size:12px;color:#604258;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.bok-play-rank-person small{font-size:10px;color:#9b8194}
+.bok-play-rank-score{font-size:13px;color:#b04784;white-space:nowrap;
+  font-variant-numeric:tabular-nums}
+.bok-play-empty{padding:20px 9px;text-align:center;font-size:12px;color:#90677e}
+.bok-play-foot{font-size:10px;color:#9a778e;line-height:1.6;margin:0}
+@media(min-width:700px){.bok-play-panel{padding:20px}.bok-play-arena{max-width:390px}}
+@media(max-width:420px){
+  .bok-play-wrap{border-radius:15px}
+  .bok-play-panel{padding:10px 7px 13px;gap:10px}
+  .bok-play-entry{padding:12px 9px;gap:9px}
+  .bok-play-entry-icon{height:44px;width:44px;font-size:25px}
+  .bok-play-entry-text strong{font-size:14px}
+  .bok-play-arena{padding:5px;border-radius:15px}
+  .bok-play-canvas{border-radius:11px}
+  .bok-play-game-status{font-size:10px;bottom:14px;left:11px;right:11px}
+  .bok-play-scorebar strong{font-size:12px}
+  .bok-play-scorebar small{font-size:8px}
+  .bok-play-heading h3{font-size:16px}
+  .bok-play-rank-score{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .bok-play-entry-chevron,.bok-play-btn{transition:none}
+}
