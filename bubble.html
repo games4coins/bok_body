@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#211d3d">
 <meta name="description" content="BOK PLAY: Жемчужный бабл — сияющая игра для участниц мастерской BOK.">
 <title>Жемчужный бабл · BOK PLAY</title>
-<link rel="stylesheet" href="assets/bubble.css?v=6.7.52-ios">
+<link rel="stylesheet" href="assets/bubble.css?v=6.7.53-levels">
 </head>
 <body>
 <div class="bp-halo bp-halo-one"></div><div class="bp-halo bp-halo-two"></div>
@@ -30,6 +30,8 @@
    <div class="bp-stat"><span>ВЫСТРЕЛЫ</span><strong id="bp-shots">0/120</strong></div>
    <div class="bp-stat"><span>КОМБО</span><strong id="bp-combo">—</strong></div>
  </div>
+ <div class="bp-level-track" aria-hidden="true"><span id="bp-level-progress"></span></div>
+ <p id="bp-challenge" class="bp-challenge">✦ До следующего уровня: 8 выстр.</p>
  <div class="bp-canvas-wrap">
   <div id="bp-intro" class="bp-intro" aria-hidden="true"><div class="bp-intro-gem">✧</div><strong>PEARL MAGIC</strong><small>Наведи, отпусти — собери три и больше</small></div>
   <canvas id="pearl-board" width="460" height="610" tabindex="0"
@@ -67,16 +69,16 @@
 </section>
 <section id="bp-rules" class="bp-rules" hidden>
 <h2>Как играть</h2>
-<p>Наведи пальцем или мышью на направление выстрела и отпусти. Три и более одинаковые жемчужины исчезнут. При очистке пяти и более шариков запускаются особые визуальные эффекты. Все очки рассчитывает проверяемый серверный движок. Отцепившиеся жемчужины дают дополнительные очки. Серии попаданий увеличивают награду.</p>
-<p>После каждых девяти выстрелов поле опускается, поэтому важно стрелять точно. Партия заканчивается, когда жемчужины опускаются до нижней границы, или после 120 выстрелов.</p>
+<p>Наведи пальцем или мышью на направление выстрела и отпусти. Три и более одинаковые жемчужины исчезнут. При очистке пяти и более шариков запускаются сияющие взрывы, каскады и бонусы. Все очки рассчитывает проверяемый серверный движок. Отцепившиеся жемчужины дают дополнительные очки. Серии попаданий увеличивают награду.</p>
+<p>Сложность повышается после каждых восьми выстрелов или полной очистки поля: новые уровни открываются автоматически. Чем выше уровень, тем чаще опускаются жемчужины и тем сложнее комбинации. Партия заканчивается, когда жемчужины опускаются до нижней границы, или после 120 выстрелов.</p>
 <p>Играть можно бесплатно и без входа. Для официального рейтинга необходим VK ID, связанный с профилем участницы BOK. Сервер повторно вычисляет итог по истории ходов. Награда победителю подтверждается администратором после завершения недели.</p>
 </section>
-<footer class="bp-footer">Мастерская ВОК · BOK PLAY 1.2 · <a href="index.html">Вернуться к бронированию</a></footer>
+<footer class="bp-footer">Мастерская ВОК · BOK PLAY 1.3 · <a href="index.html">Вернуться к бронированию</a></footer>
 </main>
 <script defer src="config.js"></script>
 <script defer src="assets/common.js?v=6.7.48-input-focus"></script>
 <script defer src="assets/vk-auth.js?v=6.7.38-friends"></script>
-<script defer src="assets/bubble-engine.js?v=6.7.51"></script>
-<script defer src="assets/bubble-game.js?v=6.7.52-ios"></script>
+<script defer src="assets/bubble-engine.js?v=6.7.53-levels"></script>
+<script defer src="assets/bubble-game.js?v=6.7.53-levels"></script>
 </body>
 </html>
