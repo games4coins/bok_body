@@ -30,6 +30,7 @@ jobs:
           node tests/bok-exchange.test.js
           node tests/friend-booking-visibility.test.js
           node tests/achievement-editor-mobile.test.js
+          node tests/deposit-search-focus.test.js
       - name: Check release and routing invariants
         run: |
           set -euo pipefail
