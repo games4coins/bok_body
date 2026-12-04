@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#211d3d">
+<meta name="description" content="BOK PLAY: Жемчужный бабл — сияющая игра для участниц мастерской BOK.">
+<title>Жемчужный бабл · BOK PLAY</title>
+<link rel="stylesheet" href="assets/bubble.css?v=6.7.49">
+</head>
+<body>
+<div class="bp-halo bp-halo-one"></div><div class="bp-halo bp-halo-two"></div>
+<main class="bp-shell">
+<header class="bp-header">
+ <a class="bp-back" href="index.html" aria-label="Вернуться к бронированию">‹ <span>В кабинет</span></a>
+ <div class="bp-brand"><span class="bp-crown">✦</span>BOK <strong>PLAY</strong></div>
+ <button id="bp-rule" class="bp-icon-btn" type="button">ⓘ <span>Правила</span></button>
+</header>
+<section class="bp-hero">
+ <div class="bp-overline">АРКАДА · ЖЕМЧУЖНАЯ ЛИГА</div>
+ <h1>Жемчужный <em>бабл</em><span class="bp-heading-star">✧</span></h1>
+ <p>Соединяйте три жемчужины одного цвета, создавайте каскады и покоряйте недельный рейтинг!</p>
+ <div class="bp-prize"><span>🏆</span><span><strong>Чемпионка недели</strong><small>получает 1 бесплатное вращение барабана в эфире после подтверждения мастерской</small></span></div>
+</section>
+<section class="bp-stage" aria-label="Игровое поле">
+ <div class="bp-topline">
+   <div class="bp-stat"><span>ОЧКИ</span><strong id="bp-score">0</strong></div>
+   <div class="bp-stat"><span>УРОВЕНЬ</span><strong id="bp-level">1</strong></div>
+   <div class="bp-stat"><span>ВЫСТРЕЛЫ</span><strong id="bp-shots">0/120</strong></div>
+   <div class="bp-stat"><span>КОМБО</span><strong id="bp-combo">—</strong></div>
+ </div>
+ <div class="bp-canvas-wrap">
+  <canvas id="pearl-board" width="460" height="610" tabindex="0"
+   role="application" aria-label="Поле жемчужного бабла. Перемещайте палец по экрану и отпускайте для выстрела. Клавиши влево-вправо изменяют угол, пробел стреляет."></canvas>
+  <span class="bp-canvas-tag">✦ BOK PEARL ARENA</span>
+ </div>
+ <div class="bp-bottomline">
+  <span>Следующая <i id="bp-next" class="bp-next"></i></span>
+  <span>Прицел <strong id="bp-aim-label">0°</strong></span>
+  <span id="bp-status">Готовы к игре?</span>
+ </div>
+ <div id="bp-message" class="bp-message" role="status" aria-live="polite">Нажмите «Начать» и направляйте жемчужину пальцем.</div>
+ <div class="bp-actions">
+  <button id="bp-start" class="bp-btn bp-btn-primary">✦ Начать игру</button>
+  <button id="bp-end" class="bp-btn bp-btn-ghost" disabled>Завершить</button>
+ </div>
+ <div id="bp-result" class="bp-result" hidden></div>
+</section>
+<section class="bp-account">
+ <div><span class="bp-account-label">ИГРОК</span><strong id="bp-player">Гость · тренировка</strong></div>
+ <button id="bp-login" class="bp-small-btn">Войти через VK ID</button>
+ <div id="bp-auth" hidden></div>
+</section>
+<section class="bp-league">
+ <div class="bp-league-heading">
+   <div><span class="bp-overline">ЗАЛ СЛАВЫ</span><h2>🏆 Рейтинг недели</h2><small id="bp-week">Считаем результаты по Москве</small></div>
+   <button id="bp-refresh" class="bp-small-btn">↻ Обновить</button>
+ </div>
+ <div class="bp-league-header"><span>Место / Игрок</span><span>Очки</span></div>
+ <div id="bp-leaders" class="bp-leaders">Загружаем рейтинг…</div>
+ <p class="bp-legal">В рейтинг идёт лучший результат из пяти зачётных попыток в сутки. Тренировки после лимита доступны без ограничений. Новая неделя начинается в понедельник в 00:00 МСК. При равенстве очков выше участница, набравшая результат раньше.</p>
+</section>
+<section id="bp-rules" class="bp-rules" hidden>
+<h2>Как играть</h2>
+<p>Наведи пальцем или мышью на направление выстрела и отпусти. Три и более одинаковые жемчужины исчезнут. Отцепившиеся жемчужины дают дополнительные очки. Серии попаданий увеличивают награду.</p>
+<p>После каждых девяти выстрелов поле опускается, поэтому важно стрелять точно. Партия заканчивается, когда жемчужины опускаются до нижней границы, или после 120 выстрелов.</p>
+<p>Играть можно бесплатно и без входа. Для официального рейтинга необходим VK ID, связанный с профилем участницы BOK. Сервер повторно вычисляет итог по истории ходов. Награда победителю подтверждается администратором после завершения недели.</p>
+</section>
+<footer class="bp-footer">Мастерская ВОК · BOK PLAY 1.0 · <a href="index.html">Вернуться к бронированию</a></footer>
+</main>
+<script defer src="config.js"></script>
+<script defer src="assets/common.js?v=6.7.48-input-focus"></script>
+<script defer src="assets/vk-auth.js?v=6.7.38-friends"></script>
+<script defer src="assets/bubble-engine.js?v=6.7.49"></script>
+<script defer src="assets/bubble-game.js?v=6.7.49"></script>
+</body>
+</html>
