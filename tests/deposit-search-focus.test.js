@@ -17,5 +17,5 @@ assert(view.includes('searchToolbar,body,migration'),'Toolbar must stay outside 
 assert(view.includes("search.addEventListener('input',draw)"),'Input filtering missing');
 assert(view.includes("positive.addEventListener('change',draw)"),'Balance filter missing');
 assert(view.includes('receiptSearch.addEventListener(\'input\''),'Receipt archive search must remain separate');
-assert(html.includes('assets/admin.js?v=6.7.47-deposit-search'),'New admin script cache version missing');
+assert(html.includes('assets/admin.js?v=6.7.48-input-focus'),'Updated admin script cache version missing');
 console.log('Deposit search focus/caret regression PASS');
