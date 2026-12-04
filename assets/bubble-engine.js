@@ -22,7 +22,7 @@ var BokBubbleEngine=(function(){
  function init(seed,version){
    var s={seed:(Number(seed)>>>0)||1,cells:Array(W*H).fill(0),
      next:0,score:0,shots:0,level:1,combo:0,over:false,won:false,
-     v2:version===2,bombs:0,freeze:0};
+     v2:version>=2,v3:version>=3,bombs:0,freeze:0};
    populate(s,4);s.next=color(s);return s;
  }
  function position(r,c){return {x:c+(r%2)*.5,y:r*.866};}
@@ -67,6 +67,8 @@ var BokBubbleEngine=(function(){
    for(var j=0;j<s.cells.length;j++)if(s.cells[j]&&!reachable[j]){fallen.push(j);s.cells[j]=0;}
    return fallen;
  }
+ function cadence(s){return s.v3?Math.max(4,9-Math.floor((s.level-1)/2)):9;}
+ function tier(s){return s.v3?Math.min(10,1+Math.floor(s.shots/8)):s.level;}
  function lowerRows(s){
    for(var r=H-1;r>=1;r--)for(var c=0;c<W;c++)s.cells[idx(r,c)]=s.cells[idx(r-1,c)];
    for(var x=0;x<W;x++)s.cells[x]=color(s);
@@ -89,7 +91,7 @@ var BokBubbleEngine=(function(){
    var pearl=s.next,bombUsed=!!(s.v2&&s.bombs>0);
    if(bombUsed)s.bombs--;
    s.cells[cell]=pearl;s.next=color(s);s.shots++;
-   var group=flood(s,cell,true),removed=[],fallen=[],gain=0,bonus=0,boost='';
+   var previousLevel=s.level,group=flood(s,cell,true),removed=[],fallen=[],gain=0,bonus=0,boost='';
    if(bombUsed){
      // Awarded power-up automatically detonates the next shot on impact.
      // No client-declared booster use: the server derives it from replay.
@@ -119,6 +121,12 @@ var BokBubbleEngine=(function(){
    if(s.cells.every(function(v){return v===0;})){
      s.level++;s.score+=500*s.level;
      populate(s,Math.min(6,3+Math.floor(s.level/3)));
+   }else if(s.v3){
+     // Deterministic level progression independent of a rare full clear.
+     s.level=Math.max(s.level,tier(s));
+     if(s.shots%cadence(s)===0){
+       if(s.freeze>0)s.freeze--;else lowerRows(s);
+     }
    }else if(s.shots%9===0){
      if(s.v2&&s.freeze>0)s.freeze--;
      else lowerRows(s);
@@ -127,7 +135,7 @@ var BokBubbleEngine=(function(){
    if(s.shots>=MAX){s.over=true;s.won=true;}
    return {ok:true,cell:cell,color:pearl,removed:removed,fallen:fallen,
       gain:gain,bonus:bonus,boost:boost,bombUsed:bombUsed,
-      bombs:s.bombs,freeze:s.freeze,path:path,score:s.score,level:s.level,combo:s.combo,over:s.over};
+      bombs:s.bombs,freeze:s.freeze,path:path,score:s.score,level:s.level,levelUp:s.level>previousLevel,descentEvery:cadence(s),combo:s.combo,over:s.over};
  }
  function replay(seed,angles,version){
    if(!Array.isArray(angles)||angles.length>MAX)return null;
@@ -138,5 +146,5 @@ var BokBubbleEngine=(function(){
    }
    return s;
  }
- return {W:W,H:H,MAX:MAX,init:init,shot:shot,replay:replay,position:position};
+ return {W:W,H:H,MAX:MAX,init:init,shot:shot,replay:replay,position:position,cadence:cadence};
 })();
