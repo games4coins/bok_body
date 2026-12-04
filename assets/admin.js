@@ -43,7 +43,15 @@
     detectNew(st);
     A.st = st;
     renderTop();
-    if (A.tab !== 'settings' && A.tab !== 'players' && A.tab !== 'winner' && A.tab !== 'gifts' && A.tab !== 'deposits' && A.tab !== 'achievements') renderTab();
+    // Polling must never unmount a field while the user is entering text.
+    // It is especially disruptive on iPhone: the caret jumps and the keyboard
+    // dismisses. The next poll after editing ends refreshes the screen.
+    const focused=document.activeElement;
+    const editing=!!(focused&&contentEl&&contentEl.contains(focused)&&
+      focused.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select'));
+    if (!editing && A.tab !== 'settings' && A.tab !== 'players' &&
+        A.tab !== 'winner' && A.tab !== 'gifts' &&
+        A.tab !== 'deposits' && A.tab !== 'achievements') renderTab();
     const n = st.bookings.filter((b) => NEEDS_CHECK.indexOf(b.status) >= 0).length;
     document.title = (n ? '(' + n + ') ' : '') + 'Номерок — админка';
   }
