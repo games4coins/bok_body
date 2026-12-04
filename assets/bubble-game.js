@@ -1,0 +1,176 @@
+(function(){
+'use strict';
+const E=window.BokBubbleEngine,api=window.Nomerok.api,VK=window.BokVK;
+const $=id=>document.getElementById(id);
+const canvas=$('pearl-board'),ctx=canvas.getContext('2d'),colors=['','#ff6f9f','#6ed8ff','#fbd668','#a58dff','#74efc7'];
+const UI={score:$('bp-score'),level:$('bp-level'),shots:$('bp-shots'),combo:$('bp-combo'),
+ msg:$('bp-message'),status:$('bp-status'),next:$('bp-next'),board:$('bp-leaders'),
+ week:$('bp-week'),player:$('bp-player'),auth:$('bp-auth'),login:$('bp-login'),
+ start:$('bp-start'),end:$('bp-end'),result:$('bp-result'),label:$('bp-aim-label')};
+let state=null,session=null,angles=[],aim=0,anim=null,burst=[],busy=false,raf=0,lastFrame=0;
+let pointerDown=false,leaders=[],me=null,gameFinished=false;
+const W=460,H=610,UNIT=45,OX=28,OY=40;
+function P(x,y){return{x:OX+x*UNIT,y:OY+y*UNIT};}
+function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
+function tint(hex,alpha){return hex+Math.floor(alpha*255).toString(16).padStart(2,'0');}
+function circle(x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
+function pearl(x,y,color,r=20,alpha=1){
+ if(color<=0)return;
+ ctx.save();ctx.globalAlpha=alpha;
+ const g=ctx.createRadialGradient(x-r*.35,y-r*.45,r*.1,x,y,r*1.15);
+ g.addColorStop(0,'#fff');g.addColorStop(.18,colors[color]);g.addColorStop(.72,colors[color]);
+ g.addColorStop(1,'#513b77');
+ circle(x,y,r,g);
+ ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,.6)';ctx.stroke();
+ circle(x-r*.35,y-r*.4,r*.19,'rgba(255,255,255,.85)');
+ ctx.restore();
+}
+function draw(ts){
+ if(!canvas.isConnected)return;
+ if(ts-lastFrame<28){raf=requestAnimationFrame(draw);return;}
+ lastFrame=ts;ctx.clearRect(0,0,W,H);
+ const bg=ctx.createLinearGradient(0,0,0,H);
+ bg.addColorStop(0,'#242049');bg.addColorStop(.7,'#13152f');bg.addColorStop(1,'#241538');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ for(let i=0;i<50;i++){
+  const x=(i*113+17)%W,y=(i*139+31)%H;
+  circle(x,y,((i%3)+1)*.45,'rgba(255,255,255,'+(0.12+0.15*Math.sin(ts/1300+i))+')');
+ }
+ ctx.strokeStyle='rgba(197,151,244,.14)';ctx.lineWidth=1;
+ for(let k=0;k<E.H;k++){const y=OY+k*.866*UNIT;ctx.beginPath();ctx.moveTo(19,y);ctx.lineTo(W-19,y);ctx.stroke();}
+ if(state){
+  const cells=anim?anim.before:state.cells;
+  for(let r=0;r<E.H;r++)for(let c=0;c<E.W;c++){
+   const value=cells[r*E.W+c];if(value){const p=E.position(r,c),q=P(p.x,p.y);pearl(q.x,q.y,value);}
+  }
+  const shooter=P(4.25,E.H*.866+1.1);
+  // Guide mirrors the start direction; full trajectory resolves on release.
+  if(!anim&&!gameFinished){
+   const rad=aim*Math.PI/180,dx=Math.sin(rad),dy=-Math.cos(rad);
+   ctx.setLineDash([5,10]);ctx.lineWidth=3;ctx.strokeStyle='rgba(245,231,255,.42)';
+   ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);
+   ctx.lineTo(shooter.x+dx*170,shooter.y+dy*170);ctx.stroke();ctx.setLineDash([]);
+   for(let n=1;n<=5;n++)circle(shooter.x+dx*n*30,shooter.y+dy*n*30,3,'rgba(255,244,255,'+(1-n*.16)+')');
+  }
+  const displayed=anim?anim.color:state.next;
+  if(anim){
+   const dur=330,p=clamp((ts-anim.start)/dur,0,1),path=anim.path;
+   const at=p*(path.length-1),i=Math.floor(at),a=path[i],b=path[Math.min(i+1,path.length-1)];
+   if(a&&b){const x=a.x+(b.x-a.x)*(at-i),y=a.y+(b.y-a.y)*(at-i),q=P(x,y);pearl(q.x,q.y,displayed,20);}
+   if(p>=1){anim=null;sync();if(state.over)finish();}
+  }else if(!gameFinished)pearl(shooter.x,shooter.y,displayed,21);
+  // Soft launcher halo.
+  ctx.beginPath();ctx.arc(shooter.x,shooter.y,31,0,2*Math.PI);
+  ctx.lineWidth=2;ctx.strokeStyle='#b18af5';ctx.stroke();
+ }
+ burst=burst.filter(b=>ts-b.time<580);
+ burst.forEach(b=>{
+  let t=(ts-b.time)/580;const x=b.x+b.vx*t*65,y=b.y+b.vy*t*65;
+  circle(x,y,Math.max(.1,5*(1-t)),tint(colors[b.color],1-t));
+ });
+ raf=requestAnimationFrame(draw);
+}
+function sync(){
+ if(!state)return;
+ UI.score.textContent=state.score.toLocaleString('ru-RU');
+ UI.level.textContent=state.level;UI.shots.textContent=state.shots+'/'+E.MAX;
+ UI.combo.textContent=state.combo>1?'×'+state.combo:'—';
+ UI.next.style.background=colors[state.next]||'#fff';
+ UI.start.disabled=!!state&&!gameFinished;
+ UI.end.disabled=!state||gameFinished||busy||!!anim;
+ UI.status.textContent=gameFinished?'Партия завершена':session&&session.ranked?'🏆 Рейтинговая партия':'✨ Тренировочная партия';
+}
+function message(v,type){UI.msg.textContent=v;UI.msg.dataset.type=type||'';}
+function angleFromPoint(evt){
+ const rect=canvas.getBoundingClientRect(),x=(evt.clientX-rect.left)/rect.width*W,
+ y=(evt.clientY-rect.top)/rect.height*H,origin=P(4.25,E.H*.866+1.1);
+ const degrees=Math.atan2(x-origin.x,origin.y-y)*180/Math.PI;
+ return clamp(Math.round(degrees),-75,75);
+}
+canvas.addEventListener('pointerdown',e=>{pointerDown=true;aim=angleFromPoint(e);canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',e=>{if(pointerDown){aim=angleFromPoint(e);UI.label.textContent=aim+'°';}});
+canvas.addEventListener('pointerup',e=>{pointerDown=false;aim=angleFromPoint(e);fire();});
+canvas.addEventListener('pointercancel',()=>{pointerDown=false;});
+canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();aim=clamp(aim+(e.key==='ArrowLeft'?-5:5),-75,75);UI.label.textContent=aim+'°';}
+ if(e.key===' '||e.key==='Enter'){e.preventDefault();fire();}});
+function fire(){
+ if(!state||state.over||anim||gameFinished||busy)return;
+ const before=state.cells.slice(),color=state.next,result=E.shot(state,aim);
+ if(!result.ok){message(result.error,'error');return;}
+ angles.push(aim);anim={start:performance.now(),path:result.path,before:before,color:color};
+ if(result.removed.length){message('✨ '+(result.combo>1?'КОМБО ×'+result.combo+' · ':'')+'+'+result.gain+' очков!','success');
+  result.removed.concat(result.fallen).forEach((i,k)=>{
+   const p=E.position(Math.floor(i/E.W),i%E.W),q=P(p.x,p.y);
+   for(let n=0;n<3;n++)burst.push({x:q.x,y:q.y,vx:Math.cos(k+n*2.1)*(.4+n*.45),
+     vy:Math.sin(k+n*2.1)*(.4+n*.45),color:color,time:performance.now()});
+  });
+ }else message('Попробуйте соединить 3 одинаковых жемчужины');
+ sync();
+}
+async function loggedToken(){return VK&&VK.ensureToken?await VK.ensureToken():'';}
+async function start(){
+ if(busy)return;busy=true;UI.start.disabled=true;UI.result.hidden=true;angles=[];aim=0;
+ session=null;gameFinished=false;message('Создаём новую партию…');
+ try{
+  const token=await loggedToken();
+  if(token){
+   const r=await api.post('bubbleStart',{vkAccessToken:token});
+   if(r&&r.ok){session={id:r.id,ranked:r.ranked};state=E.init(r.seed);
+    message(r.ranked?'🏆 Результат пойдёт в недельный рейтинг':'✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
+   }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
+  }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
+ }catch(_){state=E.init(Math.floor(Math.random()*2**31));message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
+ finally{busy=false;sync();}
+}
+async function finish(){
+ if(!state||gameFinished||busy||anim)return;
+ gameFinished=true;busy=true;sync();
+ UI.result.hidden=false;UI.result.textContent='Считаем и проверяем результат…';
+ try{
+  if(session){
+   const token=await loggedToken();if(!token)throw Error('Сессия VK ID истекла');
+   const r=await api.post('bubbleFinish',{vkAccessToken:token,id:session.id,angles:angles});
+   if(!r||!r.ok)throw Error(r?.error?.message||'Не удалось подтвердить результат');
+   UI.result.textContent=(r.ranked?'🏆 Результат засчитан':'✨ Тренировка завершена')+
+     ' · '+Number(r.score).toLocaleString('ru-RU')+' очков · уровень '+r.level;
+   message(r.ranked?'Ваш результат записан в рейтинг!':'Хорошая тренировка!','success');
+  }else UI.result.textContent='✨ Тренировка завершена · '+state.score.toLocaleString('ru-RU')+' очков';
+  await board();
+ }catch(e){UI.result.textContent='⚠ '+e.message+'. Не начинайте новую рейтинговую партию до проверки результата.';message('Не удалось проверить сохранение','error');}
+ finally{busy=false;sync();}
+}
+async function board(){
+ try{
+  const r=await api.post('bubblePublic',{});
+  if(!r?.ok)throw Error('Нет данных');
+  UI.week.textContent=r.week?'Неделя с '+r.week.split('-').reverse().join('.'):'';
+  leaders=r.leaders||[];
+  UI.board.replaceChildren();
+  if(!r.enabled){UI.board.textContent='Таблица рейтинга появится после создания игровой базы администратором.';return;}
+  if(!leaders.length){UI.board.textContent='Рейтинговых результатов пока нет. Станьте первой!';return;}
+  const myId=VK?.profile?.()?.id;
+  leaders.forEach(p=>{
+   const row=document.createElement('div');row.className='bp-rank'+(String(p.vkId)===String(myId)?' bp-rank-me':'');
+   const place=document.createElement('b');place.className='bp-place';place.textContent=p.rank<=3?['🥇','🥈','🥉'][p.rank-1]:String(p.rank);
+   const avatar=document.createElement('img');avatar.alt='';avatar.loading='lazy';
+   avatar.referrerPolicy='no-referrer';avatar.src=p.avatar&&/^https:\/\//.test(p.avatar)?p.avatar:'assets/bubble-avatar.svg';
+   avatar.onerror=()=>{avatar.onerror=null;avatar.src='assets/bubble-avatar.svg';};
+   const name=document.createElement('span');name.className='bp-player-name';name.textContent=p.name;
+   const score=document.createElement('strong');score.textContent=Number(p.score).toLocaleString('ru-RU');
+   row.append(place,avatar,name,score);UI.board.append(row);
+  });
+ }catch(_){UI.board.textContent='Рейтинг временно недоступен. Попробуйте позже.';}
+}
+function setupLogin(){
+ const profile=VK?.profile?.();UI.player.textContent=profile?.name||'Гость · тренировка';
+ UI.login.hidden=!!profile;UI.auth.hidden=!!profile;
+ UI.login.onclick=()=>{UI.auth.hidden=false;
+  VK.mount(UI.auth,()=>{UI.auth.hidden=true;setupLogin();board();},
+    e=>message('Ошибка VK ID: '+(e?.message||'повторите вход'),'error'));};
+}
+UI.start.addEventListener('click',start);
+UI.end.addEventListener('click',finish);
+$('bp-refresh').addEventListener('click',board);
+$('bp-rule').addEventListener('click',()=>{$('bp-rules').hidden=!$('bp-rules').hidden;});
+setupLogin();board();raf=requestAnimationFrame(draw);
+})();
