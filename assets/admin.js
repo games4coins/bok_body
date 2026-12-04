@@ -1503,6 +1503,61 @@
       h('p',{class:'hint'},'Отметка версии сообщает, какой код отвечает на /exec; не подтверждает фактическую работу отдельных операций или права VK.'));
   }
 
+  function bokPlayAdminPanel(){
+    const host=h('div',{class:'bok-play-admin-inner'});
+    const box=h('details',{class:'card bok-play-admin-panel'},
+      h('summary',null,'🫧 BOK PLAY · Жемчужный бабл, рейтинг и приз недели'),host);
+    let loaded=false,loading=false;
+    const refresh=async()=>{
+      if(loading)return;loading=true;
+      fill(host,h('p',{class:'hint'},'Загружаем настройки игрового клуба…'));
+      try{
+        const r=await act('adminBokPlayState');if(!r){
+          fill(host,h('p',{class:'msg err'},'Обновите GAS, чтобы подключить игровой клуб.'));return;
+        }
+        if(!r.ready){
+          fill(host,h('p',{class:'hint'},'Игра работает в тренировке. Для рейтинга нужна отдельная Google Таблица. Она создаётся один раз без изменения основной базы броней.'),
+            h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+              if(!confirm('Создать отдельную Google Таблицу BOK PLAY для игр и рейтингов?'))return;
+              const a=await act('adminBokPlaySetup',{confirm:'CREATE_BOK_PLAY_DB'});
+              if(a){toast('Игровая таблица создана');refresh();}
+            }},'📁 Создать таблицу BOK PLAY'));
+          return;
+        }
+        const url=h('a',{href:r.url,target:'_blank',rel:'noopener noreferrer'},
+          '📊 Открыть таблицу BOK PLAY');
+        const previous=r.previous||[],awards=r.awards||[];
+        const champion=previous[0],prior=awards.find(x=>x.week===r.previousWeek);
+        const rows=previous.map((p,i)=>h('div',{class:'bok-play-admin-rank'},
+          h('span',null,i===0?'🥇':i===1?'🥈':i===2?'🥉':String(i+1)),
+          h('strong',null,p.name),
+          h('span',null,Number(p.score||0).toLocaleString('ru-RU')+' очков')));
+        const grant=h('button',{class:'btn btn-primary btn-block',
+          disabled:!champion||!!prior,
+          onclick:async()=>{
+            if(!champion)return;
+            if(!confirm('Выдать 1 бесплатное вращение победителю '+champion.name+
+              ' за завершённую неделю '+r.previousWeek+'? Начисление производится в основной журнал барабана, повтор запрещён.'))return;
+            const a=await act('adminBokPlayGrant',{week:r.previousWeek});
+            if(a){toast('Бесплатное вращение начислено');refresh();}
+          }},prior?'✅ Вращение уже начислено':'🎁 Начислить бесплатное вращение чемпиону');
+        const details=h('div',{class:'bok-play-admin-awards'},
+          h('h4',null,'Последние награждения'),
+          ...(awards.length?awards.slice(-8).reverse().map(x=>h('p',{class:'hint'},
+            x.week+' · '+x.name+' · '+x.score+' очков · '+x.status)):
+            [h('p',{class:'hint'},'Награждений ещё нет')]));
+        fill(host,
+          h('p',{class:'hint'},'Отдельная таблица; три зачётных партии в день. Результат пересчитывается на сервере по выстрелам. Период — понедельник–воскресенье, московское время.'),
+          url,h('h4',null,'🏆 Итоги завершённой недели '+r.previousWeek),
+          ...(rows.length?rows:[h('p',{class:'hint'},'Нет завершённых рейтинговых партий.')]),
+          grant,details,
+          h('button',{class:'btn btn-soft btn-block',onclick:refresh},'↻ Обновить рейтинг'));
+      }finally{loading=false;}
+    };
+    box.addEventListener('toggle',()=>{if(box.open&&!loaded){loaded=true;refresh();}});
+    return box;
+  }
+
   function settingsView() {
     const byKey = {};
     A.st.form.forEach((f) => { byKey[f.key] = f; });
@@ -1514,7 +1569,7 @@
       saveBtn.disabled = false;
       if (r) renderTab();
     } }, 'Сохранить настройки');
-    return h('div', null, systemDiagnosticsView(), h('section', { class: 'card' },
+    return h('div', null, systemDiagnosticsView(), bokPlayAdminPanel(), h('section', { class: 'card' },
       h('div', { class: 'set-group' }, h('h3', null, 'Параметры эфира и бронирования'), A.st.form.map((f) => control(f))),
       saveBtn,
       h('p', { class: 'note-foot' }, 'Время тихих часов и дедлайны считаются в часовом поясе организатора. Изменения часов на подтверждение действуют на новые брони.')),
