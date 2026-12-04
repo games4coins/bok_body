@@ -1926,3 +1926,13 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-play-entry-info small{color:#f2d8f6;font-size:11px;line-height:1.35}
 .bok-play-entry-arrow{font-size:22px;color:#ffe2ac}
 .bok-play-entry:hover{filter:brightness(1.13)}
+
+
+/* BOK PLAY administration */
+.bok-play-admin-body{margin-top:12px;display:grid;gap:10px}
+.bok-play-admin-body>a{display:block;color:#b65e38;font-weight:750;font-size:13px}
+.bok-play-admin-winner{border-radius:14px;background:linear-gradient(140deg,#fff6eb,#f0e1cb);padding:13px;border:1px solid #e1c6ac}
+.bok-play-admin-winner>p{margin:9px 0;font-size:12px}
+.bok-play-admin-rank{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:9px 4px;
+ border-bottom:1px solid #ede1d6;font-size:12px}
+.bok-play-admin-rank>span{font-variant-numeric:tabular-nums}
