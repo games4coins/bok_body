@@ -683,14 +683,14 @@
         freeze1:11,thaw1:12,exchange30:13,exchange60:14,exchange90:15
       };
       const achCard=a=>{
-        const earned=!!a.earned,target=Math.max(1,Number(a.target)||1);
+        const earned=!!a.earned,ready=!earned&&!!a.ready,target=Math.max(1,Number(a.target)||1);
         const hasProgress=a.progress!==null&&a.progress!==undefined&&
           a.progress!==''&&Number.isFinite(Number(a.progress));
         const progress=earned?target:hasProgress?Math.min(target,Math.max(0,Number(a.progress))):null;
         const pct=progress===null?0:Math.min(100,Math.round(progress/target*100));
         const progressLabel=progress===null?'Прогресс не рассчитан':
           (Math.round(progress*100)/100)+'/'+target+' · '+pct+'%';
-        const tone=earned?' bok-ach-earned':' bok-ach-locked';
+        const tone=earned?' bok-ach-earned':ready?' bok-ach-ready':' bok-ach-locked';
         const icon=achIconMap[String(a.id)]||String(a.emoji||'🏆');
         const artIndex=achArtIndex[String(a.id)];
         const artPosition=artIndex===undefined?null:{
@@ -705,14 +705,14 @@
             h('div',{class:'bok-ach-title'},String(a.title||'Достижение')),
             h('div',{class:'bok-ach-description'},String(a.description||'')+
               (Number(a.target)>0?' · '+a.target:'')),
-            h('div',{class:'bok-ach-progress-label'},progressLabel),
+            h('div',{class:'bok-ach-progress-label'},ready?'✓ Условие выполнено · начисление ожидается':progressLabel),
             h('div',{class:'bok-ach-track',role:'progressbar',
               'aria-label':'Прогресс: '+String(a.title||''),
               'aria-valuemin':'0','aria-valuemax':String(target),
               'aria-valuenow':String(progress===null?0:progress)},
               h('span',{class:'bok-ach-progress-fill',style:{width:pct+'%'}}))),
-          h('span',{class:'bok-ach-status','aria-label':earned?'Получено':'Ещё не получено'},
-            earned?'✓':'🔒'));
+          h('span',{class:'bok-ach-status','aria-label':earned?'Получено':ready?'Условие выполнено, ожидает записи награды':'Условие пока не выполнено'},
+            earned?'✓':ready?'✓':'🔒'));
       };
       const showAchievementData=data=>{
         if(!data||!data.ok||!Array.isArray(data.achievements))
@@ -729,7 +729,7 @@
         if(achievementsRequested)return;
         achievementsRequested=true;
         achCount.textContent='Загружаем…';
-        const cacheKey='bok_ach_public_v6724_'+String(p.url||'');
+        const cacheKey='bok_ach_public_v6746_'+String(p.url||'');
         const quietCache=!!(S.st&&S.st.paused&&S.lastKnownSpins===0);
         const cached=(()=>{
           try{const v=JSON.parse(sessionStorage.getItem(cacheKey)||'null');
