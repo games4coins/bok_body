@@ -63,7 +63,7 @@ function draw(ts){
    const dur=lowMotion?220:450,p=clamp((ts-anim.start)/dur,0,1),path=anim.path;
    const at=p*(path.length-1),i=Math.floor(at),a=path[i],b=path[Math.min(i+1,path.length-1)];
    if(a&&b){const x=a.x+(b.x-a.x)*(at-i),y=a.y+(b.y-a.y)*(at-i),q=P(x,y);pearl(q.x,q.y,displayed,20);}
-   if(p>=1){anim=null;sync();if(state.over)finish();}
+   if(p>=1){const completed=anim;anim=null;showImpact(completed.result,completed.color);sync();if(state.over)finish();}
   }else if(!gameFinished)pearl(shooter.x,shooter.y,displayed,21);
   // Soft launcher halo.
   ctx.beginPath();ctx.arc(shooter.x,shooter.y,31,0,2*Math.PI);
@@ -84,6 +84,8 @@ function sync(){
  UI.score.textContent=state.score.toLocaleString('ru-RU');
  UI.level.textContent=state.level;UI.shots.textContent=state.shots+'/'+E.MAX;
  UI.combo.textContent=state.combo>1?'×'+state.combo:'—';
+ const boosts=$('bp-active-boosts');
+ if(boosts)boosts.textContent=state.v2?(state.bombs?'💥 Взрывной выстрел ×'+state.bombs+' · ':'')+(state.freeze?'❄️ Защита от спуска ×'+state.freeze:'')||'✦ Соберите 5+ жемчужин для бонуса':'Обычные правила · рейтинговые бустеры ожидают обновления GAS';
  UI.next.style.background=colors[state.next]||'#fff';
  UI.start.disabled=!!state&&!gameFinished;
  launch.hidden=!!state&&!gameFinished;
@@ -110,11 +112,15 @@ function fire(){
  if(!result.ok){message(result.error,'error');return;}
  angles.push(aim);
  if(session){try{localStorage.setItem('bok_bubble_'+session.id,JSON.stringify(angles));}catch(_){}}
- anim={start:performance.now(),path:result.path,before:before,color:color};
+ anim={start:performance.now(),path:result.path,before:before,color:color,result:result};
+ message(result.removed.length?'✨ Попадание!':'Ловите следующую жемчужину');
+ sync();
+}
+function showImpact(result,color){
  if(result.removed.length){
   const cleared=result.removed.length+result.fallen.length;
-  if(cleared>=5){
-   const name=cleared>=10?'💎 КОРОЛЕВСКИЙ КАСКАД!':cleared>=7?'⚡ СУПЕРКОМБО!':'✦ ЖЕМЧУЖНЫЙ ВЗРЫВ!';
+  if(cleared>=5||result.bombUsed){
+   const name=result.bombUsed?'💥 БОМБА!':result.boost==='royal-cascade'?'💎 КОРОЛЕВСКИЙ КАСКАД!':result.boost==='super-combo'?'⚡ СУПЕРКОМБО!':'✦ ЖЕМЧУЖНЫЙ ВЗРЫВ!';
    flash.textContent=name+' · '+cleared+' жемчужин';flash.style.animation='none';void flash.offsetWidth;flash.style.animation='';
    if(!lowMotion)shake=Math.min(7,cleared*.65);
   }
@@ -137,23 +143,23 @@ async function start(){
   const token=await loggedToken();
   if(token&&serverReady!==false){
    const r=await api.post('bubbleStart',{vkAccessToken:token});
-   if(r&&r.ok){session=r.ranked&&r.id?{id:r.id,ranked:true}:null;state=E.init(r.seed);
+   if(r&&r.ok){session=r.ranked&&r.id?{id:r.id,ranked:true}:null;const version=r.engineVersion===2?2:1;state=E.init(r.seed,version);
     if(r.resumed&&session){
       try{
         const saved=JSON.parse(localStorage.getItem('bok_bubble_'+session.id)||'[]');
-        const replay=E.replay(r.seed,saved);
+        const replay=E.replay(r.seed,saved,version);
         if(replay){state=replay;angles=saved;}
       }catch(_){}
     }
     message(r.resumed?'🔄 Партия восстановлена. Продолжайте игру.':
       r.ranked?'🏆 Результат пойдёт в недельный рейтинг':
       '✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
-   }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
-  }else{state=E.init(Math.floor(Math.random()*2**31));
+   }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31),2);message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
+  }else{state=E.init(Math.floor(Math.random()*2**31),2);
    UI.login.hidden=!(!VK?.token?.());
    message(serverReady===false?'✨ Рейтинг пока настраивается. Играем бесплатно без ожидания сервера.':
      'Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
- }catch(_){state=E.init(Math.floor(Math.random()*2**31));message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
+ }catch(_){state=E.init(Math.floor(Math.random()*2**31),2);message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
  finally{busy=false;sync();}
 }
 async function finish(){
