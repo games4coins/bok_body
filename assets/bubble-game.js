@@ -265,20 +265,27 @@ async function board(){
   if(!r?.ok)throw Error('Нет данных');
   serverReady=!!r.enabled;
   UI.week.textContent=r.week?'Неделя с '+r.week.split('-').reverse().join('.'):'';
-  leaders=r.leaders||[];
+  leaders=(Array.isArray(r.leaders)?r.leaders:[]).slice().sort((a,b)=>Number(b.score||0)-Number(a.score||0)||Number(a.rank||0)-Number(b.rank||0));
   UI.board.replaceChildren();
   if(!r.enabled){UI.board.textContent='Таблица рейтинга появится после создания игровой базы администратором.';return;}
   if(!leaders.length){UI.board.textContent='Рейтинговых результатов пока нет. Станьте первой!';return;}
   const myId=VK?.profile?.()?.id;
-  leaders.forEach(p=>{
+  leaders.forEach((p,index)=>{
    const row=document.createElement('div');row.className='bp-rank'+(String(p.vkId)===String(myId)?' bp-rank-me':'');
-   const place=document.createElement('b');place.className='bp-place';place.textContent=p.rank<=3?['🥇','🥈','🥉'][p.rank-1]:String(p.rank);
+   const place=document.createElement('b');place.className='bp-place';place.textContent=index<3?['🥇','🥈','🥉'][index]:String(index+1);
    const avatar=document.createElement('img');avatar.alt='';avatar.loading='lazy';
    avatar.referrerPolicy='no-referrer';avatar.src=p.avatar&&/^https:\/\//.test(p.avatar)?p.avatar:'assets/bubble-avatar.svg';
    avatar.onerror=()=>{avatar.onerror=null;avatar.src='assets/bubble-avatar.svg';};
-   const name=document.createElement('span');name.className='bp-player-name';name.textContent=p.name;
+   const info=document.createElement('div');info.className='bp-player-info';
+   const name=document.createElement('span');name.className='bp-player-name';name.textContent=p.name||'Участница BOK';
+   const vkId=String(p.vkId||'');
+   if(/^\d+$/.test(vkId)){
+    const profile=document.createElement('a');profile.className='bp-player-vk';
+    profile.textContent='VK ID '+vkId;profile.href='https://vk.com/id'+vkId;
+    profile.target='_blank';profile.rel='noopener noreferrer';info.append(name,profile);
+   }else info.append(name);
    const score=document.createElement('strong');score.textContent=Number(p.score).toLocaleString('ru-RU');
-   row.append(place,avatar,name,score);UI.board.append(row);
+   row.append(place,avatar,info,score);UI.board.append(row);
   });
  }catch(_){serverReady=false;UI.board.textContent='Рейтинг временно недоступен. Попробуйте позже.';}
 }
