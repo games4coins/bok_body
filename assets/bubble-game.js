@@ -97,7 +97,9 @@ function fire(){
  if(!state||state.over||anim||gameFinished||busy)return;
  const before=state.cells.slice(),color=state.next,result=E.shot(state,aim);
  if(!result.ok){message(result.error,'error');return;}
- angles.push(aim);anim={start:performance.now(),path:result.path,before:before,color:color};
+ angles.push(aim);
+ if(session){try{localStorage.setItem('bok_bubble_'+session.id,JSON.stringify(angles));}catch(_){}}
+ anim={start:performance.now(),path:result.path,before:before,color:color};
  if(result.removed.length){message('✨ '+(result.combo>1?'КОМБО ×'+result.combo+' · ':'')+'+'+result.gain+' очков!','success');
   result.removed.concat(result.fallen).forEach((i,k)=>{
    const p=E.position(Math.floor(i/E.W),i%E.W),q=P(p.x,p.y);
@@ -116,7 +118,16 @@ async function start(){
   if(token){
    const r=await api.post('bubbleStart',{vkAccessToken:token});
    if(r&&r.ok){session={id:r.id,ranked:r.ranked};state=E.init(r.seed);
-    message(r.ranked?'🏆 Результат пойдёт в недельный рейтинг':'✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
+    if(r.resumed){
+      try{
+        const saved=JSON.parse(localStorage.getItem('bok_bubble_'+session.id)||'[]');
+        const replay=E.replay(r.seed,saved);
+        if(replay){state=replay;angles=saved;}
+      }catch(_){}
+    }
+    message(r.resumed?'🔄 Партия восстановлена. Продолжайте игру.':
+      r.ranked?'🏆 Результат пойдёт в недельный рейтинг':
+      '✨ Лимит рейтинговых попыток достигнут. Играем для удовольствия.');
    }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
   }else{state=E.init(Math.floor(Math.random()*2**31));message('Тренировка без входа VK ID. Авторизуйтесь для участия в рейтинге.');}
  }catch(_){state=E.init(Math.floor(Math.random()*2**31));message('Сервер пока недоступен — можно играть в тренировочном режиме.','error');}
@@ -131,6 +142,7 @@ async function finish(){
    const token=await loggedToken();if(!token)throw Error('Сессия VK ID истекла');
    const r=await api.post('bubbleFinish',{vkAccessToken:token,id:session.id,angles:angles});
    if(!r||!r.ok)throw Error(r?.error?.message||'Не удалось подтвердить результат');
+   try{localStorage.removeItem('bok_bubble_'+session.id);}catch(_){}
    UI.result.textContent=(r.ranked?'🏆 Результат засчитан':'✨ Тренировка завершена')+
      ' · '+Number(r.score).toLocaleString('ru-RU')+' очков · уровень '+r.level;
    message(r.ranked?'Ваш результат записан в рейтинг!':'Хорошая тренировка!','success');
