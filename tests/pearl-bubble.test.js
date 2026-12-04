@@ -45,5 +45,17 @@ for(const marker of ["api.post('bubbleStart'","api.post('bubbleFinish'",
  "api.post('bubblePublic'","ensureToken","VK.mount","localStorage.setItem('bok_bubble_'",
  "E.replay(r.seed,saved,version)"])
  assert(game.includes(marker),'Missing integration '+marker);
+
+const css=fs.readFileSync('assets/bubble.css','utf8');
+assert(css.includes('-webkit-touch-callout:none'),'iOS text callout protection missing');
+assert(css.includes('-webkit-user-select:none'),'iOS text selection protection missing');
+assert(css.includes('touch-action:none'),'Canvas touch gestures not isolated');
+assert(game.includes("el.addEventListener('contextmenu',cancelNativeGesture)"),'Context menus not blocked in game area');
+assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'Native selection not blocked in game area');
+assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
+assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
+assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
+assert(html.includes('bubble.css?v=6.7.52-ios')&&html.includes('bubble-game.js?v=6.7.52-ios'),
+ 'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
 console.log('Pearl Bubble engine deterministic replay, 120-shot limit, VK game page integration PASS');

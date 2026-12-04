@@ -115,10 +115,36 @@ function angleFromPoint(evt){
  const degrees=Math.atan2(x-origin.x,origin.y-y)*180/Math.PI;
  return clamp(Math.round(degrees),-75,75);
 }
-canvas.addEventListener('pointerdown',e=>{pointerDown=true;aim=angleFromPoint(e);canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(pointerDown){aim=angleFromPoint(e);UI.label.textContent=aim+'°';}});
-canvas.addEventListener('pointerup',e=>{pointerDown=false;aim=angleFromPoint(e);fire();});
+// iPhone Safari / VK browser: long-press must aim, not select text or
+// trigger the native Copy / Find / Translate popup.
+const cancelNativeGesture=e=>{if(e.cancelable)e.preventDefault();};
+const gameSurface=canvas.parentElement;
+for(const el of [canvas,gameSurface]){
+ el.addEventListener('contextmenu',cancelNativeGesture);
+ el.addEventListener('selectstart',cancelNativeGesture);
+ el.addEventListener('dragstart',cancelNativeGesture);
+}
+// Non-passive listeners are intentional: iOS may recognize long-press
+// selection even if touch-action:none is applied to a canvas.
+canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false});
+canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false});
+canvas.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'||e.pointerType==='pen')cancelNativeGesture(e);
+ if(e.isPrimary===false)return;
+ pointerDown=true;aim=angleFromPoint(e);
+ try{canvas.setPointerCapture(e.pointerId);}catch(_){}
+});
+canvas.addEventListener('pointermove',e=>{
+ if(pointerDown&&e.isPrimary!==false){
+  cancelNativeGesture(e);aim=angleFromPoint(e);UI.label.textContent=aim+'°';
+ }
+});
+canvas.addEventListener('pointerup',e=>{
+ if(!pointerDown||e.isPrimary===false)return;
+ cancelNativeGesture(e);pointerDown=false;aim=angleFromPoint(e);fire();
+});
 canvas.addEventListener('pointercancel',()=>{pointerDown=false;});
+canvas.addEventListener('lostpointercapture',()=>{pointerDown=false;});
 canvas.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();aim=clamp(aim+(e.key==='ArrowLeft'?-5:5),-75,75);UI.label.textContent=aim+'°';}
  if(e.key===' '||e.key==='Enter'){e.preventDefault();fire();}});
 function fire(){
