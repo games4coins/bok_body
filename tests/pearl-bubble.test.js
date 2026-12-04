@@ -55,7 +55,7 @@ assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'
 assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
 assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
 assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
-assert(html.includes('bubble.css?v=6.7.54-survival')&&html.includes('bubble-game.js?v=6.7.54-survival'),
+assert(html.includes('bubble.css?v=6.7.55-sensory')&&html.includes('bubble-game.js?v=6.7.55-sensory'),
  'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
 // V3: progressive levels must work without a rare full board clearance.
@@ -101,4 +101,8 @@ assert(html.includes('bp-scene-progress')&&html.includes('bp-world'),'New world 
 assert(/Количество игр не ограничено/.test(html),'Unlimited game copy missing');
 assert(game.includes("api.post('bubbleAbandon'"),'Abandon game without score is required');
 assert(game.includes('sceneTransition')&&game.includes('WORLDS=['),'World transitions must be illustrated');
-console.log('BOK PLAY V1-V4 replay, endless survival chapters, no ranked-attempt cap, pearl worlds PASS');
+assert(html.includes('bp-sensory-button')&&html.includes('bp-sound-on')&&html.includes('bp-haptic-on')&&html.includes('bp-sound-volume'),'Sensory settings missing');
+assert(html.includes('assets/bubble-feel.js?v=6.7.55-sensory'),'Audio engine must load before game');
+assert(game.includes("Feel?.haptic('shot',true)"),'Direct gesture feedback missing');
+assert(game.includes("Feel?.feedback('world'"),'World transition sound missing');
+console.log('BOK PLAY V1-V4 replay, endless survival chapters, sensory feedback integration PASS');
