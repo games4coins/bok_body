@@ -783,7 +783,7 @@
         counterReason.value='';
         const fresh=await act('adminAchCounterState',{key:player.key});
         if(fresh){counterState=fresh;counterRender();}
-        try{sessionStorage.removeItem('bok_ach_public_v6724_'+String(player.url||''));}catch(_){}
+        try{sessionStorage.removeItem('bok_ach_public_v6746_'+String(player.url||''));}catch(_){}
       }finally{counterBusy=false;updateDelta();}
     });
     const counterPanel=h('details',{class:'bok-friend-admin bok-ach-counter-panel'},
