@@ -1533,7 +1533,13 @@
   // Single in-flight refresh prevents a slow GAS response from stacking
   // multiple identical requests during the booking rush.
   let refreshFlight=null;
-  async function refresh(showErr) {
+  // Do not remount focused fields while mobile keyboards are open.
+  const userEditingField=()=>{
+    const el=document.activeElement;
+    return !!(el&&app.contains(el)&&
+      el.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select'));
+  };
+  async function refresh(showErr,background=false) {
     if(refreshFlight)return refreshFlight;
     refreshFlight=(async()=>{
       const [st, mine] = await Promise.all([api.state(), api.mine(CLIENT)]);
@@ -1542,7 +1548,7 @@
         if(api.setPausedCache)api.setPausedCache(st.paused);
         if (mine && mine.ok) { S.mine = mine.bookings; S.quiet = mine.quiet || null; }
         S.loaded = true;
-        renderAll();
+        if(!background||!userEditingField())renderAll();
       } else if (!S.loaded) {
         fill(app, h('div', { class: 'card', style: { marginTop: '40px', textAlign: 'center' } },
           h('h2', null, 'Не удалось загрузить'), h('p', { class: 'lead' }, (st && st.error && st.error.message) || 'Попробуйте обновить страницу.'),
@@ -1797,7 +1803,7 @@
     refreshTimer=setTimeout(async()=>{
       refreshTimer=null;
       if(document.hidden)return;
-      await refresh(false);
+      await refresh(false,true);
       scheduleRefresh();
     },Math.max(POLL_MIN_MS,pollDelay())+jitter);
   };
@@ -1812,7 +1818,7 @@
     const now=Date.now();
     if(now-visibilityRefreshAt>3000){
       visibilityRefreshAt=now;
-      refresh(false).finally(scheduleRefresh);
+      refresh(false,true).finally(scheduleRefresh);
     }else scheduleRefresh();
   });
 })();
