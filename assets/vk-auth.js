@@ -111,7 +111,11 @@ async function mount(container,onSuccess,onError){
     if(!active()||exchanging)return;
     exchanging=true;
     try{
-     const result=await bounded(VKID.Auth.exchangeCode(payload.code,payload.device_id),12000,'VK ID не завершил обмен кода');
+     const code=String(payload?.code||payload?.auth_code||'');
+     const deviceId=String(payload?.device_id||payload?.deviceId||'');
+     const verifier=payload?.code_verifier||payload?.codeVerifier;
+     if(!code||!deviceId)throw Error('VK ID не передал данные для завершения входа (VK-CODE-03)');
+     const result=await bounded(VKID.Auth.exchangeCode(code,deviceId,verifier),12000,'VK ID не завершил обмен кода');
      if(!result||!result.access_token)throw Error('Не получен токен');
      const data=await bounded(VKID.Auth.userInfo(result.access_token),12000,'VK ID не загрузил профиль');
      const u=data.user||data;
@@ -119,7 +123,7 @@ async function mount(container,onSuccess,onError){
      if(!u||!/^\d+$/.test(String(u.user_id||'')))throw Error('Не получен числовой VK ID');
      current={id:String(u.user_id),name:[u.first_name,u.last_name].filter(Boolean).join(' '),avatar:u.avatar||'',url:'https://vk.com/id'+u.user_id,restored:false};
      session=null;
-     storeSession(result,payload.device_id,current.id);
+     storeSession(result,deviceId,current.id);
      try{sessionStorage.removeItem(OLD_SESSION_KEY);}catch(_){}
      onSuccess(current);
     }catch(e){exchanging=false;fail(e);}
