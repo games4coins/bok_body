@@ -7,7 +7,7 @@ const REDIRECT='https://games4coins.github.io/bok_body/';
 const PROFILE_KEY='bok_vkid_profile_54907336_v1';
 const SESSION_KEY='bok_vkid_persistent_session_54907336_v2';
 const OLD_SESSION_KEY='bok_vkid_session_token_54907336_v1';
-let current=null,session=null,refreshFlight=null,sdkFlight=null,authEpoch=0,lastAuthError='',mountFlight=0;
+let current=null,session=null,refreshFlight=null,sdkFlight=null,authEpoch=0,lastAuthError='';
 function read(key){try{return JSON.parse(localStorage.getItem(key)||'null');}catch(_){return null;}}
 function save(){try{if(current)localStorage.setItem(PROFILE_KEY,JSON.stringify(current));if(session)localStorage.setItem(SESSION_KEY,JSON.stringify(session));}catch(_){}}
 const cached=read(PROFILE_KEY);if(cached&&/^\d+$/.test(String(cached.id))&&cached.url){current=Object.assign({},cached,{restored:true});}
@@ -62,7 +62,7 @@ function storeSession(result,deviceId,userId){
  session={accessToken:String(result.access_token),refreshToken:String(result.refresh_token||session&&session.refreshToken||''),
   deviceId:String(deviceId||session&&session.deviceId||''),userId:String(userId),
   expiresAt:result.expires_in?Date.now()+Number(result.expires_in)*1000:Date.now()+55*60000};
- save();
+ lastAuthError='';save();
 }
 async function ensureToken(){
  if(!current||!session)return '';
@@ -89,7 +89,7 @@ async function ensureToken(){
  return refreshFlight;
 }
 async function mount(container,onSuccess,onError){
- const epoch=++authEpoch;refreshFlight=null;mountFlight++;
+ const epoch=++authEpoch;refreshFlight=null;
  lastAuthError='';
  const active=()=>epoch===authEpoch&&container.isConnected;
  const fail=(reason)=>{
