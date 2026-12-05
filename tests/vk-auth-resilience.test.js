@@ -56,7 +56,7 @@ function boot(stored){
   Auth:{exchangeCode:async(...a)=>{exchangeArgs=a;return{access_token:'mobile-token',refresh_token:'r',expires_in:3600}},
    userInfo:async()=>({user:{user_id:'98765',first_name:'Елена',last_name:'П.',avatar:''}})}}};
  new Function('window','localStorage','sessionStorage','document',source)(
-  mobileWin,mobileLocal,sessionStorage,{});
+  mobileWin,mobileLocal,{removeItem(){}},{});
  await mobileWin.BokVK.mount({isConnected:true,replaceChildren(){}},p=>{savedProfile=p},e=>{throw e});
  assert.equal(typeof successHandler,'function');
  await successHandler({code:'oauth-code',deviceId:'mobile-device',codeVerifier:'pkce-secret'});
