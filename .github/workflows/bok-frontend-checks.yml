@@ -19,6 +19,7 @@ jobs:
           find assets -type f -name '*.js' -print0 | xargs -0 -r -n1 node --check
           node --check config.js
           node tests/vk-session.test.js
+          node tests/vk-auth-resilience.test.js
           node tests/boutique-grid.test.js
           node tests/public-boutique-grid.test.js
           node tests/grid-quality.test.js
