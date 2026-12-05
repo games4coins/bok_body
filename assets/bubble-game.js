@@ -402,6 +402,14 @@ function setupLogin(){
  const profile=VK?.profile?.();UI.player.textContent=profile?.name||'Гость · тренировка';
  const valid=!!(profile&&VK?.token?.());
  UI.login.hidden=valid;UI.auth.hidden=valid;
+ if(profile&&!valid&&VK?.ensureToken&&!setupLogin.restoring){
+  setupLogin.restoring=true;
+  Promise.resolve(VK.ensureToken()).then(token=>{
+   if(token&&String(VK.profile()?.id)===String(profile.id)){
+    setupLogin();message('🔐 Сессия VK ID восстановлена. Рейтинговые партии доступны.','success');
+   }
+  }).catch(()=>{}).finally(()=>{setupLogin.restoring=false;});
+ }
  UI.login.onclick=()=>{UI.auth.hidden=false;
   VK.mount(UI.auth,()=>{UI.auth.hidden=true;setupLogin();board();message('VK ID подключён. Если игра не даёт начать рейтинговую партию, проверьте привязку VK ID к карточке участника.','success');},
     e=>message('Ошибка VK ID: '+(e?.message||'повторите вход'),'error'));};
