@@ -545,7 +545,7 @@
     if(identity&&!publicMode&&window.BokVK&&window.BokVK.ensureToken){
       verifiedToken=await Promise.race([
         Promise.resolve().then(()=>window.BokVK.ensureToken()).catch(()=>''),
-        new Promise(resolve=>setTimeout(()=>resolve(''),9000))
+        new Promise(resolve=>setTimeout(()=>resolve(''),16500))
       ]);
     }
     // Do not reopen a modal that the visitor explicitly dismissed.
