@@ -20,7 +20,7 @@ assert(common.includes('Object.assign({},safePayload,{action})'),'Server action 
 // VK remains optional for public browsing and session refresh must have an exit.
 assert(app.includes("h('h3',null,'🔐 Проверяем сессию VK ID')"),'Recovering login screen missing');
 assert(app.includes('openCabinet(target,true)'),'Public cabinet fallback missing');
-assert(app.includes("setTimeout(()=>resolve(''),9000)"),'VK session wait not bounded');
+assert(app.includes("setTimeout(()=>resolve(''),16500)"),'VK mobile fallback must have a bounded recovery window');
 assert(vk.includes('function bounded('),'VK SDK call timeout missing');
 for(const method of ['Auth.refreshToken','Auth.exchangeCode','Auth.userInfo'])
  assert(vk.includes('bounded(VKID.'+method),'Missing bounded VK SDK operation '+method);
