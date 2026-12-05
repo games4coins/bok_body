@@ -55,7 +55,7 @@ assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'
 assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
 assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
 assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
-assert(html.includes('bubble.css?v=6.7.56-version')&&html.includes('bubble-game.js?v=6.7.56-version'),
+assert(html.includes('bubble.css?v=6.7.56-version')&&html.includes('bubble-game.js?v=6.7.57-auth'),
  'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
 // V3: progressive levels must work without a rare full board clearance.
