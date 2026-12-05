@@ -325,7 +325,16 @@ async function start(){
       r.resumed?'🔄 Партия V4 восстановлена. Продолжайте игру.':
       r.ranked?'🏆 Бесконечные миры V4: играйте до поражения, результат попадёт в рейтинг':
       '✨ Играйте бесплатно. Для рейтинга войдите через VK ID.',version<4?'error':'success');
-   }else{serverReady=false;state=E.init(Math.floor(Math.random()*2**31),4);message('Тренировка без записи рейтинга: '+(r?.error?.message||'сервер игры пока недоступен'),'error');}
+   }else{
+    const code=String(r?.error?.code||'');
+    // A linked-account problem is not an unavailable game server. Keep
+    // ranking visible and tell the visitor exactly what the administrator needs.
+    if(!['LINK','VK_NOT_LINKED','VK_DUPLICATE','VK_CONFLICT','VK_AUTH'].includes(code))serverReady=false;
+    state=E.init(Math.floor(Math.random()*2**31),4);
+    const problem=r?.error?.message||'сервер игры пока недоступен';
+    message('✨ Тренировка без рейтинга: '+problem+
+     (code==='VK_NOT_LINKED'||code==='LINK'?' · Попросите мастерскую привязать ваш числовой VK ID к карточке участника.':''),'error');
+   }
   }else{state=E.init(Math.floor(Math.random()*2**31),4);
    UI.login.hidden=!(!VK?.token?.());
    message(serverReady===false?'✨ Рейтинг пока настраивается. Играем бесплатно без ожидания сервера.':
@@ -394,7 +403,7 @@ function setupLogin(){
  const valid=!!(profile&&VK?.token?.());
  UI.login.hidden=valid;UI.auth.hidden=valid;
  UI.login.onclick=()=>{UI.auth.hidden=false;
-  VK.mount(UI.auth,()=>{UI.auth.hidden=true;setupLogin();board();},
+  VK.mount(UI.auth,()=>{UI.auth.hidden=true;setupLogin();board();message('VK ID подключён. Если игра не даёт начать рейтинговую партию, проверьте привязку VK ID к карточке участника.','success');},
     e=>message('Ошибка VK ID: '+(e?.message||'повторите вход'),'error'));};
 }
 Feel?.mount();
