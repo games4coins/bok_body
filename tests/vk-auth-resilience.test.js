@@ -39,5 +39,30 @@ function boot(stored){
  const wrong=boot([[PROFILE,JSON.stringify({id:'66',url:'https://vk.com/id66'})],
  [SESSION,JSON.stringify({userId:'55',accessToken:'wrong',expiresAt:Date.now()+3600e3})]]);
  assert.equal(await wrong.window.BokVK.ensureToken(),'','a mismatched identity must not grant access');
+
+ // A mobile callback may use camelCase deviceId and carry a PKCE verifier.
+ let successHandler=null,exchangeArgs=null,savedProfile=null;
+ const mobileStorage=new Map();
+ const mobileLocal={
+  getItem:k=>mobileStorage.get(k)||null,setItem:(k,v)=>mobileStorage.set(k,v),
+  removeItem:k=>mobileStorage.delete(k)};
+ class OneTap{
+  render(){return this;}
+  on(event,handler){if(event==='LOGIN_SUCCESS')successHandler=handler;return this;}
+ }
+ const mobileWin={VKIDSDK:{OneTap,WidgetEvents:{ERROR:'ERROR'},
+  OneTapInternalEvents:{LOGIN_SUCCESS:'LOGIN_SUCCESS'},
+  Config:{init(){}},ConfigResponseMode:{Callback:'callback'},ConfigSource:{LOWCODE:'lowcode'},
+  Auth:{exchangeCode:async(...a)=>{exchangeArgs=a;return{access_token:'mobile-token',refresh_token:'r',expires_in:3600}},
+   userInfo:async()=>({user:{user_id:'98765',first_name:'Елена',last_name:'П.',avatar:''}})}}};
+ new Function('window','localStorage','sessionStorage','document',source)(
+  mobileWin,mobileLocal,sessionStorage,{});
+ await mobileWin.BokVK.mount({isConnected:true,replaceChildren(){}},p=>{savedProfile=p},e=>{throw e});
+ assert.equal(typeof successHandler,'function');
+ await successHandler({code:'oauth-code',deviceId:'mobile-device',codeVerifier:'pkce-secret'});
+ assert.deepEqual(exchangeArgs,['oauth-code','mobile-device','pkce-secret']);
+ assert.equal(savedProfile.id,'98765');
+ assert.equal(mobileWin.BokVK.token(),'mobile-token');
+ assert.equal(JSON.parse(mobileStorage.get(SESSION)).deviceId,'mobile-device');
  console.log('VK ID: single-flight refresh, iOS storage restore, logout and identity isolation PASS');
 })().catch(err=>{console.error(err);process.exitCode=1});
