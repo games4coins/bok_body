@@ -553,6 +553,8 @@
     if((!identity||!verifiedToken) && !publicMode) {
       const content=h('div',null,
         h('p',{class:'lead'},'Выберите способ входа в кабинет.'),
+        ...(window.BokVK&&window.BokVK.lastError&&window.BokVK.lastError()
+         ?[h('p',{class:'msg err'},'Предыдущая попытка восстановления: '+window.BokVK.lastError())]:[]),
         h('button',{class:'btn btn-primary btn-block bok-vk-login-start',type:'button'},'🔐 Войти через VK ID'),
         h('button',{class:'btn btn-soft btn-block',type:'button',onclick:()=>{closeModal();openCabinet(target,true);}},'👤 Войти без авторизации'),
         h('div',{class:'cab-vk-login'}),
@@ -580,8 +582,16 @@
       api.balances(),
       tokenAtOpen?api.post('vkCabinetState',{vkAccessToken:tokenAtOpen}):Promise.resolve(null)
     ]);
-    if(!r.ok){fill(box,h('p',{class:'msg err'},'Ошибка загрузки'));return;}
+    if(!r.ok){
+      fill(box,h('p',{class:'msg err'},'Публичные данные временно недоступны. Проверьте подключение и повторите открытие кабинета.'));
+      return;
+    }
     const players=r.players||[],rules=r.rules||{};
+    if(tokenAtOpen&&(!verifiedSession||!verifiedSession.ok)){
+      const message=verifiedSession?.error?.message||'VK ID не подтвердил вход. Повторите попытку.';
+      box.appendChild(h('p',{class:'msg err bok-vk-status',role:'alert'},
+        '🔐 '+message+' Это не ошибка пароля: если у вас короткая ссылка VK (никнейм), администратор должен привязать её к числовому VK ID.'));
+    }
     const q=h('input',{class:'input',type:'search',placeholder:'Имя или ссылка ВК',value:store('nomerok_cabinet')||store('nomerok_vk')||'',autocomplete:'off'});
     const matches=h('div');
     const select=async p=>{
