@@ -1913,7 +1913,7 @@
   function bokExchangeAdminPanel(){
     const host=h('div',{class:'bok-x-admin-inner'});
     const panel=h('details',{class:'bok-friend-admin bok-x-admin'},
-      h('summary',null,'🔁 BOK Exchange · Курсы, остатки и сделки'),host);
+      h('summary',null,'🔁 BOK Exchange · Биржа, торг и лоты мастерской'),host);
     let opened=false,busy=false;
     const refresh=async()=>{
       if(busy)return;
@@ -1922,70 +1922,122 @@
       busy=false;
       if(!data){fill(host,h('p',{class:'msg err'},'Серверная часть биржи не активирована. Проверьте развёртывание GAS.'));return;}
       if(data.needsSetup){
-        fill(host,
-          h('h4',null,'📁 Отдельная таблица BOK Exchange'),
-          h('p',{class:'hint'},'Создадим отдельную Google Таблицу для курсов, лотов, предложений, журнала и прав на призы. Основная база бронирования останется без новых листов. Биржа будет выключена до проверки настроек.'),
-          h('p',{class:'hint'},'Из каталога мастерской автоматически добавятся курсы 35 призов, остатки — 0. Технические и виртуальные призы исключены.'),
+        fill(host,h('h4',null,'📁 Отдельная таблица BOK Exchange'),
+          h('p',{class:'hint'},'Все курсы, лоты, предложения и права на подарки — в отдельной Google Таблице. Балансы накопительных номерков не затрагиваются.'),
           h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
-            if(!confirm('Создать отдельную Google Таблицу биржи и заполнить предварительные курсы?'))return;
-            const r=await act('adminBokXSetup',{confirm:'CREATE_BOK_EXCHANGE_DATABASE'});
-            if(r){toast('Таблица биржи создана');refresh();}
+            if(!confirm('Создать отдельную Google Таблицу биржи?'))return;
+            if(await act('adminBokXSetup',{confirm:'CREATE_BOK_EXCHANGE_DATABASE'}))refresh();
           }},'📁 Создать таблицу BOK Exchange'));
         return;
       }
-      const dbLink=data.spreadsheetUrl?h('a',{href:data.spreadsheetUrl,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть отдельную Google Таблицу биржи'):null;
+      const dbLink=data.spreadsheetUrl?h('a',{href:data.spreadsheetUrl,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть Google Таблицу BOK Exchange'):null;
       const toggle=h('button',{class:'btn '+(data.enabled?'btn-danger':'btn-primary')+' btn-block',
         onclick:async()=>{
           if(!confirm((data.enabled?'Отключить':'Включить')+' биржу BOK Exchange?'))return;
           if(await act('adminBokXEnable',{enabled:!data.enabled}))refresh();
-        }},data.enabled?'⛔ Приостановить биржу':'✅ Включить биржу после настройки курсов');
+        }},data.enabled?'⛔ Приостановить биржу':'✅ Включить биржу');
       const rates=(data.rates||[]).map(item=>{
-        const bc=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.bc||0),'aria-label':'Курс BC'});
+        const bc=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.bc||0),'aria-label':'Номинальная стоимость BC'});
+        const buy=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.buyBc||0),'aria-label':'Принимаем за BC'});
+        const sell=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.sellBc||0),'aria-label':'Выдаём за BC'});
         const stock=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.stock||0),'aria-label':'Остаток мастерской'});
         const active=h('input',{type:'checkbox',checked:!!item.active});
         const issue=h('input',{type:'checkbox',checked:!!item.issue});
-        const studioOnly=h('input',{type:'checkbox',checked:!!item.onlyStudio});
+        const special=/^(ничего|секретный приз)$/i.test(String(item.title||'').trim());
+        const studioOnly=h('input',{type:'checkbox',checked:!!item.onlyStudio||special,disabled:special});
         const save=h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
-          const r=await act('adminBokXRate',{id:item.id,bc:Number(bc.value),stock:Number(stock.value),
+          const result=await act('adminBokXRate',{id:item.id,bc:Number(bc.value),
+            buyBc:Number(buy.value),sellBc:Number(sell.value),stock:Number(stock.value),
             active:active.checked,issue:issue.checked,onlyStudio:studioOnly.checked});
-          if(r)toast('Курс и остаток обновлены');
-        }},'Сохранить');
+          if(result)toast('Курс и остаток сохранены');
+        }},'Сохранить курс');
         return h('div',{class:'bok-x-admin-rate'},
-          h('b',null,item.title),
-          h('span',{class:'hint'},item.category||'Подарок'),
-          h('label',null,'BC',bc),h('label',null,'В наличии',stock),
+          h('b',null,item.title),h('span',{class:'hint'},item.category||'Подарок'),
+          h('label',null,'Номинал BC',bc),h('label',null,'Принимаем за BC',buy),
+          h('label',null,'Выдаём за BC',sell),h('label',null,'В наличии',stock),
           h('label',{class:'sw'},active,' Принимаем в обмен'),
           h('label',{class:'sw'},issue,' Выдаём из мастерской'),
-          h('label',{class:'sw'},studioOnly,' 🔒 Только обмен с мастерской'),
+          h('label',{class:'sw'},studioOnly,' 🔒 Только с мастерской'),
+          special?h('small',{class:'hint'},'P2P запрещён независимо от переключателя. По умолчанию выдача мастерской выключена.'):null,
           save);
       });
+      const shopItems=(data.rates||[]).filter(r=>r.active&&r.issue&&r.stock>0&&Number(r.sellBc)>0);
+      const studioCreate=shopItems.length?(function(){
+        const product=h('select',{class:'input'},...shopItems.map(x=>h('option',{value:x.id},x.title)));
+        const title=h('input',{class:'input',maxlength:'120',placeholder:'Название спецпредложения'});
+        const description=h('textarea',{class:'input',rows:2,maxlength:300,placeholder:'Что интересного в этом лоте?'});
+        const price=h('input',{class:'input',type:'number',min:'1',max:'10000',value:String(shopItems[0].sellBc||1)});
+        const qty=h('input',{class:'input',type:'number',min:'1',max:'100',value:'1'});
+        const days=h('input',{class:'input',type:'number',min:'1',max:'30',value:'2'});
+        const haggle=h('input',{type:'checkbox',checked:true});
+        product.addEventListener('change',()=>{
+          const x=shopItems.find(y=>y.id===product.value);
+          if(x)price.value=String(x.sellBc);
+        });
+        return h('details',{class:'bok-x-group'},
+          h('summary',null,'✦ Создать предложение мастерской'),
+          h('p',{class:'hint'},'Лот доступен всем участницам. Можно включить торг, срок и ограниченный остаток. Он не выставляется на аукцион.'),
+          h('label',null,'Подарок'),product,h('label',null,'Заголовок'),title,
+          h('label',null,'Описание'),description,h('label',null,'Стоимость получения, BC'),price,
+          h('label',null,'Количество'),qty,h('label',null,'Срок, дней'),days,
+          h('label',{class:'sw'},haggle,' Разрешить торг'),
+          h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+            if(!confirm('Опубликовать специальный лот для всех участниц?'))return;
+            if(await act('adminBokXStudioLot',{catalogId:product.value,title:title.value,
+              description:description.value,askBc:Number(price.value),quantity:Number(qty.value),
+              days:Number(days.value),haggle:haggle.checked}))refresh();
+          }},'Опубликовать спецпредложение'));
+      })():h('p',{class:'hint'},'Для спецпредложений сначала разрешите выдачу подарка из мастерской и укажите остаток.');
+      const studioLots=(data.studioLots||[]).map(l=>
+        h('div',{class:'bok-x-card'},h('b',null,l.title+' · '+l.askBc+' BC'),
+          h('p',{class:'hint'},'Осталось: '+l.remaining+' / '+l.total+' · '+(l.haggle?'Торг открыт':'Без торга')+
+            ' · '+(l.open?'Активен':l.status)),
+          l.description?h('p',{class:'hint'},l.description):null,
+          l.status==='OPEN'?h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
+            if(confirm('Закрыть спецпредложение? Новые заявки перестанут приниматься.')){
+              if(await act('adminBokXCloseStudioLot',{id:l.id}))refresh();
+            }
+          }},'Закрыть лот'):null));
       const offers=(data.offers||[]).map(o=>{
-        const label=o.type==='SHOP'?'🏪 Обмен с мастерской':'🔁 Между участниками';
-        const proposed=o.titles.join(', ');
-        const target=o.type==='SHOP'?(data.rates||[]).find(r=>r.id===o.target):
-          null;
+        const q=o.quote||{},shortage=Number(q.missing)||0;
+        const label=o.type==='SHOP'?'🏪 Торг / обмен с мастерской':'🔁 Между участницами';
+        const target=o.type==='SHOP'?(data.rates||[]).find(r=>r.id===o.target):null;
+        const msg=h('textarea',{class:'input',rows:2,maxlength:300,
+          placeholder:'Например: добавьте ещё одного котёнка или замените один подарок'});
+        const canSettle=o.status!=='FINALIZING'&&o.status!=='COUNTERED';
         return h('div',{class:'bok-x-admin-offer'},
           h('b',null,label+' · '+o.actorName),
-          h('p',{class:'hint'},'Отдаёт: '+proposed+
+          h('p',{class:'hint'},'Отдаёт: '+o.titles.join(', ')+
             (target?' · Получает: '+target.title:'')+' · '+o.status),
+          o.type==='SHOP'?h('p',{class:'bok-x-quote'},'Зачёт '+(q.given||0)+' BC · нужно '+(q.required||0)+
+            ' BC · '+(shortage?'Недостача '+shortage+' BC, требуется согласие администратора':
+            'Остаток '+(q.unused||0)+' BC не переносится')):null,
+          o.note?h('p',{class:'hint'},'Сообщение участницы: '+o.note):null,
+          o.counter?h('p',{class:'bok-x-counter'},'Встречные условия: '+o.counter):null,
+          o.status==='PENDING'&&o.type==='SHOP'?h('div',{class:'bok-x-revise'},
+            msg,h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
+              if(!msg.value.trim())return toast('Укажите встречные условия','bad');
+              if(await act('adminBokXCounter',{id:o.id,message:msg.value}))refresh();
+            }},'🤝 Встречное предложение')):null,
           h('div',{class:'bok-x-actions'},
-            o.status!=='FINALIZING'?h('button',{class:'btn btn-primary btn-sm',onclick:async()=>{
-              if(!confirm('Проверьте склад и обе стороны. Завершить обмен '+o.id+'? Операция необратима без ручной сверки.'))return;
-              const r=await act('adminBokXSettle',{id:o.id});
-              if(r){toast('Обмен завершён');refresh();}
-            }},'Подтвердить и провести'):null,
+            canSettle?h('button',{class:'btn btn-primary btn-sm',onclick:async()=>{
+              const warning=shortage?'ВНИМАНИЕ: согласиться с недостачей '+shortage+' BC. ':'';
+              if(!confirm(warning+'Провести обмен '+o.id+'? Операция необратима без ручной сверки.'))return;
+              const result=await act('adminBokXSettle',{id:o.id,acceptShortfall:shortage>0});
+              if(result){toast('Обмен завершён');refresh();}
+            }},shortage?'Принять торг и провести':'Подтвердить и провести'):null,
             o.status!=='FINALIZING'?h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
-              if(!confirm('Отклонить заявку?'))return;
-              if(await act('adminBokXReject',{id:o.id}))refresh();
-            }},'Отклонить'):h('p',{class:'msg err'},'Частичная операция. Требуется ручная сверка журнала; повтор заблокирован.')));
+              if(confirm('Отклонить заявку?')&&await act('adminBokXReject',{id:o.id}))refresh();
+            }},'Отклонить'):h('p',{class:'msg err'},'Частичная операция. Требуется ручная сверка журнала.')));
       });
-      fill(host,h('p',{class:'hint'},'BC — справочная оценка, не деньги. Значения и остатки можно менять непосредственно в отдельной Google Таблице.'),
-        dbLink,
-        h('p',{class:'hint'},'По умолчанию обмен между участницами разрешён. Чекбокс «Только обмен с мастерской» блокирует прямые обмены этим подарком, но сохраняет возможность предложить его мастерской.'),
-        toggle,h('h4',null,'Каталог и курсы BOK Coins'),
-        ...rates,h('h4',null,'Предложения на подтверждение · '+offers.length),
-        ...(offers.length?offers:[h('p',{class:'hint'},'Ожидающих сделок нет')]),
-        h('button',{class:'btn btn-soft btn-block',onclick:refresh},'↻ Обновить заявки'));
+      fill(host,h('p',{class:'hint'},'BC — условная стоимость подарков. Кошелька и накопления остатка нет. В таблице отдельно задаются номинал, приём и выдача.'),
+        dbLink,toggle,
+        h('h4',null,'Каталог и обменные курсы'),...rates,
+        h('h4',null,'✨ Лоты мастерской'),studioCreate,
+        ...studioLots,
+        h('h4',null,'🤝 Предложения и торг · '+offers.length),
+        ...(offers.length?offers:[h('p',{class:'hint'},'Активных заявок нет')]),
+        h('button',{class:'btn btn-soft btn-block',onclick:refresh},'↻ Обновить биржу'));
     };
     panel.addEventListener('toggle',()=>{if(panel.open&&!opened){opened=true;refresh();}});
     return panel;
