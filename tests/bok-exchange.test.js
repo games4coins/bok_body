@@ -18,11 +18,21 @@ for(const marker of ["adminBokXRate","adminBokXEnable","adminBokXSettle","adminB
  "bokExchangeAdminPanel()"])
  assert(admin.includes(marker),'Missing exchange administration marker '+marker);
 assert(css.includes('.bok-x-root')&&css.includes('.bok-cab-gift-row'));
-assert(index.includes('assets/exchange.js?v=6.7.44-bok-exchange'));
+assert(index.includes('assets/exchange.js?v=6.7.59-exchange'));
 assert(index.indexOf('assets/exchange.js')<index.indexOf('assets/app.js'));
 assert(index.includes('6.7.44')&&adminHtml.includes('6.7.44'));
 assert(admin.includes("adminBokXSetup"),'Admin must offer creation of separate DB');
 assert(admin.includes("onlyStudio:studioOnly.checked"),'Studio-only checkbox must save');
 assert(admin.includes("spreadsheetUrl"),'Admin must expose separate Google Sheet URL');
 assert(x.includes("mode!=='P2P'||!g.onlyStudio"),'P2P gift picker must hide studio-only gifts');
-console.log('BOK Exchange, separate DB admin and studio-only cabinet filters PASS');
+for(const marker of ["action('bokXRevise'","studioLotId:target.studioLotId",
+ "type:'SHOP'","const specials=(state.studioLots||[])",
+ "currency(g.buyBc==null?g.bc:g.buyBc)"])
+ assert(x.includes(marker),'Missing BOK Exchange v2 UI '+marker);
+for(const marker of ['adminBokXStudioLot','adminBokXCloseStudioLot','adminBokXCounter',
+ 'acceptShortfall:shortage>0','Принимаем за BC','Выдаём за BC'])
+ assert(admin.includes(marker),'Missing workshop bargaining feature '+marker);
+assert(app.includes("g.event==='BOK Exchange'"),'Cabinet must show dated exchange instead of fake event number');
+assert(admin.includes("g.event==='BOK Exchange'"),'Gift administration must show exchange origin');
+assert(index.includes('6.7.59')&&adminHtml.includes('6.7.59'),'Release history must be updated');
+console.log('BOK Exchange v2, studio specials, bargain UI, BC values and dated provenance PASS');
