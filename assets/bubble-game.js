@@ -69,6 +69,16 @@ function pearl(x,y,color,r=20,alpha=1){
  ctx.save();ctx.globalAlpha=alpha;
  const width=r*2.42;
  ctx.drawImage(textureFor(color),x-width/2,y-width/2,width,width);
+ if(state?.v5){
+  ctx.beginPath();ctx.arc(x,y,r*.92,0,Math.PI*2);
+  ctx.strokeStyle=color===8?'#fff5b8':'#0d153a';ctx.lineWidth=color===8?3.5:2;ctx.stroke();
+  if(color===8){ctx.save();ctx.shadowColor='#ffe65d';ctx.shadowBlur=23;
+   ctx.fillStyle='#fff9d6';ctx.font='900 '+Math.round(r*1.1)+'px sans-serif';
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✦',x,y+1);ctx.restore();}
+  else{const glyphs=['','◆','●','✦','▲','✿','■','✧'];
+   ctx.fillStyle=color===7?'#252748':'#fff';ctx.font='900 '+Math.round(r*.60)+'px sans-serif';
+   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(glyphs[color]||'',x,y+1);}
+ }
  ctx.restore();
 }
 function draw(ts){
@@ -107,7 +117,14 @@ function draw(ts){
    const p=E.position(r,c),q=P(p.x,p.y);
    if(impact&&impact.removed.has(i)){
     const scale=Math.max(0,1-impactT*1.75),lift=Math.sin(impactT*Math.PI)*7;
-    if(scale>0)pearl(q.x,q.y-lift,value,ballRadius()*scale,1-impactT*.65);
+    if(scale>0){pearl(q.x,q.y-lift,value,ballRadius()*scale,1-impactT*.65);
+     if(state.v5){
+      const flame=Math.sin(Math.min(1,impactT*1.7)*Math.PI);
+      ctx.save();ctx.globalAlpha=(1-impactT)*.78;ctx.shadowColor='#ff6a1a';ctx.shadowBlur=22;
+      circle(q.x,q.y-12*flame,Math.max(1,ballRadius()*(1-impactT)*.85),'#ffb229');
+      circle(q.x,q.y-13*flame,Math.max(.5,ballRadius()*(1-impactT)*.44),'#fff4bf');ctx.restore();
+     }
+    }
    }else if(impact&&impact.fallen.has(i)){
     const fall=impactT*impactT*(H+90),alpha=1-impactT;
     if(alpha>0)pearl(q.x+Math.sin(impactT*5+i)*impactT*8,q.y+fall,value,ballRadius(),alpha);
@@ -119,7 +136,14 @@ function draw(ts){
    const rad=aim*Math.PI/180,dx=Math.sin(rad),dy=-Math.cos(rad);
    ctx.setLineDash([5,10]);ctx.lineWidth=3;ctx.strokeStyle='rgba(245,231,255,.42)';
    ctx.beginPath();ctx.moveTo(shooter.x,shooter.y);
-   ctx.lineTo(shooter.x+dx*170,shooter.y+dy*170);ctx.stroke();ctx.setLineDash([]);
+   if(state.v5&&ghost){ghost.path.forEach((v,i)=>{const q=P(v.x,v.y);if(i===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);});}
+   else ctx.lineTo(shooter.x+dx*170,shooter.y+dy*170);
+   ctx.stroke();ctx.setLineDash([]);
+   if(state.v5&&ghost&&ghost.cell>=0){
+    const c=ghost.cell%arenaWidth(),r=Math.floor(ghost.cell/arenaWidth()),pt=E.position(r,c),q=P(pt.x,pt.y);
+    ctx.save();ctx.shadowColor='#fff5a9';ctx.shadowBlur=12;ctx.strokeStyle='#fff6b8';ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.arc(q.x,q.y,ballRadius()+3,0,Math.PI*2);ctx.stroke();ctx.restore();
+   }
    for(let n=1;n<=5;n++)circle(shooter.x+dx*n*30,shooter.y+dy*n*30,3,'rgba(255,244,255,'+(1-n*.16)+')');
   }
   const displayed=anim?anim.color:state.next;
@@ -271,13 +295,13 @@ function fire(){
  Feel?.play('shot');
  if(session){try{localStorage.setItem('bok_bubble_'+session.id,JSON.stringify(angles));}catch(_){}}
  anim={start:performance.now(),path:result.path,before:before,color:color,result:result};
- message(result.removed.length?'✨ Попадание!':'Ловите следующую жемчужину');
+ message(result.chain?.length?'🔥 Супер-жемчужина! Цепная реакция!':result.removed.length?'✨ Попадание!':'Ловите следующую жемчужину');
  sync();
 }
 function showImpact(result,color){
  if(result.removed.length){
   const count=result.removed.length+result.fallen.length;
-  Feel?.feedback(result.bombUsed||count>=10?'bonus':count>=5?'combo':'pop',{haptic:count>=5?'combo':'tap'});
+  Feel?.feedback(result.chain?.length||result.bombUsed||count>=10?'bonus':count>=5?'combo':'pop',{haptic:count>=5?'combo':'tap'});
  }
  if(result.sceneUp)Feel?.feedback('world',{haptic:'world'});
  else if(result.levelUp)Feel?.feedback('level',{haptic:'tap'});
@@ -287,8 +311,8 @@ function showImpact(result,color){
   message('✨ Новый уровень '+result.level+'! Поле становится сложнее.','success');}
  if(result.removed.length){
   const cleared=result.removed.length+result.fallen.length;
-  if(cleared>=5||result.bombUsed){
-   const name=result.bombUsed?'💥 БОМБА!':result.boost==='royal-cascade'?'💎 КОРОЛЕВСКИЙ КАСКАД!':result.boost==='super-combo'?'⚡ СУПЕРКОМБО!':'✦ ЖЕМЧУЖНЫЙ ВЗРЫВ!';
+  if(cleared>=5||result.bombUsed||result.chain?.length){
+   const name=result.chain?.length>1?'🔥 ЦЕПНАЯ РЕАКЦИЯ!':result.chain?.length?'🌟 СУПЕР-ЖЕМЧУЖИНА!':result.bombUsed?'💥 БОМБА!':result.boost==='royal-cascade'?'💎 КОРОЛЕВСКИЙ КАСКАД!':result.boost==='super-combo'?'⚡ СУПЕРКОМБО!':'✦ ЖЕМЧУЖНЫЙ ВЗРЫВ!';
    flash.textContent=name+' · '+cleared+' жемчужин';flash.style.animation='none';void flash.offsetWidth;flash.style.animation='';
    if(!lowMotion)shake=Math.min(11,cleared*1.1);
   }
