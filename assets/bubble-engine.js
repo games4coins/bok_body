@@ -251,7 +251,16 @@ var BokBubbleEngine=(function(){
   angle=Number(angle);
   if(!Number.isInteger(angle)||angle< -75||angle>75)return {ok:false,error:'Неверное направление'};
   var trace=trace5(s,angle);
-  if(trace.cell<0){s.over=true;return {ok:false,error:'Поле заполнено'};}
+  if(trace.cell<0){
+   // A blocked landing is a valid final shot. Record it for deterministic
+   // leaderboard replay; rejecting it would strand a finished client game.
+   s.shots++;s.sceneShots++;s.over=true;
+   return {ok:true,cell:-1,color:s.next,removed:[],fallen:[],chain:[],
+    gain:0,bonus:0,boost:'',bombUsed:false,bombs:s.bombs,freeze:s.freeze,
+    path:trace.path,score:s.score,level:s.level,levelUp:false,
+    scene:s.scene,sceneUp:false,sceneShots:s.sceneShots,
+    descentEvery:cadence(s),combo:s.combo,over:true};
+  }
   var cell=trace.cell,pearl=s.next,previousLevel=s.level,removed=[],fallen=[],
       chain=[],gain=0,boost='',bonus=0,bombUsed=s.bombs>0;
   if(bombUsed)s.bombs--;
