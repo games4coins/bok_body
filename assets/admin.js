@@ -2072,9 +2072,16 @@
           h('strong',null,'🏆 Итоги недели '+info.previousWeek),
           h('p',null,winner?winner.name+' · '+Number(winner.score).toLocaleString('ru-RU')+' очков':
             'Пока нет завершённых рейтинговых партий'),
-          h('p',{class:'hint'},info.awarded?'✅ Награда уже выдана':
-            'Ожидает ручного подтверждения администратором'),
-          winner&&!info.awarded?h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+          h('p',{class:'hint'},info.awarded?'✅ Результат зафиксирован · награда уже выдана':
+            info.fixed?'🔒 Итоги недели зафиксированы · вращение ожидает подтверждения':
+            '⏳ Итоги ещё не зафиксированы'),
+          winner&&!info.fixed?h('button',{class:'btn btn-soft btn-block',onclick:async()=>{
+            if(!confirm('Зафиксировать победителя недели '+info.previousWeek+
+             ' — '+winner.name+' ('+Number(winner.score).toLocaleString('ru-RU')+' очков)? После фиксации лидер не изменится.'))return;
+            const r=await act('adminBubbleFixWeek',{week:info.previousWeek});
+            if(r){toast('🏆 Чемпионка прошлой недели зафиксирована');load();}
+          }},'🔒 Зафиксировать победителя недели'):null,
+          winner&&info.fixed&&!info.awarded?h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
             if(!confirm('Начислить одно бесплатное вращение за победу на неделе '+info.previousWeek+
               ' участнице '+winner.name+'? Отменить эту операцию автоматически нельзя.'))return;
             const r=await act('adminBubbleAward',{week:info.previousWeek});
