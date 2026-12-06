@@ -1404,7 +1404,9 @@
         h('span',{class:'bok-cab-gift-emoji','aria-hidden':'true'},g.received?'✅':'🎁'),
         h('div',{class:'bok-cab-gift-copy'},
           h('b',null,String(g.title||'Подарок')),
-          h('span',{class:'bok-cab-gift-sub'},'Эфир №'+(g.event||'—')+' · '+
+          h('span',{class:'bok-cab-gift-sub'},(g.event==='BOK Exchange'?
+            '🔁 BOK Exchange · '+(g.wonAt||'дата не указана')+' · от мастерской':
+            'Эфир №'+(g.event||'—'))+' · '+
             (g.received?'Получен '+(g.receivedAt||''):'Ожидает выдачи'))));
       const giftGroup=(title,items,expanded)=>h('details',{class:'bok-cab-gift-group',open:expanded},
         h('summary',null,title+' · '+items.length),
