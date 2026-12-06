@@ -1,4 +1,4 @@
-/* BOK Exchange v1 — compact, lazy-loaded VK cabinet trading interface. */
+/* BOK Exchange v2 — studio bargaining, specials, two-rate BC and no wallet. */
 (function(){
  'use strict';
  const {h,fill,toast}=window.Nomerok;
@@ -34,7 +34,9 @@
      return el('div',{class:'bok-x-line'},
        el('span',{class:'bok-x-glyph'},'🎁'),
        el('div',{class:'bok-x-item'},el('b',null,g.title||'Подарок'),
-         el('small',null,(g.source==='WHEEL'?'Приз барабана':g.event?'Эфир №'+g.event:'Коллекция BOK')+' · '+currency(g.bc))),
+         el('small',null,(g.event==='BOK Exchange'?'BOK Exchange'+(g.wonAt?' · '+g.wonAt:''):
+           g.source==='WHEEL'?'Приз барабана':g.event?'Эфир №'+g.event:'Коллекция BOK')+
+         ' · ценность '+currency(g.bc)+' · мастерская принимает за '+currency(g.buyBc))),
        extra||el('span',{class:'bok-x-muted'},g.received?'Получен':'Ожидает'));
    }
    function draw(){
@@ -91,7 +93,7 @@
          if(e.target.checked){if(chosen.size>=8){e.target.checked=false;return toast('Максимум 8 подарков','bad');}chosen.add(g.id);}
          else chosen.delete(g.id);change();
        }});
-       return el('label',{class:'bok-x-check'},cb,el('span',null,g.title));
+       return el('label',{class:'bok-x-check'},cb,el('span',null,g.title+' · '+currency(g.buyBc||0)+' к зачёту'));
      }));
      summary.textContent='Выбрано: 0 · максимум 8';
      return {node:el('div',null,out,summary),ids:()=>Array.from(chosen)};
@@ -115,38 +117,80 @@
    }
    function drawShop(){
      const available=(state.shop||[]).filter(p=>p.enabled);
-     const rates=(state.shop||[]);
-     const options=available.map(p=>el('option',{value:p.id},p.title+' · '+currency(p.bc)));
-     const select=el('select',{class:'input'},...options);
-     const quote=el('p',{class:'hint'});
+     const specials=(state.studioLots||[]);
+     const choices=available.map(p=>({value:'cat:'+p.id,id:p.id,title:p.title,ask:Number(p.sellBc||p.bc),kind:'catalog'}))
+       .concat(specials.map(l=>({value:'lot:'+l.id,id:l.catalogId,studioLotId:l.id,
+        title:'✦ '+l.title,ask:Number(l.askBc),kind:'special',haggle:l.haggle})));
+     if(!choices.length){fill(main,el('p',{class:'hint'},'Мастерская пока не выставила подарки для обмена.'));return;}
+     const select=el('select',{class:'input','aria-label':'Желаемый подарок'},...choices.map(p=>
+       el('option',{value:p.value},p.title+' · получить за '+currency(p.ask))));
+     const quote=el('div',{class:'bok-x-quote'});
+     const note=el('textarea',{class:'input',rows:'2',maxlength:'250',
+       placeholder:'Почему вам интересен этот обмен? Можно предложить свой вариант.'});
+     const haggle=el('input',{type:'checkbox'});
      const owned=pickGifts(()=>refreshQuote(),'SHOP');
+     function selected(){return choices.find(p=>p.value===select.value)||choices[0];}
      function refreshQuote(){
        const chosen=(state.myGifts||[]).filter(g=>owned.ids().includes(g.id));
-       let total=0;
-       chosen.forEach(g=>{total+=Number(g.bc)||0;});
-       const target=available.find(p=>p.id===select.value);
-       quote.textContent='Предложение: '+currency(total)+' · желаемый подарок: '+currency(target?target.bc:0)+
-         (target&&total<target.bc?' · недостаточно BC':' · подходит по курсу');
+       const total=chosen.reduce((sum,g)=>sum+Number(g.buyBc||0),0),target=selected(),
+         missing=Math.max(0,target.ask-total),unused=Math.max(0,total-target.ask);
+       const special=target.kind==='special';
+       haggle.disabled=special&&target.haggle===false;
+       if(haggle.disabled)haggle.checked=false;
+       fill(quote,el('b',null,'Ваше предложение: '+currency(total)+' / Нужно: '+currency(target.ask)),
+         el('p',{class:'hint'},missing?
+           'Не хватает '+currency(missing)+'. Можно отправить предложение с торгом, если он разрешён.':
+           'Обмен подходит по стоимости. Неиспользованные '+currency(unused)+' после сделки не переносятся.'));
      }
      select.addEventListener('change',refreshQuote);
-     if(!available.length){fill(main,el('p',{class:'hint'},'Мастерская пока не выставила подарки для обмена.'));return;}
-     fill(main,el('h4',null,'🏪 Обмен с мастерской'),
-       el('p',{class:'hint'},'Можно предложить до 8 небольших подарков за один более ценный. Решение принимает администратор; остаток проверяется при подтверждении.'),
+     const specialCards=specials.map(l=>el('div',{class:'bok-x-card bok-x-studio-special'},
+       el('b',null,'✦ '+l.title+' · '+currency(l.askBc)),
+       el('p',{class:'hint'},l.description||'Особое предложение мастерской'),
+       el('p',{class:'hint'},'Доступно: '+l.remaining+' · '+(l.haggle?'Торг разрешён':'Без торга')+
+         ' · до '+new Date(l.expiresAt).toLocaleDateString('ru-RU')),
+       btn('Выбрать лот',()=>{select.value='lot:'+l.id;refreshQuote();},'btn-soft')));
+     fill(main,el('h4',null,'✨ Специальные предложения мастерской'),
+       ...lines(specialCards,'Специальные лоты появятся здесь, когда мастерская их опубликует.'),
+       el('h4',null,'🏪 Обмен с мастерской'),
+       el('p',{class:'hint'},'BC — условная стоимость подарков. Никакого кошелька нет. Можно предложить до 8 своих подарков и поторговаться: решение принимает мастерская.'),
        el('label',null,'Хочу получить'),select,
-       el('label',null,'Отдаю мастерской'),owned.node,quote,
-       btn('Предложить обмен',()=>action('bokXOffer',{type:'SHOP',target:select.value,giftIds:owned.ids()},
-          'Отправить подарки в заявку на обмен мастерской? До подтверждения они остаются у вас.'),'btn-primary'));
+       el('label',null,'Предлагаю отдать'),owned.node,quote,
+       el('label',{class:'bok-x-check'},haggle,el('span',null,'🤝 Предложить торг, даже если моих BC не хватает')),
+       el('label',null,'Сообщение мастерской'),note,
+       btn('Отправить предложение',()=>{
+         const target=selected(),giftIds=owned.ids();
+         if(!giftIds.length)return toast('Выберите хотя бы один подарок','bad');
+         return action('bokXOffer',{type:'SHOP',target:target.id,
+           studioLotId:target.studioLotId||'',giftIds:giftIds,haggle:haggle.checked,
+           note:note.value},'Отправить заявку мастерской? До подтверждения ваши подарки не передаются. Неиспользованные BC после обмена не сохраняются.');
+       },'btn-primary'));
      refreshQuote();
    }
    function drawDeals(){
-     const statusText={PENDING:'Ожидает ответа',APPROVED:'Ожидает проверки мастерской',
-      REJECTED:'Отклонено',DONE:'Обмен завершён',FINALIZING:'На проверке администратора',
-      CANCELLED:'Отменено'};
-     const outgoing=(state.myOffers||[]).slice().reverse().slice(0,30).map(o=>
-       el('div',{class:'bok-x-line'},el('span',{class:'bok-x-item'},
-         el('b',null,o.type==='SHOP'?'🏪 Мастерская':'🔁 Обмен с участницей'),
-         el('small',null,statusText[o.status]||o.status)),
-         o.status==='PENDING'?btn('Отменить',()=>action('bokXCancelOffer',{id:o.id})) : null));
+     const statusText={PENDING:'Ожидает решения',COUNTERED:'Встречное предложение мастерской',
+       APPROVED:'Ожидает проверки мастерской',REJECTED:'Отклонено',DONE:'Обмен завершён',
+       FINALIZING:'Нужна сверка администратора',CANCELLED:'Отменено'};
+     const outgoing=(state.myOffers||[]).slice().reverse().slice(0,30).map(o=>{
+       const q=o.quote||{},counter=o.status==='COUNTERED',pick=counter?pickGifts(()=>{},'SHOP'):null;
+       const note=counter?el('textarea',{class:'input',rows:'2',maxlength:'250',placeholder:'Ответ на встречное предложение'}):null;
+       const haggle=counter?el('input',{type:'checkbox',checked:true}):null;
+       return el('div',{class:'bok-x-card'},
+         el('b',null,o.type==='SHOP'?'🏪 Заявка мастерской':'🔁 Обмен с участницей'),
+         el('p',{class:'hint'},statusText[o.status]||o.status),
+         o.type==='SHOP'&&q.required?el('p',{class:'hint'},'Зачёт '+currency(q.given)+
+           ' · запрошено '+currency(q.required)+(q.missing?' · недостаёт '+currency(q.missing):
+           ' · остаток '+currency(q.unused)+' не переносится')):null,
+         o.note?el('p',{class:'hint'},'Ваш комментарий: '+o.note):null,
+         o.counter?el('p',{class:'bok-x-counter'},'🤝 Мастерская предлагает: '+o.counter):null,
+         counter?el('div',{class:'bok-x-revise'},
+           el('p',{class:'hint'},'Подберите новый состав подарков. После отправки мастерская снова рассмотрит заявку.'),
+           pick.node,el('label',{class:'bok-x-check'},haggle,'Торг разрешён'),note,
+           btn('Отправить встречное предложение',()=>action('bokXRevise',
+             {id:o.id,giftIds:pick.ids(),haggle:haggle.checked,note:note.value},
+             'Отправить обновлённый набор подарков?'),'btn-primary')):null,
+         (o.status==='PENDING'||o.status==='COUNTERED')?btn('Отменить заявку',
+           ()=>action('bokXCancelOffer',{id:o.id})):null);
+     });
      const incoming=(state.incoming||[]).filter(x=>x.status==='PENDING').map(o=>
        el('div',{class:'bok-x-card'},el('b',null,o.actorName+' предлагает:'),
          el('p',{class:'hint'},o.titles.join(', ')),
