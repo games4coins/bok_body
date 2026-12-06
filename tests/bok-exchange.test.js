@@ -18,7 +18,7 @@ for(const marker of ["adminBokXRate","adminBokXEnable","adminBokXSettle","adminB
  "bokExchangeAdminPanel()"])
  assert(admin.includes(marker),'Missing exchange administration marker '+marker);
 assert(css.includes('.bok-x-root')&&css.includes('.bok-cab-gift-row'));
-assert(index.includes('assets/exchange.js?v=6.7.59-exchange'));
+assert(index.includes('assets/exchange.js?v=6.7.59-r2'));
 assert(index.indexOf('assets/exchange.js')<index.indexOf('assets/app.js'));
 assert(index.includes('6.7.44')&&adminHtml.includes('6.7.44'));
 assert(admin.includes("adminBokXSetup"),'Admin must offer creation of separate DB');
