@@ -62,6 +62,18 @@ function textureFor(color){
  g.fillStyle='rgba(255,255,255,.24)';g.fill();
  g.beginPath();g.arc(x-r*.35,y-r*.4,r*.19,0,Math.PI*2);
  g.fillStyle='rgba(255,255,255,.85)';g.fill();
+ if(state?.v5){
+  // Bake high-contrast symbols into cached textures, not 150+ text draws
+  // on every animation frame (important for older iPhones).
+  g.beginPath();g.arc(x,y,r*.89,0,Math.PI*2);
+  g.strokeStyle=color===8?'#fff5b8':'#0d153a';g.lineWidth=color===8?6:5;g.stroke();
+  g.textAlign='center';g.textBaseline='middle';
+  if(color===8){g.shadowColor='#ffe65d';g.shadowBlur=22;
+   g.fillStyle='#fff9d6';g.font='900 47px sans-serif';g.fillText('✦',x,y+2);}
+  else{const glyphs=['','◆','●','✦','▲','✿','■','✧'];
+   g.fillStyle=color===7?'#252748':'#fff';g.font='900 27px sans-serif';
+   g.fillText(glyphs[color]||'',x,y+2);}
+ }
  pearlTextures[color]=surface;return surface;
 }
 function pearl(x,y,color,r=20,alpha=1){
@@ -69,16 +81,7 @@ function pearl(x,y,color,r=20,alpha=1){
  ctx.save();ctx.globalAlpha=alpha;
  const width=r*2.42;
  ctx.drawImage(textureFor(color),x-width/2,y-width/2,width,width);
- if(state?.v5){
-  ctx.beginPath();ctx.arc(x,y,r*.92,0,Math.PI*2);
-  ctx.strokeStyle=color===8?'#fff5b8':'#0d153a';ctx.lineWidth=color===8?3.5:2;ctx.stroke();
-  if(color===8){ctx.save();ctx.shadowColor='#ffe65d';ctx.shadowBlur=23;
-   ctx.fillStyle='#fff9d6';ctx.font='900 '+Math.round(r*1.1)+'px sans-serif';
-   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('✦',x,y+1);ctx.restore();}
-  else{const glyphs=['','◆','●','✦','▲','✿','■','✧'];
-   ctx.fillStyle=color===7?'#252748':'#fff';ctx.font='900 '+Math.round(r*.60)+'px sans-serif';
-   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(glyphs[color]||'',x,y+1);}
- }
+
  ctx.restore();
 }
 function draw(ts){
