@@ -1548,29 +1548,53 @@
 
   // Single in-flight refresh prevents a slow GAS response from stacking
   // multiple identical requests during the booking rush.
-  let refreshFlight=null;
+  let refreshFlight=null,mineFlight=null,startupFailures=0;
   // Do not remount focused fields while mobile keyboards are open.
   const userEditingField=()=>{
     const el=document.activeElement;
     return !!(el&&app.contains(el)&&
       el.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, select'));
   };
+  // Do not let a slow /mine request block the public booking board or VK login.
+  // Limit in-flight requests so mobile reconnects do not overload GAS.
+  function refreshMineLater(){
+    if(mineFlight)return mineFlight;
+    mineFlight=api.mine(CLIENT).then(mine=>{
+      if(mine&&mine.ok&&S.loaded){
+        S.mine=mine.bookings||[];S.quiet=mine.quiet||null;
+        if(!userEditingField()){renderMine();renderAction();}
+      }
+    }).catch(()=>{}).finally(()=>{mineFlight=null;});
+    return mineFlight;
+  }
   async function refresh(showErr,background=false) {
     if(refreshFlight)return refreshFlight;
     refreshFlight=(async()=>{
-      const [st, mine] = await Promise.all([api.state(), api.mine(CLIENT)]);
-      if (st && st.ok) {
-        S.st = st;
+      // Start with the only essential request. The identity widget and
+      // tickets must not be held hostage by slower per-browser history.
+      let st;
+      try{st=await api.state();}catch(e){st={ok:false,error:{message:'Не удалось получить ответ от сервера'}};}
+      if(st&&st.ok){
+        startupFailures=0;
+        S.st=st;
         if(api.setPausedCache)api.setPausedCache(st.paused);
-        if (mine && mine.ok) { S.mine = mine.bookings; S.quiet = mine.quiet || null; }
-        S.loaded = true;
+        S.loaded=true;
         if(!background||!userEditingField())renderAll();
-      } else if (!S.loaded) {
-        fill(app, h('div', { class: 'card', style: { marginTop: '40px', textAlign: 'center' } },
-          h('h2', null, 'Не удалось загрузить'), h('p', { class: 'lead' }, (st && st.error && st.error.message) || 'Попробуйте обновить страницу.'),
-          h('button', { class: 'btn btn-primary', onclick: () => location.reload() }, 'Обновить')));
-      } else if (showErr) {
-        toast('Нет связи с сервером, повторим автоматически', 'bad');
+        refreshMineLater();
+      }else if(!S.loaded){
+        startupFailures++;
+        fill(app,h('section',{class:'card',style:{marginTop:'32px',textAlign:'center'}},
+          h('h2',null,'Не удалось загрузить данные эфира'),
+          h('p',{class:'lead'},(st&&st.error&&st.error.message)||'Сервер временно не отвечает.'),
+          h('p',{class:'meta'},'Это задержка Google Apps Script, а не ошибка входа VK ID. Переподключение выполняется автоматически; историю бронирований не изменяем.'),
+          h('button',{class:'btn btn-primary',type:'button',onclick:()=>{
+            fill(app,h('div',{class:'card',style:{textAlign:'center'}},'Повторяем подключение…'));
+            refresh(true);
+          }},'Повторить подключение'),
+          h('p',{class:'meta',style:{marginTop:'12px'}},'Можно оставить страницу открытой — данные обновятся, когда сервер ответит.'),
+          h('a',{href:'bubble.html',style:{display:'inline-block',marginTop:'10px'}},'Открыть BOK PLAY')));
+      }else if(showErr){
+        toast('Ответ GAS задерживается. Текущие данные могут устареть; бронирование повторно проверяется сервером.','bad');
       }
     })().finally(()=>{refreshFlight=null;});
     return refreshFlight;
@@ -1798,6 +1822,7 @@
   // decisions: each reservation still goes through the authoritative GAS lock.
   function pollDelay(){
     const st=S.st;
+    if(!S.loaded)return Math.min(30000,5000*Math.pow(2,Math.min(startupFailures,2)));
     if(!st||!st.open||st.paused)return POLL_MAX_MS;
     const counts=st.counts||{},total=Number(counts.total)||0;
     const free=Number(counts.free);
