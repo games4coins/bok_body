@@ -405,6 +405,20 @@ async function board(){
    if(!serverInfo.hidden)serverInfo.textContent='⚠ Игровой сервер V'+version+' — для бесконечных миров и игры без лимита нужен GAS V4';
   }
   UI.week.textContent=r.week?'Неделя с '+r.week.split('-').reverse().join('.'):'';
+   const champion=$('bp-previous-champion');
+   if(champion){
+    const p=r.previousWinner;
+    champion.hidden=!p;
+    if(p){champion.replaceChildren();
+     const medal=document.createElement('span');medal.textContent='👑';
+     const desc=document.createElement('div');
+     const name=document.createElement('strong');name.textContent='Чемпионка прошлой недели — '+p.name;
+     const detail=document.createElement('small');
+     detail.textContent=Number(p.score||0).toLocaleString('ru-RU')+' очков · '+p.week+
+       (p.status==='ISSUED'?' · 🎡 вращение начислено':' · 🔒 результат зафиксирован');
+     desc.append(name,detail);champion.append(medal,desc);
+    }
+   }
   leaders=(Array.isArray(r.leaders)?r.leaders:[]).slice().sort((a,b)=>Number(b.score||0)-Number(a.score||0)||Number(a.rank||0)-Number(b.rank||0));
   UI.board.replaceChildren();
   if(!r.enabled){UI.board.textContent='Таблица рейтинга появится после создания игровой базы администратором.';return;}
