@@ -20,7 +20,7 @@
    };
    const update=async()=>{
      if(loading)return;loading=true;status.textContent='Обновляем данные биржи…';
-     try{state=await request('bokXState');draw();status.textContent='';}
+     try{state=await request('bokXState');status.textContent='';draw();}
      catch(e){status.textContent=e.message||String(e);fill(main);}
      finally{loading=false;}
    };
@@ -178,7 +178,8 @@
        const haggle=counter?el('input',{type:'checkbox',checked:true}):null;
        return el('div',{class:'bok-x-card'},
          el('b',null,o.type==='SHOP'?'🏪 Заявка мастерской':'🔁 Обмен с участницей'),
-         el('p',{class:'hint'},statusText[o.status]||o.status),
+         el('p',{class:'hint'},o.status==='PENDING'&&o.bokXActive===false?
+           'Срок предложения истёк — подарки снова доступны':statusText[o.status]||o.status),
          o.type==='SHOP'&&q.required?el('p',{class:'hint'},'Зачёт '+currency(q.given)+
            ' · запрошено '+currency(q.required)+(q.missing?' · недостаёт '+currency(q.missing):
            ' · остаток '+currency(q.unused)+' не переносится')):null,
