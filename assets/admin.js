@@ -1938,8 +1938,8 @@
         }},data.enabled?'⛔ Приостановить биржу':'✅ Включить биржу');
       const rates=(data.rates||[]).map(item=>{
         const bc=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.bc||0),'aria-label':'Номинальная стоимость BC'});
-        const buy=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.buyBc||0),'aria-label':'Принимаем за BC'});
-        const sell=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.sellBc||0),'aria-label':'Выдаём за BC'});
+        const buy=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.buyBc==null?item.bc:item.buyBc),'aria-label':'Принимаем за BC'});
+        const sell=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.sellBc==null?item.bc:item.sellBc),'aria-label':'Выдаём за BC'});
         const stock=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.stock||0),'aria-label':'Остаток мастерской'});
         const active=h('input',{type:'checkbox',checked:!!item.active});
         const issue=h('input',{type:'checkbox',checked:!!item.issue});
