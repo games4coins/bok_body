@@ -1936,3 +1936,35 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-play-admin-rank{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:9px 4px;
  border-bottom:1px solid #ede1d6;font-size:12px}
 .bok-play-admin-rank>span{font-variant-numeric:tabular-nums}
+
+/* BOK Exchange v2: premium studio offers, two-rate valuation and negotiation */
+.bok-x-card,.bok-x-admin-offer{background:linear-gradient(145deg,#fffdfa,#fff4ea);border:1px solid #e8cdbb;
+ border-radius:14px;padding:13px;margin:9px 0;box-shadow:0 6px 24px #a45b3610;min-width:0}
+.bok-x-studio-special{border-color:#d6b7df;background:linear-gradient(135deg,#fff9ff,#fff2e4)}
+.bok-x-studio-special>b{color:#76477b;font-size:14px}
+.bok-x-quote{background:#f6eee7;border:1px solid #e9d5c6;border-radius:12px;padding:10px 12px;
+ margin:10px 0;color:#6b4634;font-size:13px;overflow-wrap:anywhere}
+.bok-x-quote>b{display:block;color:#73462f}
+.bok-x-quote>p{margin:5px 0 0}
+.bok-x-counter{border-left:3px solid #b17a9d;background:#fff0f8;border-radius:0 10px 10px 0;
+ padding:10px 12px;margin:7px 0;font-size:13px;color:#75435e;overflow-wrap:anywhere}
+.bok-x-revise{display:grid;gap:7px;margin:10px 0;padding:11px;background:#fff8f1;
+ border:1px dashed #d5afa2;border-radius:12px}
+.bok-x-studio-special .btn{margin-top:7px}
+.bok-x-content textarea.input,.bok-x-admin-inner textarea.input{min-height:64px;resize:vertical;max-width:100%}
+.bok-x-admin-rate{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));align-items:end;
+ gap:8px;padding:12px;border:1px solid #eadbd0;border-radius:12px;margin:7px 0}
+.bok-x-admin-rate>b,.bok-x-admin-rate>.hint{grid-column:1/-1}
+.bok-x-admin-rate>.btn{align-self:end}
+.bok-x-admin-rate label{font-size:11px;min-width:0;color:#725748}
+.bok-x-admin-rate label .input{width:100%;margin-top:4px}
+.bok-x-admin-inner .bok-x-card{margin-top:9px}
+.bok-x-admin-inner .bok-x-group>summary{color:#864c61}
+.bok-x-admin-inner .bok-x-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.bok-x-admin-inner .bok-x-admin-offer .hint{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .bok-x-card,.bok-x-admin-offer{padding:10px}
+ .bok-x-admin-rate{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bok-x-admin-rate>.sw{grid-column:1/-1}
+ .bok-x-stats{gap:4px}
+}
