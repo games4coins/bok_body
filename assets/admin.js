@@ -2112,7 +2112,7 @@
             if(!title.value.trim())return toast('Укажите название подарка','bad');
             if(!window.confirm('Заменить подарок «'+g.title+'» на «'+title.value.trim()+'»?'))return;
             const r=await act('adminGiftEdit',{id:g.id,title:title.value.trim(),event:eventInput.value,note:note.value});
-            if(r){last=r.gifts;renderList();toast('Подарок исправлен');}
+            if(r){refresh();toast('Подарок исправлен');}
           }},'Сохранить изменения'),
           h('button',{class:'btn btn-soft btn-sm',onclick:()=>renderList()},'Отмена')));
       fill(body,form);
@@ -2127,10 +2127,17 @@
           h('span',null,(expanded.has(key)?'▾ ':'▸ ')+group.name),h('span',{class:'gift-counts'},'📦 Ожидают: '+pending+'   ·   ✅ Получено: '+done)),
           h('button',{class:'btn btn-soft btn-sm',onclick:()=>{focusedKey=focusedKey===key?null:key;expanded.add(key);renderList();}},focusedKey===key?'Показать всех':'Только этот участник'),
           expanded.has(key)?h('div',{class:'gift-player-items'},...group.gifts.slice().reverse().map(g=>h('div',{class:'gift-item-row'},
-            h('div',null,h('b',null,g.title),h('div',{class:'meta'},'Эфир №'+(g.event||'—')+' · '+(g.received?'Получен '+(g.receivedAt||''):'Ожидает выдачи'))),
+            h('div',null,h('b',null,g.title),
+              h('div',{class:'meta'},(g.event==='BOK Exchange'?
+                '🔁 BOK Exchange · '+(g.wonAt||'дата не указана')+' · мастерская':
+                'Эфир №'+(g.event||'—'))+' · '+
+                (g.received?'Получен '+(g.receivedAt||''):'Ожидает выдачи')),
+              g.bc>0?h('div',{class:'meta'},'Ценность: '+g.bc+' BC · приём мастерской: '+g.buyBc+' BC'):null,
+              g.note&&g.note.indexOf('BOK Exchange')>=0?
+               h('div',{class:'meta'},g.note.split(' · сделка ')[0]):null),
             h('div',{class:'gift-add-row'},
               h('button',{class:'btn btn-soft btn-sm',onclick:()=>editGift(g)},'✏ Редактировать'),
-              h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{const r=await act('adminGiftReceived',{id:g.id,received:!g.received});if(r){last=r.gifts;renderList();}}},g.received?'Отменить получение':'Отметить полученным'))))):null);
+              h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{const r=await act('adminGiftReceived',{id:g.id,received:!g.received});if(r){refresh();}}},g.received?'Отменить получение':'Отметить полученным'))))):null);
       }):h('p',{class:'hint'},'Подарков пока нет'));
     };
     const refresh=async()=>{const r=await act('adminGifts');if(!r)return;last=r.gifts||[];renderList();renderCatalog(r.catalog||[]);};
@@ -2138,7 +2145,7 @@
       const q=norm(player.value.trim());fill(suggestions,q.length<2?null:window.BokPlayerSearch.filter(A.players,player.value,8).map(p=>h('button',{class:'btn btn-soft btn-block',onclick:()=>{chosen=p;player.value=p.name;focusedKey=p.key;expanded.add(p.key);fill(suggestions);renderList();}},p.name)));
     };
     player.addEventListener('input',()=>{chosen=null;lookup();});
-    const add=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{if(!chosen)return toast('Выберите участника из подсказок','bad');if(!catalogSelect.value)return toast('Выберите подарок','bad');const r=await act('adminGiftAdd',{key:chosen.key,catalogId:catalogSelect.value,event:event.value});if(r){last=r.gifts;focusedKey=chosen.key;expanded.add(chosen.key);renderList();toast('Подарок назначен');}}},'Назначить подарок');
+    const add=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{if(!chosen)return toast('Выберите участника из подсказок','bad');if(!catalogSelect.value)return toast('Выберите подарок','bad');const r=await act('adminGiftAdd',{key:chosen.key,catalogId:catalogSelect.value,event:event.value});if(r){focusedKey=chosen.key;expanded.add(chosen.key);refresh();toast('Подарок назначен');}}},'Назначить подарок');
     refresh();return h('section',{class:'card'},h('h2',null,'🎁 Подарки участников'),h('p',{class:'hint'},'Нажмите на имя, чтобы увидеть все подарки участника. Получение подтверждается вручную.'),
       h('div',{class:'gift-assignment'},h('h3',null,'Назначить подарок'),player,suggestions,catalogSelect,event,add),h('h3',null,'Участники с подарками'),body,
       h('details',{class:'gift-catalog-panel'},h('summary',null,'⚙ Управление каталогом подарков'),catalogBox),
