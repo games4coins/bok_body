@@ -2072,10 +2072,12 @@
           h('strong',null,'🏆 Итоги недели '+info.previousWeek),
           h('p',null,winner?winner.name+' · '+Number(winner.score).toLocaleString('ru-RU')+' очков':
             'Пока нет завершённых рейтинговых партий'),
+          info.pendingSessions>0?h('p',{class:'msg'},'⏳ Ожидается завершение '+info.pendingSessions+
+            ' игровых партий прошлой недели. Итоги нельзя фиксировать раньше времени.'):null,
           h('p',{class:'hint'},info.awarded?'✅ Результат зафиксирован · награда уже выдана':
             info.fixed?'🔒 Итоги недели зафиксированы · вращение ожидает подтверждения':
             '⏳ Итоги ещё не зафиксированы'),
-          winner&&!info.fixed?h('button',{class:'btn btn-soft btn-block',onclick:async()=>{
+          winner&&!info.fixed&&!info.pendingSessions?h('button',{class:'btn btn-soft btn-block',onclick:async()=>{
             if(!confirm('Зафиксировать победителя недели '+info.previousWeek+
              ' — '+winner.name+' ('+Number(winner.score).toLocaleString('ru-RU')+' очков)? После фиксации лидер не изменится.'))return;
             const r=await act('adminBubbleFixWeek',{week:info.previousWeek});
