@@ -187,3 +187,23 @@ body{background:radial-gradient(ellipse at 19% 0,var(--bp-world-a) 0,transparent
  background:#4d284ccc;color:#ffe4ce;border:1px solid #ffc88f88;
  border-radius:14px;font-size:12px;font-weight:750;line-height:1.55;text-align:center}
 .bp-version-warning[hidden]{display:none}
+
+/* BOK PLAY 1.6 — saturated pearl arena, precise aim and champion banner */
+.bp-previous-champion{display:flex;align-items:center;gap:12px;padding:13px 15px;
+ margin:7px 0 15px;border:1px solid #ffdc927d;border-radius:16px;
+ background:linear-gradient(115deg,#ffd48a1c,#bc6af22a 70%,#ffe4ae1c);
+ box-shadow:inset 0 1px 0 #fff8cc36,0 8px 26px #e6a7ef17}
+.bp-previous-champion[hidden]{display:none}
+.bp-previous-champion>span{font-size:31px;filter:drop-shadow(0 3px 8px #fbc26755)}
+.bp-previous-champion>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.bp-previous-champion strong{color:#ffe8b1;font-size:13px;overflow-wrap:anywhere}
+.bp-previous-champion small{color:#e0c6eb;font-size:11px;line-height:1.55}
+.bp-boosters{gap:7px}
+.bp-boosters span{border-color:#ffe8a95c;background:#50375b6e;color:#ffe9b8;font-weight:700}
+.bp-canvas-wrap{border:2px solid #d5bdffae;box-shadow:0 0 28px #d5afff35,inset 0 0 42px #21144725}
+@media(max-width:500px){
+ .bp-previous-champion{padding:10px 11px;margin:6px 0 11px}
+ .bp-previous-champion strong{font-size:12px}
+ .bp-previous-champion small{font-size:10px}
+ .bp-boosters span{font-size:9px}
+}
