@@ -46,6 +46,8 @@
      fill(tabs,...links.map(([id,label])=>btn(label,()=>{active=id;draw();},
        active===id?'btn-primary':'btn-soft')));
      if(!enabled){fill(main,el('p',{class:'msg'},'BOK Exchange пока настраивается. Организатор задаёт курс BC и остатки подарков. Ваши выигрыши остаются без изменений.'));return;}
+     if(String(state.capabilities.version||'1.0').indexOf('2.')!==0)
+       status.textContent='⚠ Для торга и лотов мастерской нужен сервер BOK Exchange V2. Старые обмены пока работают по прежним правилам.';
      if(active==='mine')drawMine();else if(active==='market')drawMarket();
      else if(active==='shop')drawShop();else drawDeals();
    }
@@ -132,7 +134,7 @@
      function selected(){return choices.find(p=>p.value===select.value)||choices[0];}
      function refreshQuote(){
        const chosen=(state.myGifts||[]).filter(g=>owned.ids().includes(g.id));
-       const total=chosen.reduce((sum,g)=>sum+Number(g.buyBc||0),0),target=selected(),
+       const total=chosen.reduce((sum,g)=>sum+Number(g.buyBc==null?g.bc:g.buyBc||0),0),target=selected(),
          missing=Math.max(0,target.ask-total),unused=Math.max(0,total-target.ask);
        const special=target.kind==='special';
        haggle.disabled=special&&target.haggle===false;
