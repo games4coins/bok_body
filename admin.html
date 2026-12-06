@@ -16,11 +16,17 @@
   <script defer src="assets/deposit-receipt.js?v=6.7.44-bok-exchange"></script>
   <script defer src="assets/admin.js?v=6.7.49-bok-play"></script>
   <footer id="bok-version-footer" style="position:relative;z-index:1;margin:18px auto;max-width:880px;text-align:center;padding:18px 16px 28px;font:13px/1.55 system-ui,sans-serif;color:#746356">
-    <div style="font-weight:700">BOK Body · сайт 6.7.49 · Админка</div>
-    <div style="font-size:12px">Релиз 04.12.2026 · Компактные счётчики и ачивки</div>
-    <details style="margin:10px auto 0;max-width:650px;text-align:left;border:1px solid #e6d9ce;border-radius:12px;padding:10px 14px;background:#fffaf6">
-      <summary style="cursor:pointer;font-weight:650">История версий и изменений</summary>
+    <div style="font-weight:700">BOK Body · сайт 6.7.58 · Админка</div>
+    <div style="font-size:12px">Релиз 06.12.2026 · Доступность сервиса, ачивки и вращения</div>
+    <details id="bok-changelog" style="margin:10px auto 0;max-width:650px;text-align:left;border:1px solid #e6d9ce;border-radius:12px;padding:10px 14px;background:#fffaf6">
+      <summary style="cursor:pointer;font-weight:650">История версий и изменений · обновлено 06.12.2026</summary>
       <div style="padding-top:8px;font-size:12px">
+        <p style="margin:6px 0"><strong>6.7.58 · 06.12.2026</strong> — Исправлено расхождение между открытием дополнительных ачивок и начислением бесплатных вращений: заморозка, разморозка, обмен 30/60/90 номерков. Предусмотрены восстановление недостающих вращений и защита от двойной выдачи. Улучшено восстановление загрузки при долгом ответе GAS. Для серверных начислений требуется обновить GAS.</p>
+        <p style="margin:6px 0"><strong>6.7.57 · 05.12.2026</strong> — VK ID: восстановление сохранённой сессии, защита от повторного обновления токена, резервные CDN и понятные ошибки привязки.</p>
+        <p style="margin:6px 0"><strong>6.7.56 · 05.12.2026</strong> — BOK PLAY: диагностика несовпадения версий клиента и GAS, защита от продолжения старой партии V3 с лимитом 120 ходов.</p>
+        <p style="margin:6px 0"><strong>6.7.55 · 05.12.2026</strong> — BOK PLAY: нежные звуки лопающихся жемчужин, виброотклик при поддержке устройства, независимые переключатели и сохранение громкости.</p>
+        <p style="margin:6px 0"><strong>6.7.54 · 04.12.2026</strong> — BOK PLAY: режим игры до поражения, неограниченные рейтинговые попытки, новые миры и переходы каждые 24 выстрела.</p>
+        <p style="margin:6px 0"><strong>6.7.53 · 04.12.2026</strong> — BOK PLAY: прогресс сложности, каскады частиц и более плавная анимация; исправлено сопоставление недель рейтинга.</p>
         <p style="margin:6px 0"><strong>6.7.49 · 04.12.2026</strong> — BOK PLAY: «Жемчужный бабл», отдельный игровой экран, прицел, комбинации, уровни, рейтинги недели с VK аватарками, ограничение рейтинговых попыток и бесплатные тренировки. В админке — создание отдельной игровой таблицы и подтверждение одной призовой прокрутки чемпионке. GAS требуется обновить отдельно.</p>
         <p style="margin:6px 0"><strong>6.7.48 · 04.12.2026</strong> — Защита курсора и фокуса во всех формах при фоновых обновлениях. Поиск очереди броней и депозитов не пересоздаёт поле ввода на каждом символе. При открытой мобильной клавиатуре фоновое обновление не перестраивает активную форму. Выполнена регрессионная проверка.</p>
         <p style="margin:6px 0"><strong>6.7.47 · 04.12.2026</strong> — Исправлена потеря фокуса и скачок курсора при поиске участника в разделе депозитов. Строка поиска теперь постоянная, обновляются только результаты. Действующая логика фильтра и балансов не менялась.</p>
