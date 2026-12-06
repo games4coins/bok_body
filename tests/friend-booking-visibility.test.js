@@ -25,5 +25,5 @@ assert(css.includes('.bok-friend-slots.is-unavailable'));
 assert(css.includes('@media(max-width:520px)'));
 assert(html.includes('assets/styles.css?v=6.7.'),'Stylesheet must use versioned cache URL');
 assert(/assets\/app\.js\?v=6\.7\.\d+/.test(html),'App must have cache-busted version');
-assert(html.includes('сайт 6.7.49'));
+assert(html.includes('сайт 6.7.58'));
 console.log('Friend booking action persists across closed/paused states; premium 7-column grid PASS');
