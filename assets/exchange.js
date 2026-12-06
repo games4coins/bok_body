@@ -36,7 +36,7 @@
        el('div',{class:'bok-x-item'},el('b',null,g.title||'Подарок'),
          el('small',null,(g.event==='BOK Exchange'?'BOK Exchange'+(g.wonAt?' · '+g.wonAt:''):
            g.source==='WHEEL'?'Приз барабана':g.event?'Эфир №'+g.event:'Коллекция BOK')+
-         ' · ценность '+currency(g.bc)+' · мастерская принимает за '+currency(g.buyBc))),
+         ' · ценность '+currency(g.bc)+' · мастерская принимает за '+currency(g.buyBc==null?g.bc:g.buyBc))),
        extra||el('span',{class:'bok-x-muted'},g.received?'Получен':'Ожидает'));
    }
    function draw(){
@@ -93,7 +93,7 @@
          if(e.target.checked){if(chosen.size>=8){e.target.checked=false;return toast('Максимум 8 подарков','bad');}chosen.add(g.id);}
          else chosen.delete(g.id);change();
        }});
-       return el('label',{class:'bok-x-check'},cb,el('span',null,g.title+' · '+currency(g.buyBc||0)+' к зачёту'));
+       return el('label',{class:'bok-x-check'},cb,el('span',null,g.title+' · '+currency(g.buyBc==null?g.bc:g.buyBc)+' к зачёту'));
      }));
      summary.textContent='Выбрано: 0 · максимум 8';
      return {node:el('div',null,out,summary),ids:()=>Array.from(chosen)};
