@@ -55,7 +55,7 @@ assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'
 assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
 assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
 assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
-assert(html.includes('bubble.css?v=6.7.56-version')&&html.includes('bubble-game.js?v=6.7.57-auth'),
+assert(html.includes('bubble.css?v=6.7.60-v5')&&html.includes('bubble-game.js?v=6.7.60-v5'),
  'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
 // V3: progressive levels must work without a rare full board clearance.
@@ -107,4 +107,25 @@ assert(game.includes("Feel?.haptic('shot',true)"),'Direct gesture feedback missi
 assert(game.includes("Feel?.feedback('world'"),'World transition sound missing');
 assert(html.includes('bp-server-version'),'Missing warning for outdated GAS deployments');
 assert(game.includes('version<4?'),'V3 fallback must explain old 120-shot cap');
-console.log('BOK PLAY V1-V4 replay, endless survival chapters, sensory feedback integration PASS');
+// V5 retains historical replays while adding a wide 11 x 14 arena and
+// deterministic placement to the first contacted pearl, not any free cell.
+for(const seed of [1,5,42,10239,999123]){
+ const s=engine.init(seed,5),moves=[];let explosions=0,worlds=0;
+ assert.equal(s.cells.length,11*14);
+ for(let i=0;i<100&&!s.over;i++){
+  const angle=[-65,-40,0,50,20,-30,75][i%7],preview=engine.preview(s,angle);
+  assert(preview&&preview.cell>=0,'V5 trajectory must predict a real neighboring landing cell');
+  const landed=engine.shot(s,angle);assert(landed.ok);
+  assert.equal(landed.cell,preview.cell,'Predicted landing must exactly equal server result');
+  moves.push(angle);explosions+=(landed.chain||[]).length;
+  if(landed.sceneUp)worlds++;
+ }
+ const replay=engine.replay(seed,moves,5);
+ assert(replay&&replay.score===s.score&&replay.cells.join()===s.cells.join(),'V5 replay mismatch');
+ assert(explosions>0,'Super pearls must trigger during a normal round');
+ assert(worlds>=1,'V5 worlds should progress automatically');
+}
+assert(html.includes('bp-previous-champion'),'Public fixed champion should be visible');
+assert(game.includes('V5_COLORS')&&game.includes('refreshGhost()'),'Contrasting colors and predicted aim required');
+assert(html.includes('bubble-engine.js?v=6.7.60-v5'),'Browser must load updated engine, not old V4');
+console.log('BOK PLAY V1-V5 replay, precise contact, super cascades and fixed champion UI PASS');
