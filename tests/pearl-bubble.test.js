@@ -125,6 +125,11 @@ for(const seed of [1,5,42,10239,999123]){
  assert(explosions>0,'Super pearls must trigger during a normal round');
  assert(worlds>=1,'V5 worlds should progress automatically');
 }
+const blocked=engine.init(12345,5);
+blocked.cells.fill(1);
+const terminal=engine.shot(blocked,0);
+assert(terminal.ok&&terminal.over&&terminal.cell===-1,'No-space collision must be scored as a legal final shot');
+assert(blocked.over&&blocked.shots===1,'Blocked shot must be counted to permit final replay');
 assert(html.includes('bp-previous-champion'),'Public fixed champion should be visible');
 assert(game.includes('V5_COLORS')&&game.includes('refreshGhost()'),'Contrasting colors and predicted aim required');
 assert(html.includes('bubble-engine.js?v=6.7.60-v5'),'Browser must load updated engine, not old V4');
