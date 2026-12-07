@@ -4,6 +4,14 @@
 const E=window.BokArkEngine,F=window.BokBubbleFeel,VK=window.BokVK,api=window.Nomerok?.api;
 if(!E)return;
 const $=id=>document.getElementById(id),canvas=$('ar-canvas'),ctx=canvas.getContext('2d',{alpha:false});
+// Older Android VK WebViews may lack CanvasRenderingContext2D.roundRect.
+if(ctx&&typeof ctx.roundRect!=='function')ctx.roundRect=function(x,y,w,h,r){
+ r=Math.min(Math.max(0,Number(r)||0),w/2,h/2);
+ this.moveTo(x+r,y);this.lineTo(x+w-r,y);this.quadraticCurveTo(x+w,y,x+w,y+r);
+ this.lineTo(x+w,y+h-r);this.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+ this.lineTo(x+r,y+h);this.quadraticCurveTo(x,y+h,x,y+h-r);
+ this.lineTo(x,y+r);this.quadraticCurveTo(x,y,x+r,y);return this;
+};
 const UI={score:$('ar-score'),level:$('ar-level'),lives:$('ar-lives'),combo:$('ar-combo'),
  world:$('ar-world'),mode:$('ar-mode'),cover:$('ar-cover'),flash:$('ar-flash'),tip:$('ar-tip'),
  power:$('ar-power'),play:$('ar-play'),pause:$('ar-pause'),quit:$('ar-quit'),
