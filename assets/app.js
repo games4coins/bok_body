@@ -1444,10 +1444,10 @@
               (identity.restored?'VK ID · вход сохранён на устройстве':'VK ID · вход выполнен'):
               'Публичная карточка · без авторизации'))),
         stats,
-        h('a',{href:'bubble.html',class:'bok-play-entry'},
+        h('a',{href:'play.html',class:'bok-play-entry'},
           h('span',{class:'bok-play-entry-gem','aria-hidden':'true'},'🔮'),
           h('span',{class:'bok-play-entry-info'},
-            h('strong',null,'BOK PLAY · Жемчужный бабл'),
+            h('strong',null,'BOK PLAY · Выбрать игру'),
             h('small',null,'Играть бесплатно · недельный рейтинг · приз чемпионке')),
           h('span',{class:'bok-play-entry-arrow','aria-hidden':'true'},'→')),
         authenticated&&privatePlayer?friendBookingPanel(players,privatePlayer):null,
@@ -1594,7 +1594,7 @@
             refresh(true);
           }},'Повторить подключение'),
           h('p',{class:'meta',style:{marginTop:'12px'}},'Можно оставить страницу открытой — данные обновятся, когда сервер ответит.'),
-          h('a',{href:'bubble.html',style:{display:'inline-block',marginTop:'10px'}},'Открыть BOK PLAY')));
+          h('a',{href:'play.html',style:{display:'inline-block',marginTop:'10px'}},'Открыть BOK PLAY')));
       }else if(showErr){
         toast('Ответ GAS задерживается. Текущие данные могут устареть; бронирование повторно проверяется сервером.','bad');
       }
