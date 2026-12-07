@@ -2053,6 +2053,7 @@
     const load=async()=>{
       fill(host,h('p',{class:'hint'},'Проверяем игровую базу…'));
       const info=await act('adminBubbleState');
+      const ark=await act('adminArkState');
       if(!info){fill(host,h('p',{class:'msg err'},'Игровой модуль ещё не опубликован в GAS. Обновите серверный /exec.'));return;}
       if(!info.enabled){
         fill(host,h('p',{class:'hint'},'Создайте отдельную Google Таблицу BOK PLAY. Она будет хранить партии, игроков и историю призов независимо от базы бронирования.'),
@@ -2092,6 +2093,13 @@
         h('h4',null,'Лучшие игроки прошедшей недели'),
         ...(info.leaders||[]).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
           h('b',null,(i+1)+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков'))),
+        h('h4',null,'⚡ Кристальный Арканоид · отдельная лига'),
+        h('p',{class:'hint'},'Недельные результаты арканоида ведутся отдельно. Автоматических призов и вращений в этой игре нет.'),
+        ark?.ok?h('p',{class:'hint'},'Неделя с '+(ark.week||'—')+
+          ' · '+(ark.leaders?.length||0)+' участниц с результатом'):h('p',{class:'msg'},'Сервер арканоида пока не опубликован. После развёртывания GAS рейтинг появится здесь.'),
+        ...(ark?.leaders||[]).slice(0,20).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
+          h('b',null,(i+1)+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков · ур. '+p.level))),
+        h('a',{href:'arkanoid.html',target:'_blank',rel:'noopener noreferrer'},'⚡ Открыть Кристальный Арканоид'),
         h('button',{class:'btn btn-soft btn-block',onclick:load},'↻ Обновить результаты'));
     };
     panel.addEventListener('toggle',()=>{if(panel.open&&!active){active=true;load();}});
