@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11142f"><meta name="description" content="BOK PLAY — Кристальный Арканоид: неоновая аркада с бонусами, мультишаром и рейтингом недели">
+<title>Кристальный Арканоид · BOK PLAY</title>
+<link rel="stylesheet" href="assets/arkanoid.css?v=6.7.61">
+</head><body>
+<div class="ar-aurora ar-a"></div><div class="ar-aurora ar-b"></div>
+<main class="ar-shell">
+<header class="ar-head">
+<a href="play.html" class="ar-back">‹ <span>Выбор игры</span></a>
+<div class="ar-brand">✦ BOK <strong>PLAY</strong></div>
+<button id="ar-sensory-button" type="button" class="ar-icon-btn">♫ <span>Настройки</span></button>
+</header>
+<section class="ar-options" id="ar-sensory" hidden>
+<label>♫ Звуки <input type="checkbox" id="ar-sound" checked></label>
+<label>♧ Мягкий виброотклик <input type="checkbox" id="ar-haptic" checked></label>
+<label>Громкость <input type="range" id="ar-volume" min="0" max="60" step="1" value="23"></label>
+<small>Настройки общие для игр BOK PLAY. На iPhone системный виброотклик браузера может быть недоступен.</small>
+</section>
+<section class="ar-hero">
+<div class="ar-overline">BOK PLAY · НЕОНОВАЯ АРКАДА</div>
+<h1>КРИСТАЛЬНЫЙ <em>АРКАНОИД</em></h1>
+<p>Разрушайте кристаллы, ловите капсулы силы и запускайте каскады. Каждый уровень — новый мир!</p>
+<div class="ar-hero-pills"><span>✦ Мультишар</span><span>⚡ Лазеры</span><span>◆ 15 уровней</span></div>
+</section>
+<section class="ar-panel">
+<div class="ar-stats">
+<div><small>ОЧКИ</small><strong id="ar-score">0</strong></div>
+<div><small>УРОВЕНЬ</small><strong id="ar-level">1</strong></div>
+<div><small>ЖИЗНИ</small><strong id="ar-lives">♥ ♥ ♥</strong></div>
+<div><small>КОМБО</small><strong id="ar-combo">—</strong></div>
+</div>
+<div class="ar-world"><span id="ar-world">✦ Кристальная бухта</span><span id="ar-mode">ГОТОВ К ИГРЕ</span></div>
+<div class="ar-board-wrap">
+<canvas id="ar-canvas" width="840" height="1200" aria-label="Арканоид. Ведите платформу пальцем или мышью. Клавиши влево и вправо двигают платформу, пробел запускает шар."></canvas>
+<div id="ar-cover" class="ar-cover">
+ <div class="ar-cover-icon">✦</div><strong>КРИСТАЛЬНЫЙ РЕЙВ</strong>
+ <p>Поймайте ритм, разбейте кристаллы!</p>
+ <button id="ar-launch" class="ar-main-btn" type="button">✦ НАЧАТЬ ИГРУ</button>
+ <small>Бесплатно · без лимита попыток</small>
+</div>
+<div id="ar-flash" class="ar-flash" aria-live="polite"></div>
+</div>
+<div class="ar-controls"><span id="ar-tip">Касайтесь поля и ведите платформу за пальцем</span><span id="ar-power">✧ Без усилений</span></div>
+<div class="ar-actions">
+<button id="ar-play" class="ar-main-btn" type="button">✦ Начать игру</button>
+<button id="ar-pause" type="button" class="ar-alt-btn" disabled>Ⅱ Пауза</button>
+<button id="ar-quit" type="button" class="ar-alt-btn" disabled>Выйти</button>
+</div>
+<div id="ar-result" class="ar-result" hidden></div>
+</section>
+<section class="ar-user"><div><small>ВАШ ПРОФИЛЬ</small><strong id="ar-player">Гость · тренировка</strong></div>
+<button type="button" id="ar-login" class="ar-small-btn">Войти через VK ID</button><div id="ar-auth" hidden></div>
+</section>
+<section class="ar-ranking">
+<div class="ar-ranking-head"><div><small>CRYSTAL LEAGUE</small><h2>🏆 Рейтинг арканоида</h2><p id="ar-week">Результаты текущей недели</p></div>
+<button type="button" class="ar-small-btn" id="ar-refresh">↻</button></div>
+<div id="ar-leaders" class="ar-leaders">Загружаем рейтинг…</div>
+<p class="ar-note">Рейтинг арканоида независим от «Жемчужного бабла». Подтверждённый VK ID необходим для записи результата. Подарки и вращения за этот режим пока не начисляются — правила наград определит мастерская.</p>
+</section>
+<details class="ar-rules"><summary>ⓘ Как играть и какие есть усиления</summary>
+<p>Двигайте платформу пальцем, мышью или стрелками. Удерживайте шар на поле, разрушайте блоки и ловите падающие капсулы. Чтобы запустить новый шар, коснитесь поля или нажмите пробел.</p>
+<div class="ar-rule-grid"><span>↔ Широкая платформа</span><span>◉ Мультишар</span><span>❄ Замедление</span><span>⚡ Лазеры</span><span>◇ Защитный щит</span><span>🔥 Огненный шар</span></div>
+<p>За разрушение блоков и комбо начисляются очки. Новые уровни открываются после очистки поля. В игре три жизни и пятнадцать уровней. Звук и вибрацию можно выключить.</p>
+</details>
+<footer class="ar-footer">Мастерская ВОК · BOK PLAY 1.7 · <a href="play.html">Другие игры</a> · <a href="index.html">Бронирование</a></footer>
+</main>
+<script defer src="config.js"></script>
+<script defer src="assets/common.js?v=6.7.48-input-focus"></script>
+<script defer src="assets/vk-auth.js?v=6.7.57-auth"></script>
+<script defer src="assets/bubble-feel.js?v=6.7.55-sensory"></script>
+<script defer src="assets/ark-engine.js?v=6.7.61"></script>
+<script defer src="assets/ark-game.js?v=6.7.61"></script>
+</body></html>
