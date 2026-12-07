@@ -197,10 +197,18 @@ var BokBubbleEngine=(function(){
    if(steps%3===0)path.push({x:x,y:y});
    if(y<=0)break;
    var best=1e9;
-   for(var r=0;r<H5;r++)for(var c=0;c<W5;c++){
-    var n=i5(r,c);if(!s.cells[n])continue;
-    var pt=p5(r,c),dx=x-pt.x,dy=y-pt.y,d=dx*dx+dy*dy;
-    if(d<=.89&&d<best){best=d;hit=n;}
+   // Check only nearby grid cells, not every pearl on every 78/1000-unit
+   // physics step. The search window contains every possible true contact.
+   var firstRow=Math.max(0,Math.floor(y/.866)-2),
+       lastRow=Math.min(H5-1,Math.ceil(y/.866)+2);
+   for(var r=firstRow;r<=lastRow;r++){
+    var shift=(r%2)*.5,firstCol=Math.max(0,Math.floor(x-shift)-2),
+        lastCol=Math.min(W5-1,Math.ceil(x-shift)+2);
+    for(var c=firstCol;c<=lastCol;c++){
+     var n=i5(r,c);if(!s.cells[n])continue;
+     var pt=p5(r,c),dx=x-pt.x,dy=y-pt.y,d=dx*dx+dy*dy;
+     if(d<=.89&&d<best){best=d;hit=n;}
+    }
    }
    if(hit>=0)break;
   }
