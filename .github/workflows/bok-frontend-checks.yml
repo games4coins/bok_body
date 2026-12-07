@@ -35,6 +35,7 @@ jobs:
           node tests/input-focus-stability.test.js
           node tests/pearl-bubble.test.js
           node tests/arkanoid.test.js
+          node tests/pose-game.test.js
           node tests/pearl-feedback.test.js
       - name: Check release and routing invariants
         run: |
