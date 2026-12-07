@@ -206,10 +206,10 @@ async function start(){
  if(running)return;
  F?.unlock();
  UI.cover.hidden=true;UI.result.hidden=true;UI.play.textContent='↻ Новая партия';UI.play.disabled=true;
- UI.pause.disabled=false;UI.quit.disabled=false;UI.pause.textContent='Ⅱ Пауза';
+ UI.pause.disabled=true;UI.quit.disabled=true;UI.pause.textContent='Ⅱ Пауза';
  game=E.init(initSeed());aim=500;lastInput=-5;lastInputPos=500;tickInputs=[];acc=0;
- running=true;paused=false;finished=false;ranked=false;session=null;launchNext=true;
- particles=[];rings=[];shake=0;updateLabels();notify('Управляйте платформой пальцем. Ловите капсулы усилений!');
+ running=false;paused=false;finished=false;ranked=false;session=null;launchNext=true;
+ particles=[];rings=[];shake=0;updateLabels();notify('Проверяем профиль VK ID. После проверки начнётся партия…');
  if(serverReady||VK?.profile()){
   const token=await authToken();
   if(token){
@@ -223,6 +223,9 @@ async function start(){
    }catch(_){notify('Тренировка без записи в рейтинг · сервер недоступен');}
   }
  }
+ // Never replace a live player's seed after their first recorded movements.
+ running=true;UI.pause.disabled=false;UI.quit.disabled=false;
+ notify(ranked?'🏆 Рейтинговая игра: результат проверит сервер':'Тренировка · ведите платформу пальцем');
 }
 async function finish(){
  if(finished)return;finished=true;running=false;paused=false;
