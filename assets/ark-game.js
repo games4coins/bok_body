@@ -131,7 +131,7 @@ function gameEvent(ev){
  }else if(ev.type==='level'){
   banner('✧ МИР '+game.level);shake=8;F?.play('world');
   for(let n=0;n<45;n++)scatter(Math.random()*E.WIDTH,80+Math.random()*140,BRICK_COLORS[n%6],1);
- }else if(ev.type==='over'||ev.type==='timeout'){F?.play('defeat');finish();}
+ }else if(ev.type==='over'||ev.type==='timeout'||ev.type==='complete'){F?.play(ev.type==='complete'?'world':'defeat');finish();}
  else if(ev.type==='life'){F?.play('defeat');banner('♡ ОСТАЛОСЬ '+game.lives+' ЖИЗНИ');}
  else if(ev.type==='paddle'){F?.play('tap');F?.haptic('shot');}
  else if(ev.type==='launch'){F?.play('shot');}
