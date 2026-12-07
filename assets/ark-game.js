@@ -204,6 +204,10 @@ async function refreshRank(){
 }
 async function start(){
  if(running)return;
+ if(pendingRead()){
+  if(!confirm('Сохранён результат предыдущей рейтинговой партии, который ещё не отправлен. Новая игра может сделать его недоступным. Начать новую и отказаться от старого результата?'))return;
+  pendingClear();
+ }
  F?.unlock();
  UI.cover.hidden=true;UI.result.hidden=true;UI.play.textContent='↻ Новая партия';UI.play.disabled=true;
  UI.pause.disabled=true;UI.quit.disabled=true;UI.pause.textContent='Ⅱ Пауза';
