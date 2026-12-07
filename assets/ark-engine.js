@@ -141,7 +141,7 @@ function step(s,paddleMilli,launch){
  }
  if(!s.over&&!s.bricks.some(function(b){return b.hp>0})){
   s.score+=750*s.level;s.level++;emit(s,'level',WIDTH/2,170,s.level);
-  if(s.level>15){s.over=true;s.won=true;s.phase='COMPLETE';}
+  if(s.level>15){s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
   else level(s);
  }
  if(s.tick>=MAX_TICKS&&!s.over){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
