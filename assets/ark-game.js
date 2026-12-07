@@ -23,7 +23,7 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let game=E.init(initSeed()),running=false,paused=false,finished=false,ranked=false,
     session=null,tickInputs=[],lastInput=-5,lastInputPos=500,aim=500,
     acc=0,lastTime=0,raf=0,particles=[],rings=[],stars=[],shimmer=0,shake=0,
-    flashTimer=0,sessionSaving=false,logged=false,serverReady=false;
+    flashTimer=0,sessionSaving=false,logged=false,serverReady=false,dragging=false;
 for(let i=0;i<80;i++)stars.push({x:((i*97)%419)+.5,y:(i*127)%590,s:(i%3)+.4,
  alpha:.12+(i%7)*.07,phase:i*.61});
 function notify(text){
@@ -297,9 +297,12 @@ function movePointer(e){
  const rect=canvas.getBoundingClientRect();
  aim=Math.max(0,Math.min(1000,(e.clientX-rect.left)/rect.width*1000));
 }
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();F?.unlock();movePointer(e);
+canvas.addEventListener('pointerdown',e=>{e.preventDefault();dragging=true;F?.unlock();movePointer(e);
  try{canvas.setPointerCapture(e.pointerId);}catch(_){}launchBall();},{passive:false});
-canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)movePointer(e);},{passive:true});
+canvas.addEventListener('pointermove',e=>{if(dragging||e.pointerType==='mouse')movePointer(e);},{passive:true});
+canvas.addEventListener('pointerup',()=>{dragging=false;});
+canvas.addEventListener('pointercancel',()=>{dragging=false;});
+canvas.addEventListener('selectstart',e=>e.preventDefault());
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
