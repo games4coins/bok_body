@@ -11,21 +11,21 @@ function level(s){
  var rows=Math.min(8,5+Math.floor((s.level-1)/2)),offset=Math.floor(s.level%3);
  for(var r=0;r<rows;r++)for(var c=0;c<BRICK_COLS;c++){
   var x=17+c*39,y=74+r*25;
-  var gap=(s.level%3===0&&Math.abs(c-4.5)<1.6&&r%2===0)||
+  var gap=(r>0&&rnd(s)<.065)||(s.level%3===0&&Math.abs(c-4.5)<1.6&&r%2===0)||
           (s.level%4===0&&(c===0||c===9)&&r<2);
   if(gap)continue;
   var strength=(s.level>=3&&((r+c+offset)%6===0))?2:1;
-  var special=(r+c*3+s.level)%13===0;
+  var special=rnd(s)<.155;
   s.bricks.push({id:r*10+c,x:x,y:y,w:36,h:21,hp:strength,max:strength,
-   color:(r+c+s.level)%6,drop:special?((r+c+s.level)%kinds.length):-1});
+   color:(r+c+s.level)%6,drop:special?Math.floor(rnd(s)*kinds.length):-1});
  }
- s.paddle={x:210,w:82,y:548};
- s.balls=[{x:210,y:532,vx:2.6,vy:-5.15,stuck:true,trail:[]}];
+ s.paddle={x:210,w:96,y:548};
+ s.balls=[{x:210,y:532,vx:2.3,vy:-4.65,stuck:true,trail:[]}];
  s.effects={wide:0,slow:0,fire:0,laser:0};s.shield=0;
  s.combo=0;s.ready=true;s.phase='READY';s.waveEnd=false;
 }
 function init(seed){var s={version:1,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
- tick:0,level:1,score:0,lives:3,over:false,won:false,streak:0,
+ tick:0,level:1,score:0,lives:4,over:false,won:false,streak:0,
  bestCombo:0,destroyed:0,bricks:[],balls:[],drops:[],lasers:[],events:[],
  paddle:null,effects:null,shield:0,phase:'READY'};
  level(s);return s;}
@@ -68,7 +68,7 @@ function step(s,paddleMilli,launch){
   return s;
  }
  var paddle=s.paddle;
- var targetWidth=s.effects.wide>0?123:82;
+ var targetWidth=s.effects.wide>0?146:96;
  paddle.w+=(targetWidth-paddle.w)*.22;
  // Smooth but deterministic movement, keeps mouse and touch equally fair.
  paddle.x=clamp(paddle.x+(target-paddle.x)*.34,paddle.w/2+6,WIDTH-paddle.w/2-6);
@@ -105,7 +105,7 @@ function step(s,paddleMilli,launch){
    if(ball.vy>0&&oldy<=paddle.y-8&&ball.y>=paddle.y-8&&
       Math.abs(ball.x-paddle.x)<paddle.w/2+8){
     var offset=clamp((ball.x-paddle.x)/(paddle.w*.5),-1,1);
-    var magnitude=Math.min(8.15,5.15+s.level*.17+s.streak*.015);
+    var magnitude=Math.min(8.15,4.65+s.level*.18+s.streak*.014);
     ball.vx=clamp(offset*magnitude*.83,-7.2,7.2);
     if(Math.abs(ball.vx)<.72)ball.vx=ball.vx<0?-.75:.75;
     ball.vy=-Math.sqrt(Math.max(8,magnitude*magnitude-ball.vx*ball.vx));
