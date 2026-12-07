@@ -227,6 +227,36 @@ async function start(){
  running=true;UI.pause.disabled=false;UI.quit.disabled=false;
  notify(ranked?'🏆 Рейтинговая игра: результат проверит сервер':'Тренировка · ведите платформу пальцем');
 }
+const PENDING_KEY='bok_ark_pending_score_v1';
+function pendingRead(){try{const p=JSON.parse(localStorage.getItem(PENDING_KEY)||'null');
+ return p&&p.id&&Array.isArray(p.inputs)&&Date.now()-p.at<ARK_SAVE_TTL?p:null;}catch(_){return null;}}
+const ARK_SAVE_TTL=35*60000;
+function pendingStore(data){try{localStorage.setItem(PENDING_KEY,JSON.stringify(data));}catch(_){}}
+function pendingClear(){try{localStorage.removeItem(PENDING_KEY);}catch(_){}}
+async function submitSavedResult(data){
+ const token=await authToken();
+ if(!token)throw Error('Для записи результата войдите через VK ID');
+ const response=await api.post('arkFinish',{id:data.id,vkAccessToken:token,
+  inputs:data.inputs,ticks:data.ticks});
+ if(!response?.ok)throw Error(response?.error?.message||'Сервер не подтвердил результат');
+ pendingClear();UI.result.replaceChildren();
+ const text=document.createElement('strong');
+ text.textContent='🏆 '+format(response.score)+' очков · уровень '+response.level+
+  (response.ranked?' · результат внесён в рейтинг!':' · проверено сервером');
+ UI.result.append(text);refreshRank();
+ return response;
+}
+function retryButton(data,message){
+ UI.result.hidden=false;UI.result.replaceChildren();
+ const p=document.createElement('p');p.textContent=message;
+ const button=document.createElement('button');button.className='ar-main-btn';
+ button.textContent='↻ Повторить отправку результата';button.onclick=async()=>{
+  button.disabled=true;
+  try{await submitSavedResult(data);}
+  catch(e){p.textContent=e.message;button.disabled=false;}
+ };
+ UI.result.append(p,button);
+}
 async function finish(){
  if(finished)return;finished=true;running=false;paused=false;
  UI.play.disabled=false;UI.pause.disabled=true;UI.quit.disabled=true;UI.play.textContent='✦ Играть ещё';
@@ -237,14 +267,10 @@ async function finish(){
   if(score>best)localStorage.setItem(key,String(score));}catch(_){}
  if(ranked&&session&&!sessionSaving){
   sessionSaving=true;
-  const token=await authToken();
-  try{
-   const r=token?await api.post('arkFinish',{id:session.id,vkAccessToken:token,
-    inputs:tickInputs,ticks:game.tick}):null;
-   if(r?.ok){UI.result.textContent='🏆 '+format(r.score)+' очков · уровень '+r.level+
-    (r.ranked?' · результат внесён в рейтинг!':' · тренировка');refreshRank();}
-   else UI.result.textContent+=' · '+(r?.error?.message||'Не удалось подтвердить результат');
-  }catch(_){UI.result.textContent+=' · Не удалось сохранить результат в рейтинге';}
+  const data={id:session.id,inputs:tickInputs,ticks:game.tick,at:Date.now()};
+  pendingStore(data);
+  try{await submitSavedResult(data);}
+  catch(e){retryButton(data,'Результат сохранён на устройстве, но пока не записан в рейтинг: '+e.message);}
   finally{sessionSaving=false;}
  }
 }
@@ -306,4 +332,6 @@ async function authUI(){
 }
 setupCanvas();render(0);raf=requestAnimationFrame(frame);
 authUI();refreshRank();
+const pending=pendingRead();
+if(pending)retryButton(pending,'Есть результат предыдущей игры, который не удалось передать на сервер. Можно повторить отправку.');
 })();
