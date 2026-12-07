@@ -2067,7 +2067,7 @@
       fill(host,
         h('p',{class:'hint'},'Игра бесплатная. Каждая партия проверяется сервером. За прошедшую неделю можно выдать ровно одно бесплатное вращение победительнице.'),
         h('a',{href:info.url,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть таблицу BOK PLAY'),
-        h('a',{href:'bubble.html',target:'_blank',rel:'noopener noreferrer'},'🔮 Открыть игру'),
+        h('a',{href:'play.html',target:'_blank',rel:'noopener noreferrer'},'🎮 Игровой клуб BOK PLAY'),
         h('div',{class:'bok-play-admin-winner'},
           h('strong',null,'🏆 Итоги недели '+info.previousWeek),
           h('p',null,winner?winner.name+' · '+Number(winner.score).toLocaleString('ru-RU')+' очков':
