@@ -1,0 +1,61 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#201536"><title>Выбор игры · BOK PLAY</title>
+<meta name="description" content="BOK PLAY — выбирайте аркаду: Жемчужный бабл или Кристальный Арканоид">
+<style>
+*{box-sizing:border-box}html{background:#15112a}body{margin:0;min-height:100vh;color:#fbecff;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;
+background:radial-gradient(ellipse at 20% 5%,#693775 0,transparent 42%),radial-gradient(ellipse at 85% 58%,#204c7d 0,transparent 45%),linear-gradient(160deg,#221331,#10162c 82%);}
+a{text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
+.shell{max-width:850px;padding:17px 18px 38px;margin:auto}.head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.back{font-size:12px;border:1px solid #fff4;padding:10px 13px;border-radius:13px;color:#e3cce4}.brand{font-size:20px;letter-spacing:1.6px;font-weight:650}.brand strong{color:#ffdc94}
+.hero{text-align:center;padding:35px 7px 25px}.hero small{font-size:11px;letter-spacing:3.3px;color:#ffe1a0;font-weight:800}
+.hero h1{font-size:clamp(34px,8vw,56px);font-weight:950;line-height:1.04;margin:14px 0;
+ background:linear-gradient(100deg,#ffe4b4,#f8a6e2 65%,#a7dfff);color:transparent;background-clip:text}
+.hero p{font-size:13px;color:#d9c7e4;line-height:1.7;max-width:500px;margin:12px auto}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.card{position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:23px;border:1px solid #ffe4ff58;
+background:linear-gradient(140deg,#563463bf,#1d1b3e);box-shadow:0 12px 32px #0005;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 17px 35px #ae78ee31}.card:focus-visible{outline:2px solid #ffe1ab;outline-offset:4px}
+.art{height:220px;position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#824baf,#32234f 65%,#191936)}
+.card.ark .art{background:radial-gradient(ellipse at center,#274e79,#2b255c 60%,#11162b)}
+.art::after{content:'';position:absolute;inset:auto 0 0;height:80px;background:linear-gradient(0deg,#21203d,transparent)}
+.orb{position:absolute;border-radius:50%;box-shadow:inset -8px -10px 12px #37285467,inset 5px 5px 8px #fff9,0 0 24px #d593ed80;
+animation:float 3s ease-in-out infinite alternate}
+.orb:nth-child(1){width:72px;height:72px;top:24px;left:15%;background:#79edff}
+.orb:nth-child(2){width:66px;height:66px;top:44px;left:46%;background:#ff77c0;animation-delay:-.8s}
+.orb:nth-child(3){width:62px;height:62px;top:33px;left:76%;background:#ffe58b;animation-delay:-1.6s}
+.orb:nth-child(4){width:74px;height:74px;top:113px;left:33%;background:#c48afe;animation-delay:-2.1s}
+.orb:nth-child(5){width:66px;height:66px;top:116px;left:63%;background:#6cf0bc;animation-delay:-.5s}
+.brick{position:absolute;height:22px;width:23%;border-radius:5px;border:1px solid #fff8;box-shadow:inset 0 4px 5px #fff7,0 0 17px currentColor}
+.brick.a{top:26px;left:12%;color:#ff80d2;background:#ff80d2}.brick.b{top:26px;left:39%;color:#83f5fa;background:#83f5fa}
+.brick.c{top:26px;left:66%;color:#fbd18d;background:#fbd18d}.brick.d{top:56px;left:25%;color:#ad9cff;background:#ad9cff}
+.brick.e{top:56px;left:53%;color:#ffad6e;background:#ffad6e}.brick.f{top:86px;left:12%;color:#6effbc;background:#6effbc}
+.brick.g{top:86px;left:39%;color:#ff80d2;background:#ff80d2}.brick.h{top:86px;left:66%;color:#83f5fa;background:#83f5fa}
+.ar-ball{width:24px;height:24px;background:#d6fbff;position:absolute;top:126px;left:55%;border-radius:50%;box-shadow:0 0 22px #8df9ff}
+.ar-paddle{position:absolute;bottom:28px;left:31%;width:40%;height:13px;background:linear-gradient(90deg,#ad74fc,#fff,#b574ff);border-radius:15px;box-shadow:0 0 22px #d284ff}
+.card-copy{padding:17px 19px 21px;display:flex;flex-direction:column;flex:1}
+.tag{color:#ffddaa;letter-spacing:2px;font-size:10px;font-weight:800}.card h2{margin:9px 0;font-size:23px}.card p{font-size:12px;line-height:1.65;color:#d8c8e4;flex:1}
+.go{margin-top:16px;background:linear-gradient(120deg,#ffebb2,#f4aadd,#c4adff);border-radius:13px;padding:13px 15px;text-align:center;color:#32223c;font-weight:900;font-size:13px;box-shadow:0 4px 0 #af6eaf}
+.foot{text-align:center;margin:26px 0 10px;color:#b5a6bf;font-size:11px;line-height:1.6}
+@keyframes float{to{transform:translateY(12px)}}
+@media(max-width:600px){.cards{grid-template-columns:1fr;gap:13px}.card{flex-direction:row;min-height:180px}.art{height:auto;min-height:184px;width:39%;flex-shrink:0}.orb:nth-child(1){left:10%;width:42px;height:42px}.orb:nth-child(2){left:50%;width:39px;height:39px}
+.orb:nth-child(3){top:90px;left:15%;width:45px;height:45px}.orb:nth-child(4){top:115px;left:55%;width:35px;height:35px}.orb:nth-child(5){display:none}
+.brick{width:26%;height:16px}.brick.c,.brick.f,.brick.h{left:60%}.brick.b,.brick.e{left:40%}
+.card-copy{padding:14px}.card h2{font-size:19px}.card p{font-size:11px}.go{font-size:12px;padding:11px}.hero{padding:26px 4px 19px}}
+@media(prefers-reduced-motion:reduce){.orb{animation:none}.card{transition:none}}
+</style></head><body>
+<main class="shell"><div class="head"><a class="back" href="index.html">‹ В кабинет</a><div class="brand">✦ BOK <strong>PLAY</strong></div><div style="width:60px"></div></div>
+<header class="hero"><small>ИГРОВОЙ КЛУБ МАСТЕРСКОЙ ВОК</small>
+<h1>ВЫБИРАЙ СВОЮ ИГРУ</h1><p>Две красивые аркады, отдельные таблицы рекордов и новые впечатления. Играйте бесплатно с телефона или компьютера.</p></header>
+<section class="cards" aria-label="Выбор игры">
+<a href="bubble.html" class="card"><div class="art"><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i></div>
+<div class="card-copy"><span class="tag">АРКАДА №01 · ЖЕМЧУЖНАЯ ЛИГА</span><h2>🔮 Жемчужный бабл</h2>
+<p>Собирайте цвета, запускайте супер-взрывы, проходите миры и боритесь за еженедельное вращение барабана.</p><div class="go">✦ ИГРАТЬ В БАБЛ</div></div></a>
+<a href="arkanoid.html" class="card ark"><div class="art">
+<i class="brick a"></i><i class="brick b"></i><i class="brick c"></i><i class="brick d"></i><i class="brick e"></i><i class="brick f"></i><i class="brick g"></i><i class="brick h"></i>
+<i class="ar-ball"></i><i class="ar-paddle"></i></div>
+<div class="card-copy"><span class="tag">АРКАДА №02 · CRYSTAL LEAGUE</span><h2>⚡ Кристальный арканоид</h2>
+<p>Неоновые блоки, мультишар, лазеры, щит и огненный шар. Пятнадцать миров и отдельный рейтинг рекордов.</p><div class="go">✦ ИГРАТЬ В АРКАНОИД</div></div></a>
+</section>
+<p class="foot">🏆 Рейтинг игр ведётся отдельно. Правила призов арканоида будут утверждаться мастерской.<br>Мастерская ВОК · BOK PLAY 1.7 · #bok_body</p>
+</main></body></html>
