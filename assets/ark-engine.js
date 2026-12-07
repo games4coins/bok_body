@@ -7,7 +7,7 @@ var kinds=['wide','multiball','slow','laser','shield','fire'];
 function rnd(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296;}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
 function level(s){
- s.bricks=[];s.balls=[];s.drops=[];s.lasers=[];s.events=[];
+ s.bricks=[];s.balls=[];s.drops=[];s.lasers=[];
  var rows=Math.min(8,5+Math.floor((s.level-1)/2)),offset=Math.floor(s.level%3);
  for(var r=0;r<rows;r++)for(var c=0;c<BRICK_COLS;c++){
   var x=17+c*39,y=74+r*25;
