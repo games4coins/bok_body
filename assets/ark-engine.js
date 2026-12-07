@@ -65,6 +65,7 @@ function step(s,paddleMilli,launch){
   s.balls.forEach(function(b){if(b.stuck){b.x=s.paddle.x;b.y=s.paddle.y-16;}});
   if(launch){s.balls.forEach(function(b){b.stuck=false;});
    s.phase='PLAY';emit(s,'launch',s.paddle.x,s.paddle.y);}
+  if(s.tick>=MAX_TICKS){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
   return s;
  }
  var paddle=s.paddle;
