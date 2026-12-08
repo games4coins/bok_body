@@ -64,7 +64,8 @@ const snapshots=[
  {id:'old-debit',date:'2026-11-20T10:00:00Z',type:'СПИСАНИЕ',amount:-250,event:'234',numbers:'1, 4',booking:'B1'},
  {id:'old-credit',date:'2026-11-10T10:00:00Z',type:'ПОПОЛНЕНИЕ',amount:1000,event:'',numbers:'',booking:''}
 ];
-const historical=receipt.fromLedger({name:'Мария',balance:1500,history:snapshots},snapshots[2],{photo:'https://vk.com/example.jpg'});
+const historical=receipt.fromLedger({key:'P1',name:'Мария',balance:1500,history:snapshots},snapshots[2],{photo:'https://vk.com/example.jpg'},
+ {code:'B1',key:'P1',numbers:[1,4],event:'234'});
 assert.equal(historical.event,'234');
 assert.equal(historical.booking,'B1');
 assert.equal(historical.amount,250);
@@ -72,10 +73,11 @@ assert.equal(historical.balance,750,'Historical balance is after old debit, not 
 assert.equal(historical.refunded,true,'Later refund must mark old receipt cancelled');
 assert.equal(historical.date.toISOString(),'2026-11-20T10:00:00.000Z');
 assert.deepEqual(Array.from(historical.numbers),[1,4]);
-const zeroCurrent=receipt.fromLedger({name:'Анна',balance:0,history:[
+const zeroCurrent=receipt.fromLedger({key:'P2',name:'Анна',balance:0,history:[
 {id:'second',type:'СПИСАНИЕ',amount:-250,event:'234',numbers:'2',booking:'BB'},
 {id:'first',type:'СПИСАНИЕ',amount:-500,event:'233',numbers:'3',booking:'AA'}
-]}, {id:'first',type:'СПИСАНИЕ',amount:-500,event:'233',numbers:'3',booking:'AA'});
+]}, {id:'first',type:'СПИСАНИЕ',amount:-500,event:'233',numbers:'3',booking:'AA'},
+ {},{code:'AA',key:'P2',numbers:[3],event:'233'});
 assert.equal(zeroCurrent.balance,250,'Zero-current-account can still reconstruct old balance');
 assert.equal(zeroCurrent.refunded,false);
 assert.throws(()=>receipt.fromLedger({name:'Х',balance:0,history:[]},
@@ -83,8 +85,23 @@ assert.throws(()=>receipt.fromLedger({name:'Х',balance:0,history:[]},
 assert(admin.includes('🧾 Архив чеков депозитных броней'));
 assert(admin.includes('operationId:op.id'));
 assert(admin.includes('receipt.fromLedger(account,ledger'));
-assert(admin.includes('navigator.canShare({files:[file]})'));
+assert(!admin.includes('navigator.canShare({files:[file]})'),'No native share sheet on receipt');
+assert(admin.includes("api.post('adminDepositReceipt'"),'Receipt must verify booking against GAS');
+assert(admin.includes("key==='postUrl'"),'Comments must open configured VK post');
 assert(admin.includes('🧾 Чек PNG'));
 assert(!src.includes('BODY  /  МАСТЕРСКАЯ ВОК'));
 assert(src.includes("text(ctx,'МАСТЕРСКАЯ ВОК'"));
-console.log('Receipt history: old event, old balance, refund, zero balance, share and archive PASS');
+const badLedger={id:'deposit:confirm:B-7630',date:'2026-12-08T08:26:00Z',
+ type:'СПИСАНИЕ',amount:-500,event:'240',numbers:'5,28',booking:'B-7630'};
+const goodBooking={code:'B-7630',key:'player-test',event:'240',numbers:[28,50]};
+const actual=receipt.fromLedger({key:'player-test',balance:1750,history:[badLedger]},badLedger,
+ {name:'Тестовая участница'},goodBooking);
+assert.deepEqual(Array.from(actual.numbers),[28,50],'Booking 50,28 must override corrupted ledger 5,28');
+assert.equal(actual.ledgerMismatch,true,'Bad historical ticket cell must be reported');
+assert(receipt.textForPost(actual).includes('№28, №50'),'VK comment must use the corrected tickets');
+assert.deepEqual(Array.from(receipt.cleanNums('50,28')),[28,50]);
+assert.throws(()=>receipt.fromLedger({key:'wrong',balance:1750,history:[badLedger]},badLedger,
+ {},goodBooking),/владельцем/);
+assert.throws(()=>receipt.fromLedger({key:'player-test',balance:1750,history:[badLedger]},badLedger,
+ {},null),/исходная бронь/);
+console.log('Receipt history: old event, old balance, refund, zero balance, verified numbers, direct download and archive PASS');
