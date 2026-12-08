@@ -5,7 +5,19 @@
   'use strict';
   const W=900, BASE_H=1160;
   const money = n => (Number(n)||0).toLocaleString('ru-RU')+' ₽';
-  const cleanNums = values => [...new Set((Array.isArray(values)?values:String(values||'').split(/[,;.\s№#]+/)).map(Number).filter(n=>Number.isInteger(n)&&n>0))].sort((a,b)=>a-b);
+  // No permissive parseInt: numbers must be positive integers, not partial
+  // fragments from an accidental Sheets float or a malformed column value.
+  const cleanNums = values => {
+    const pieces=Array.isArray(values)?values:String(values==null?'':values).split(/[,;.\s№#]+/);
+    const out=[];
+    pieces.forEach(v=>{
+      const t=String(v).trim();
+      if(!/^\d+$/.test(t))return;
+      const n=Number(t);if(Number.isSafeInteger(n)&&n>0&&!out.includes(n))out.push(n);
+    });
+    return out.sort((a,b)=>a-b);
+  };
+  const identicalNums=(a,b)=>a.length===b.length&&a.every((n,i)=>n===b[i]);
   const short = (value, max) => {
     const s=String(value==null?'':value).replace(/[\x00-\x1f]/g,' ').trim();
     return s.length>max?s.slice(0,max-1)+'…':s;
@@ -133,7 +145,7 @@
    * balance immediately AFTER the original debit, not the current balance.
    * Reject operations that have no stable ledger ID.
    */
-  function fromLedger(account, op, profile) {
+  function fromLedger(account, op, profile, booking) {
     if(!account||!op||!op.id||String(op.type)!=='СПИСАНИЕ'||Number(op.amount)>=0||
        !String(op.booking||'').trim()||!String(op.numbers||'').trim())
       throw new Error('Операция не является подтверждённой депозитной бронью');
@@ -144,11 +156,24 @@
     const balance=Number(account.balance)-newer;
     if(!Number.isFinite(balance)||balance<0)throw new Error('Невозможно восстановить исторический остаток');
     const refunded=history.some(x=>String(x.type)==='ВОЗВРАТ'&&String(x.booking)===String(op.booking));
-    return validate({
+    if(!booking||String(booking.code)!==String(op.booking)||
+       String(booking.key||booking.vkKey||'')!==String(account.key))
+      throw new Error('Для чека требуется проверенная исходная бронь с совпадающим кодом и владельцем');
+    const actualNumbers=cleanNums(booking.numbers);
+    if(!actualNumbers.length||actualNumbers.length>500)
+      throw new Error('В подтверждённой брони отсутствуют корректные номерки');
+    const recordedNumbers=cleanNums(op.numbers);
+    const mismatch=!identicalNums(recordedNumbers,actualNumbers);
+    // Amount remains the historical ledger fact, not a recalculated debit.
+    const receipt=validate({
       name:(profile&&profile.name)||account.name,photo:(profile&&profile.photo)||'',
-      numbers:op.numbers,amount:-Number(op.amount),balance,
-      event:op.event,booking:op.booking,date:op.date,operation:op.id,refunded
+      numbers:actualNumbers,amount:-Number(op.amount),balance,
+      event:booking.event||op.event,booking:op.booking,date:op.date,operation:op.id,refunded
     });
+    receipt.ledgerMismatch=mismatch;
+    receipt.ledgerNumbers=recordedNumbers;
+    receipt.canonicalNumbers=actualNumbers;
+    return receipt;
   }
-  global.BokDepositReceipt=Object.freeze({render,validate,filename,textForPost,fromLedger});
+  global.BokDepositReceipt=Object.freeze({render,validate,filename,textForPost,fromLedger,cleanNums,identicalNums});
 })(window);
