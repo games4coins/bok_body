@@ -1004,50 +1004,61 @@
           }
         }catch(_){}
       }
-      const data=receipt.fromLedger(account,ledger,{name:opts.name||account.name,photo});
+      // Never use the ledger cell for ticket IDs: Sheets can autocast it.
+      // Resolve the booking directly from GAS and require a matching owner.
+      const source=await api.post('adminDepositReceipt',{
+        password:A.pw,code:ledger.booking,operationId:ledger.id
+      });
+      if(!source.ok)throw new Error((source.error&&source.error.message)||
+        'Не удалось сверить номера исходной брони с сервером');
+      if(String(source.key)!==String(account.key)||String(source.code)!==String(ledger.booking)||
+         String(source.operationId)!==String(ledger.id))
+        throw new Error('Проверка источника чека не пройдена: код или владелец отличаются');
+      const data=receipt.fromLedger(account,ledger,
+        {name:opts.name||account.name,photo},
+        {code:source.code,key:source.key,numbers:source.numbers,event:source.event});
       // The PNG and text are local to this browser; no VK token or money is transmitted.
       const canvas=await receipt.render(data);
       const png=canvas.toDataURL('image/png');
-      const preview=h('img',{src:png,alt:'Исторический премиальный чек депозитной брони',
+      let saveUrl=png;
+      // Blob download is more reliable on Android and desktop than data URLs.
+      try{
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+        if(blob&&URL.createObjectURL)saveUrl=URL.createObjectURL(blob);
+      }catch(_){}
+      const preview=h('img',{src:png,alt:'Проверенный PNG-чек депозитной брони',
         class:'bok-deposit-receipt-image'});
-      const download=h('a',{class:'btn btn-primary',href:png,download:receipt.filename(data)},'⬇ Скачать PNG');
-      const open=h('a',{class:'btn btn-soft',href:png,target:'_blank',rel:'noopener noreferrer'},'↗ Открыть изображение');
+      const download=h('a',{class:'btn btn-primary',href:saveUrl,
+        download:receipt.filename(data)},'⬇ Сохранить PNG');
+      const open=h('a',{class:'btn btn-soft',href:saveUrl,target:'_blank',
+        rel:'noopener noreferrer'},'🖼 Открыть изображение');
       const copy=h('button',{class:'btn btn-soft',type:'button',onclick:async()=>{
         const ok=await copyText(receipt.textForPost(data));
-        toast(ok?'Текст для поста скопирован':'Не получилось скопировать текст',ok?null:'bad');
-      }},'📋 Текст для поста');
-      const share=h('button',{class:'btn btn-primary',type:'button',onclick:async()=>{
-        const post=receipt.textForPost(data);
-        try{
-          // Native share can hand PNG + text to the installed VK app on mobile.
-          // It is a user-directed share sheet, NOT an automatic wall publication.
-          if(typeof File==='function'&&navigator.share&&navigator.canShare){
-            const bytes=atob(png.split(',')[1]);
-            const array=new Uint8Array(bytes.length);
-            for(let i=0;i<bytes.length;i++)array[i]=bytes.charCodeAt(i);
-            const file=new File([array],receipt.filename(data),{type:'image/png'});
-            if(navigator.canShare({files:[file]})){
-              await navigator.share({files:[file],title:'Подтверждение брони · Мастерская ВОК',text:post});
-              return;
-            }
-          }
-          // Fallback: make both assets available, then open VK. Attaching is manual.
-          download.click();
-          // Open from the original tap before awaiting clipboard permissions.
-          window.open('https://vk.com/feed','_blank','noopener,noreferrer');
-          const copied=await copyText(post);
-          toast(copied?'PNG скачан, текст скопирован. Прикрепите чек в посте ВК.':
-            'PNG скачан. Скопируйте текст и прикрепите чек в ВК.',null,9500);
-        }catch(e){
-          if(e&&e.name==='AbortError')return;
-          toast('Отправка не удалась — используйте «Скачать PNG» и «Текст для поста».','bad');
-        }
-      }},'📤 Отправить в ВК');
-      openModal([h('h3',null,'✨ Премиум-чек · Мастерская ВОК'),
-        h('p',{class:'hint'},'Суммы и остаток — на дату исходной операции из журнала. Это подтверждение списания условного тестового баланса, не банковский чек.'),
-        data.refunded?h('p',{class:'msg'},'↩ Эта бронь позднее была отменена, средства возвращены. Чек помечен как отменённый.'):null,
-        preview,h('div',{class:'bok-deposit-receipt-actions'},download,open,copy,share),
-        h('p',{class:'hint'},'«Отправить в ВК» откроет системное меню публикации с PNG и текстом, если устройство поддерживает передачу файлов. Иначе сохранит PNG и откроет ВК для ручного прикрепления.')]);
+        toast(ok?'Текст комментария скопирован':'Не удалось скопировать текст',ok?null:'bad');
+      }},'📋 Скопировать текст');
+      // postUrl is configured by the administrator in the SAME app settings.
+      const postUrl=A.st&&Array.isArray(A.st.form)?
+        String((A.st.form.find(f=>f.key==='postUrl')||{}).value||'').trim():'';
+      const validPost=/^https:\/\/(?:vk\.ru|vk\.com|m\.vk\.com)\/wall-?\d+_\d+(?:[?#].*)?$/i.test(postUrl);
+      const comment=validPost?
+        h('a',{class:'btn btn-primary',href:postUrl,target:'_blank',
+          rel:'noopener noreferrer',onclick:()=>{
+            copyText(receipt.textForPost(data)).then(ok=>{
+              if(ok)toast('Текст скопирован. Открылся нужный пост — прикрепите сохранённый PNG к комментарию.');
+            }).catch(()=>{});
+          }},'💬 Открыть комментарии ВК'):
+        h('span',{class:'hint'},'Для перехода в комментарии укажите ссылку на пост в настройке «Ссылка на пост для комментария».');
+      const mismatch=data.ledgerMismatch?h('div',{class:'msg err'},
+        '⚠ Обнаружено расхождение в старой записи журнала: сохранено «'+
+        (ledger.numbers||'—')+'», в подтверждённой брони — '+
+        data.numbers.map(n=>'№'+n).join(', ')+
+        '. PNG сформирован по исходной брони. Журнал и баланс не изменены.'):null;
+      openModal([h('h3',null,'✨ Проверенный чек · Мастерская ВОК'),
+        h('p',{class:'hint'},'Номерки сверены с исходной бронью на сервере. Сумма и остаток взяты из журнала списаний. Это условный тестовый баланс, не банковский чек.'),
+        mismatch,
+        data.refunded?h('p',{class:'msg'},'↩ Бронь позднее отменена, средства возвращены.'):null,
+        preview,h('div',{class:'bok-deposit-receipt-actions'},download,open,copy,comment),
+        h('p',{class:'hint'},'Сохранение на Android обычно открывает загрузку PNG. На iPhone откройте изображение, удерживайте палец и выберите «Сохранить в Фото». Кнопка комментариев откроет пост из настроек, а текст будет скопирован. Изображение нужно прикрепить вручную; без дополнительных прав VK API автоматическая публикация недоступна.')]);
     }catch(e){
       console.error('BOK deposit receipt:',e);
       toast('Чек не создан: '+(e&&e.message||'ошибка изображения'),'bad',10000);
