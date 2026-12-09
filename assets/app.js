@@ -679,7 +679,7 @@
         if(achDetails.open)loadAchievements();
       });
       const achIconMap={
-        streak5:'🧵',streak10:'🧶',streak15:'👑',
+        streak5:'🧵',streak10:'🧶',streak15:'👑',streakEvery5:'💎',
         visits10:'👧',visits20:'🎀',visits30:'🏰',
         tickets5:'🎟️',tickets10:'🧳',tickets15:'🚂',
         friend10:'💝',miss3:'😴',
@@ -693,10 +693,11 @@
         freeze1:11,thaw1:12,exchange30:13,exchange60:14,exchange90:15
       };
       const achCard=a=>{
-        const earned=!!a.earned,ready=!earned&&!!a.ready,target=Math.max(1,Number(a.target)||1);
+        const repeat=!!a.repeatable;
+        const earned=!!a.earned,ready=!!a.ready&&(!earned||repeat),target=Math.max(1,Number(a.target)||1);
         const hasProgress=a.progress!==null&&a.progress!==undefined&&
           a.progress!==''&&Number.isFinite(Number(a.progress));
-        const progress=earned?target:hasProgress?Math.min(target,Math.max(0,Number(a.progress))):null;
+        const progress=repeat?(hasProgress?Math.min(target,Math.max(0,Number(a.progress))):null):earned?target:hasProgress?Math.min(target,Math.max(0,Number(a.progress))):null;
         const pct=progress===null?0:Math.min(100,Math.round(progress/target*100));
         const progressLabel=progress===null?'Прогресс не рассчитан':
           (Math.round(progress*100)/100)+'/'+target+' · '+pct+'%';
@@ -713,9 +714,10 @@
             artPosition?h('span',{class:'bok-ach-sprite-art',style:artPosition}):null),
           h('div',{class:'bok-ach-copy'},
             h('div',{class:'bok-ach-title'},String(a.title||'Достижение')),
+            repeat?h('div',{class:'bok-ach-repeat-count'},'💎 Получено наград: '+Number(a.earnedCount||0)) :null,
             h('div',{class:'bok-ach-description'},String(a.description||'')+
               (Number(a.target)>0?' · '+a.target:'')),
-            h('div',{class:'bok-ach-progress-label'},ready?'✓ Условие выполнено · начисление ожидается':progressLabel),
+            h('div',{class:'bok-ach-progress-label'},ready?'✓ Новая пятёрка · начисление ожидается':progressLabel),
             h('div',{class:'bok-ach-track',role:'progressbar',
               'aria-label':'Прогресс: '+String(a.title||''),
               'aria-valuemin':'0','aria-valuemax':String(target),
@@ -1313,6 +1315,76 @@
             h('span',{class:'bok-wheel-spins-icon','aria-hidden':'true'},'🎟️'),
             h('span',null,'Доступно вращений: '),
             h('b',null,String(data.spins)));
+          // Exchange exactly three server-approved unissued wheel prizes.
+          // A stable request ID survives network errors and prevents double credit.
+          const permitted=new Set((data.recycleEligibleIds||[]).map(String));
+          const candidates=(data.wins||[]).filter(w=>permitted.has(String(w.id)));
+          const chosen=new Set();
+          const pickedLabel=h('p',{class:'bok-wheel-recycle-count'},'Выбрано 0 из 3');
+          const recycleButton=h('button',{class:'btn btn-primary btn-block',type:'button',
+            disabled:true,onclick:async()=>{
+              const ids=[...chosen];
+              if(ids.length!==3)return toast('Выберите ровно три приза','bad');
+              if(!confirm('Обменять выбранные 3 приза барабана на 1 вращение? Подарки будут отмечены выданными. Отменить обмен нельзя.'))return;
+              const storage='bok-wheel-recycle-pending-v1';
+              let pending=null;
+              try{pending=JSON.parse(localStorage.getItem(storage)||'null');}catch(_){}
+              if(!pending){
+                pending={requestId:crypto.randomUUID?crypto.randomUUID():
+                  String(Date.now())+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2),
+                  ids:ids};
+                try{localStorage.setItem(storage,JSON.stringify(pending));}catch(_){}
+              }
+              recycleButton.disabled=true;recycleButton.textContent='⏳ Выполняем обмен…';
+              try{
+                const result=await api.post('bokWheelRecycle',{
+                  vkAccessToken:window.BokVK.token(),requestId:pending.requestId,ids:pending.ids});
+                if(!result||!result.ok){
+                  const msg=result?.error?.message||'Не удалось подтвердить обмен';
+                  if(result?.error&&['GIFT','INPUT','REQUEST_CONFLICT','NOT_LINKED'].includes(result.error.code))
+                    try{localStorage.removeItem(storage);}catch(_){}
+                  toast(msg,'bad',9000);loadWheel();return;
+                }
+                try{localStorage.removeItem(storage);}catch(_){}
+                toast('🎡 Три приза обменяны на одно вращение!',null,7000);
+                S.lastKnownSpins=Number(result.spins);loadWheel();
+              }catch(_){
+                toast('Связь прервалась. Обмен сохранён для безопасного повтора.', 'bad',9000);
+                loadWheel();
+              }
+            }},'🎡 Обменять 3 приза на 1 вращение');
+          const updateRecycle=()=>{
+            pickedLabel.textContent='Выбрано '+chosen.size+' из 3';
+            recycleButton.disabled=chosen.size!==3;
+          };
+          const recycleCards=candidates.map(w=>{
+            const cb=h('input',{type:'checkbox',onchange:()=>{
+              if(cb.checked&&chosen.size>=3){cb.checked=false;return;}
+              if(cb.checked)chosen.add(String(w.id));else chosen.delete(String(w.id));
+              updateRecycle();
+            }});
+            return h('label',{class:'bok-wheel-recycle-item'},cb,
+              h('span',null,'🎁 '+String(w.title||'Подарок')));
+          });
+          let replay=null;
+          try{replay=JSON.parse(localStorage.getItem('bok-wheel-recycle-pending-v1')||'null');}catch(_){}
+          const recycleBox=h('details',{class:'bok-wheel-recycle bok-cab-gift-group'},
+            h('summary',null,'🔁 Обменять 3 ненужных приза на 1 вращение'),
+            h('p',{class:'hint'},'Выберите три невыданных приза барабана. После обмена они станут выданными и будут списаны из доступных подарков. «Ничего», использованные и игровые бонусы не участвуют.'),
+            replay?h('button',{class:'btn btn-soft btn-block',type:'button',
+              onclick:async()=>{
+                try{
+                  const res=await api.post('bokWheelRecycle',{vkAccessToken:window.BokVK.token(),
+                    requestId:replay.requestId,ids:replay.ids});
+                  if(res?.ok){localStorage.removeItem('bok-wheel-recycle-pending-v1');toast('Обмен подтверждён: +1 вращение');}
+                  else toast(res?.error?.message||'Проверка обмена не удалась','bad');
+                }catch(_){toast('Нет связи с сервером','bad');}
+                loadWheel();
+              }},'↻ Проверить незавершённый обмен'):null,
+            candidates.length>=3?h('div',{class:'bok-wheel-recycle-list'},...recycleCards):
+              h('p',{class:'hint'},'Для обмена нужно не меньше 3 подходящих невыданных призов. Сейчас доступно: '+candidates.length+'.'),
+            candidates.length>=3?pickedLabel:null,
+            candidates.length>=3?recycleButton:null);
           const nothingProgress=Number(data.nothingProgress);
           const nothingHint=Number.isInteger(nothingProgress)&&nothingProgress>=0&&nothingProgress<3?
             h('p',{class:'bok-wheel-nothing-progress'},'🍀 Три «Ничего» = одно бонусное вращение · ',
@@ -1330,7 +1402,7 @@
             bokWheelArt(data),counter,nothingHint,button,
             h('p',{class:'bok-wheel-server-wait',role:'status',hidden:true},
               'Определяем выигрыш на сервере. Колесо остановится сразу на настоящем призе.'),
-            mute,catalogue,
+            mute,catalogue,recycleBox,
             h('h4',{class:'bok-wheel-history-heading'},'📦 Мои выигрыши'),
             ...['ОЖИДАЮТ','ВЫДАНЫ','ОБМЕНЯНЫ'].map((kind)=>{
               const all=(data.wins||[]).slice().reverse().filter(w=>
