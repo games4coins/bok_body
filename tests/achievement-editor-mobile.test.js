@@ -18,7 +18,7 @@ assert(editor.includes("h('details',{class:'bok-counter-history-details'"),'Hist
 assert(editor.includes('counterSave.disabled='),'Save must be disabled without valid changes');
 assert(editor.includes('expected:previous'),'Keep stale-write protection');
 assert(editor.includes('requestId}'),'Keep idempotency key');
-assert(app.includes("const earned=!!a.earned,ready=!earned&&!!a.ready"),'Achievement ready state missing');
+assert(app.includes("const earned=!!a.earned,ready=!!a.ready&&(!earned||repeat)"),'Achievement ready state missing');
 assert(app.includes("ready?'✓':'🔒'"),'Ready badges must not show lock');
 assert(app.includes('bok-ach-ready'),'Ready visual style missing');
 assert(css.includes('.bok-counter-edit-fields')&&css.includes('.bok-ach-ready .bok-ach-status'));
