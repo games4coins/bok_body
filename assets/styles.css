@@ -1968,3 +1968,15 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
  .bok-x-admin-rate>.sw{grid-column:1/-1}
  .bok-x-stats{gap:4px}
 }
+
+/* BOK 6.7.63 — gift-to-spin wheel exchange and repeatable achievement */
+.bok-wheel-recycle{margin:12px 0;padding:12px;border:1px solid #d5b9e8;
+ background:linear-gradient(130deg,#fff9fa,#f7f2ff);border-radius:16px}
+.bok-wheel-recycle>summary{cursor:pointer;color:#75406f;font-weight:800;line-height:1.55}
+.bok-wheel-recycle-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px;margin:12px 0}
+.bok-wheel-recycle-item{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #e8d8e6;
+ background:#fff;border-radius:11px;font-size:12px;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+.bok-wheel-recycle-item input{width:18px;height:18px;flex-shrink:0;accent-color:#bb66a2}
+.bok-wheel-recycle-count{color:#7a526e;font-weight:750;text-align:center;margin:8px 0}
+.bok-ach-repeat-count{padding:5px 8px;border-radius:9px;background:#ffe8b27a;color:#84512f;font-weight:850;font-size:11px}
+@media(max-width:550px){.bok-wheel-recycle-list{grid-template-columns:1fr}}
