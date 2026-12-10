@@ -667,7 +667,7 @@
       const achHeading=h('span',{class:'bok-ach-heading'},
         h('span',{class:'bok-ach-trophy','aria-hidden':'true'},'🏆'),
         h('span',null,'Достижения · ',achCount));
-      const achToggle=h('span',{class:'bok-ach-toggle','aria-hidden':'true'},'Свернуть ⌃');
+      const achToggle=h('span',{class:'bok-ach-toggle','aria-hidden':'true'},'Развернуть ⌄');
       const achSummary=h('summary',{class:'bok-ach-summary'},achHeading,achToggle);
       const achBody=h('div',{class:'bok-ach-body'},
         h('p',{class:'hint'},'Загружаем достижения…'));
@@ -1403,7 +1403,7 @@
             h('p',{class:'bok-wheel-server-wait',role:'status',hidden:true},
               'Определяем выигрыш на сервере. Колесо остановится сразу на настоящем призе.'),
             mute,catalogue,recycleBox,
-            h('h4',{class:'bok-wheel-history-heading'},'📦 Мои выигрыши'),
+            h('h4',{class:'bok-wheel-history-heading'},'📦 Подарки личного кабинета'),
             ...['ОЖИДАЮТ','ВЫДАНЫ','ОБМЕНЯНЫ'].map((kind)=>{
               const all=(data.wins||[]).slice().reverse().filter(w=>
                 kind==='ВЫДАНЫ'?w.status==='ВЫДАН':kind==='ОБМЕНЯНЫ'?w.status==='ОБМЕНЯН':w.status!=='ВЫДАН'&&w.status!=='ОБМЕНЯН');
@@ -1470,8 +1470,10 @@
         }).catch(()=>{});
       }
       const myGifts=p.gifts||[];
-      const pendingGifts=myGifts.filter(g=>!g.received);
-      const deliveredGifts=myGifts.filter(g=>g.received);
+      const liveGifts=myGifts.filter(g=>g.category!=='CABINET');
+      const cabinetGifts=myGifts.filter(g=>g.category==='CABINET');
+      const pendingGifts=liveGifts.filter(g=>!g.received);
+      const deliveredGifts=liveGifts.filter(g=>g.received);
       const giftLine=(g)=>h('div',{class:'bok-cab-gift-row'},
         h('span',{class:'bok-cab-gift-emoji','aria-hidden':'true'},g.received?'✅':'🎁'),
         h('div',{class:'bok-cab-gift-copy'},
@@ -1487,14 +1489,17 @@
           h('summary',null,'Показать ещё '+(items.length-3)),
           ...items.slice(3).map(giftLine)):null);
       const gifts=h('section',{class:'bok-cab-panel bok-cab-gifts'},
-        h('h4',null,'🎁 Моя коллекция'),
+        h('h4',null,'🎁 Подарки эфиров'),
         h('div',{class:'bok-cab-gift-counts'},
           h('span',null,'📦 Ожидают: '+pendingGifts.length),
           h('span',null,'✅ Получены: '+deliveredGifts.length)),
-        myGifts.length?
+        liveGifts.length?
           h('div',null,giftGroup('📦 Ожидают выдачи',pendingGifts,true),
             giftGroup('✅ Получены',deliveredGifts,false)):
-          h('p',{class:'hint'},'Подарков пока нет'));
+          h('p',{class:'hint'},'Подарков эфиров пока нет'),
+        cabinetGifts.length?h('div',{class:'bok-club-cabinet-gifts'},h('h4',null,'🎡 Подарки кабинета'),
+          giftGroup('📦 Ожидают выдачи',cabinetGifts.filter(g=>!g.received),true),
+          giftGroup('✅ Получены',cabinetGifts.filter(g=>g.received),false)):null);
       const exchangeHost=h('section',{class:'bok-cab-panel bok-cab-exchange'});
       if(authenticated&&window.BokExchange){
         window.BokExchange.mount(exchangeHost,{api,getToken:()=>window.BokVK.ensureToken()});

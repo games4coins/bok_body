@@ -665,8 +665,9 @@
     const unlockBackfillButton=h('button',{class:'btn btn-soft',onclick:async()=>{
       const p=await act('adminUnlockBackfill',{apply:false});
       if(!p)return;
+      if(p.review&&p.review.length)alert('Требуют ручной проверки: '+p.review.length+'\n'+p.review.slice(0,10).map(x=>x.key+' · '+x.reason).join('\n'));
       if(!p.count){toast('Исторических ачивок для переноса не найдено');return;}
-      const names=(p.items||[]).slice(0,15).map(x=>x.key+' · '+x.title+' → '+(x.achievement||'Все открыты')).join('\n');
+      const names=(p.items||[]).slice(0,15).map(x=>x.key+' · '+x.title+' → '+(x.achievement||'Дополнительное вращение')).join('\n');
       if(!confirm('Будут обработаны '+p.count+' исторических выигрышей с действием «Разблокировка ачивки».\n'+names+'\nПеренести сейчас?'))return;
       const result=await act('adminUnlockBackfill',{apply:true,confirm:'ACTIVATE_UNLOCK_BACKFILL'});
       if(result){api.invalidateBalances();toast('Обработано выигрышей: '+result.count);achievementsView();}
