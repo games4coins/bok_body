@@ -879,6 +879,7 @@
       rewardReady?rewardAction:null,rewardReady?rewardParam:null,
       rewardReady?h('button',{class:'btn btn-soft',onclick:async()=>{
         const id=prizeId.value.trim();if(!id)return toast('Сначала выберите сохранённый приз','bad');
+        if(id==='bok-favorite-number-v1')return toast('У любимого номерка встроенное бронирование. Можно изменить вес и активность.','bad');
         if(!confirm('Назначить действие '+rewardAction.value+' для приза '+id+'?'))return;
         // Show the actual server error code to distinguish an obsolete
         // deployment (BAD_ACTION) from an unsupported rule (BAD_RULE).
