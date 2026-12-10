@@ -4,6 +4,8 @@
  const {h,fill,toast}=window.Nomerok;
  function el(tag,props,...children){return h(tag,props,...children);}
  function btn(label,fn,kind){return el('button',{type:'button',class:'btn '+(kind||'btn-soft')+' btn-sm',onclick:fn},label);}
+ function category(g){return g.category||(g.source==='WHEEL'?'CABINET':'LIVE');}
+ function categoryLabel(g){return category(g)==='CABINET'?'Кабинет':'Эфир';}
  function currency(n){return (Number(n)||0)+' BC';}
  function mount(host,options){
    const api=options.api, getToken=options.getToken;
@@ -36,7 +38,7 @@
        el('div',{class:'bok-x-item'},el('b',null,g.title||'Подарок'),
          el('small',null,(g.event==='BOK Exchange'?'BOK Exchange'+(g.wonAt?' · '+g.wonAt:''):
            g.source==='WHEEL'?'Приз барабана':g.event?'Эфир №'+g.event:'Коллекция BOK')+
-         ' · ценность '+currency(g.bc)+' · мастерская принимает за '+currency(g.buyBc==null?g.bc:g.buyBc))),
+         ' · '+categoryLabel(g)+' · ценность '+currency(g.bc)+' · мастерская принимает за '+currency(g.buyBc==null?g.bc:g.buyBc))),
        extra||el('span',{class:'bok-x-muted'},g.received?'Получен':'Ожидает'));
    }
    function draw(){
@@ -57,8 +59,13 @@
      const myOpen=(state.myLots||[]).filter(l=>l.status==='OPEN'||l.status==='MATCHED');
      const giftOptions=pending.filter(g=>!g.locked&&!g.onlyStudio);
      const selector=el('select',{class:'input','aria-label':'Выберите подарок'},
-       ...giftOptions.map(g=>el('option',{value:g.id},g.title)));
+       ...giftOptions.map(g=>el('option',{value:g.id},categoryLabel(g)+' · '+g.title)));
      const wish=el('input',{class:'input',maxlength:'160',placeholder:'Что хотите получить взамен (необязательно)'});
+     const recipient=el('input',{class:'input',type:'url',placeholder:'Ссылка VK подруги','aria-label':'Ссылка VK подруги'});
+     const giveSelector=el('select',{class:'input','aria-label':'Подарок для подруги'},...giftOptions.map(g=>el('option',{value:g.id},categoryLabel(g)+' · '+g.title)));
+     const give=giftOptions.length&&state.capabilities.giftClub?el('div',{class:'bok-x-add'},el('h4',null,'💝 Подарить подруге'),giveSelector,recipient,
+       btn('Подарить',()=>{if(!recipient.value.trim())return toast('Укажите ссылку VK подруги','bad');
+         action('bokGiftClubGive',{giftId:giveSelector.value,recipient:recipient.value.trim(),requestId:crypto.randomUUID()},'Передать выбранный подарок подруге?');},'btn-primary')):null;
      const create=giftOptions.length?el('div',{class:'bok-x-add'},el('h4',null,'📣 Выставить на биржу'),
        el('p',{class:'hint'},'Подарки с отметкой «Только мастерской» здесь не показываются, но доступны во вкладке «Мастерская». Все остальные можно свободно предлагать участницам.'),
        selector,wish,
@@ -79,23 +86,23 @@
        el('span',null,'📦 Ожидают: '+pending.length),
        el('span',null,'✅ Получены: '+received.length),
        el('span',null,'🔁 На бирже: '+myOpen.length)),
-       pendingView,receivedView,create,
+       pendingView,receivedView,give,create,
        el('h4',null,'Мои объявления'),
        ...lines(myOpen.map(l=>el('div',{class:'bok-x-line'},
           el('span',{class:'bok-x-item'},l.wish||'Обмен подарком · '+l.giftId.slice(0,8)),
           l.status==='OPEN'?btn('Снять',()=>action('bokXCancelLot',{id:l.id})) :
           el('span',{class:'bok-x-muted'},'Предложение принято'))),'Активных лотов нет'));
    }
-   function pickGifts(callback,mode){
-     const possible=(state.myGifts||[]).filter(g=>!g.received&&!g.locked&&(mode!=='P2P'||!g.onlyStudio));
+   function pickGifts(callback,mode,requiredCategory){
+     const possible=(state.myGifts||[]).filter(g=>!g.received&&!g.locked&&(mode!=='P2P'||!g.onlyStudio)&&(!requiredCategory||category(g)===requiredCategory));
      const chosen=new Set(),out=el('div',{class:'bok-x-picker'}),summary=el('p',{class:'hint'});
      function change(){summary.textContent='Выбрано: '+chosen.size+' · максимум 8';callback(Array.from(chosen));}
      fill(out,...possible.map(g=>{
        const cb=el('input',{type:'checkbox',onchange:e=>{
-         if(e.target.checked){if(chosen.size>=8){e.target.checked=false;return toast('Максимум 8 подарков','bad');}chosen.add(g.id);}
+         if(e.target.checked){if([...chosen].some(id=>category(possible.find(x=>x.id===id))!==category(g))){e.target.checked=false;return toast('Выбирайте подарки одной категории','bad');}if(chosen.size>=8){e.target.checked=false;return toast('Максимум 8 подарков','bad');}chosen.add(g.id);}
          else chosen.delete(g.id);change();
        }});
-       return el('label',{class:'bok-x-check'},cb,el('span',null,g.title+' · '+currency(g.buyBc==null?g.bc:g.buyBc)+' к зачёту'));
+       return el('label',{class:'bok-x-check'},cb,el('span',null,categoryLabel(g)+' · '+g.title+' · '+currency(g.buyBc==null?g.bc:g.buyBc)+' к зачёту'));
      }));
      summary.textContent='Выбрано: 0 · максимум 8';
      return {node:el('div',null,out,summary),ids:()=>Array.from(chosen)};
@@ -103,7 +110,7 @@
    function drawMarket(){
      const lots=(state.market||[]).filter(l=>!l.own);
      const entries=lots.map(l=>{
-       const pick=pickGifts(()=>{},'P2P');
+       const pick=pickGifts(()=>{},'P2P',l.category);
        const form=el('details',{class:'bok-x-offer'},
          el('summary',null,'Предложить обмен'),
          el('p',{class:'hint'},'Выберите свои подарки. Подруга подтвердит предложение, затем администратор завершит сделку.'),
@@ -114,7 +121,7 @@
          el('p',{class:'hint'},'Владелица: '+l.ownerName+' · ориентир '+currency(l.bc)),
          l.wish?el('p',{class:'hint'},'Хочет: '+l.wish):null,form);
      });
-     fill(main,el('p',{class:'hint'},'Обмены только невручёнными подарками. BC — справочный курс, не деньги.'),
+     fill(main,el('p',{class:'hint'},'Обменивайте подарки только внутри одной категории: кабинет или эфир. BC — справочный курс, не деньги.'),
        ...lines(entries,'Пока нет объявлений других участниц.'));
    }
    function drawShop(){
@@ -206,7 +213,7 @@
        ...lines(outgoing,'История обменов пока пуста.'));
    }
    const details=el('details',{class:'bok-x-root'},
-     el('summary',null,'🔁 BOK Exchange · Биржа подарков'),
+     el('summary',null,'🎁 BOK Gift Club · Биржа подарков'),
      el('div',{class:'bok-x-layout'},tabs,status,main));
    details.addEventListener('toggle',()=>{if(details.open&&!state)update();});
    fill(host,details);
