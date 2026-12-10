@@ -2009,3 +2009,11 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
  .bok-cabinet-sheet .bok-wheel-history-row>.bok-wheel-history-status{grid-column:2;justify-self:start}
  .bok-cabinet-sheet .bok-x-line{flex-wrap:wrap}
 }
+
+.bok-cabinet-sheet .bok-club-category{padding:10px;border:1px solid #e6d3c4;border-radius:14px;background:#fff;margin-block:12px;min-width:0}
+.bok-cabinet-sheet .bok-club-category h4{color:#70472e;margin:4px 0 8px}
+.bok-cabinet-sheet .bok-club-cabinet-gifts{border-top:1px solid #e6d3c4;margin-top:12px;padding-top:12px}
+.bok-cabinet-sheet .bok-x-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bok-cabinet-sheet .bok-x-tabs button{min-width:0;width:100%}
+.bok-cabinet-sheet .bok-x-item{min-width:0;overflow-wrap:anywhere}
+.bok-cabinet-sheet .bok-x-add,.bok-cabinet-sheet .bok-x-layout{min-width:0;max-width:100%}
