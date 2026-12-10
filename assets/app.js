@@ -1188,6 +1188,7 @@
       function bokPrizeReveal(prize,onClose,outcome){
         const isNothing=/^ничего[!.\\s]*$/i.test(String(prize&&prize.title||'').trim());
         const isBonus=!!(isNothing&&outcome&&outcome.nothingMilestone);
+        const isFavorite=String(prize&&prize.id)==='bok-favorite-number-v1';
         const progress=outcome&&Number.isFinite(Number(outcome.nothingProgress))?
           Number(outcome.nothingProgress):null;
         const extra=outcome&&Number(outcome.bonusSpinsApplied)>0?
@@ -1208,9 +1209,13 @@
             'Все три «Ничего» отмечены выданными · вращение начислено автоматически':
             isNothing&&progress!==null?
               '«Ничего»: '+progress+'/3 · каждые 3 дают дополнительное вращение':
+              isFavorite?'Выберите любимые номера в кабинете и используйте приз, когда удобно. Оплата отдельно.':
               'Выигрыш сохранён · ожидает выдачи'),
           extra>0&&!isBonus?h('p',{class:'bok-wheel-bonus-note'},
             '🎀 Дополнительно начислено вращений: '+extra):null,
+          isFavorite?h('button',{type:'button',class:'btn btn-primary btn-block',onclick:()=>{
+            close();favoritePanel.scrollIntoView({behavior:'smooth',block:'center'});favoriteInput.focus();
+          }},'💖 Забронировать любимый номерок'):null,
           closeButton));
         const onKey=e=>{if(e.key==='Escape')close();};
         let closed=false;
@@ -1295,7 +1300,7 @@
               const shown=Object.assign({},real||{},outcome.prize||{});
               // Keep the final, correct sector visible behind the result popup.
               // Refresh the cabinet only when the participant dismisses it.
-              bokPrizeReveal(shown,()=>loadWheel(),outcome);
+              bokPrizeReveal(shown,()=>{loadWheel();if(String(shown.id)==='bok-favorite-number-v1')favoriteLoad();},outcome);
               if(!animation.matched())toast('Приз получен. Каталог колеса изменился — обновите кабинет.',null,5000);
             }else{
               toast((outcome&&outcome.error&&outcome.error.message)||'Не удалось выполнить вращение','bad');
@@ -1469,6 +1474,68 @@
           }},'🔑 Активировать автобронь · '+state.availableGrants+' доступно'));
         }).catch(()=>{});
       }
+      // A server-side preference list, private to the VK ID account.
+      const favoriteInput=h('input',{class:'input',type:'text',placeholder:'7, 13, 28, 50, 62',
+        maxlength:40,autocomplete:'off','aria-label':'Любимые номерки через запятую'});
+      const favoriteStatus=h('p',{class:'hint',role:'status','aria-live':'polite'},'Загрузка…');
+      const favoriteActions=h('div',null);
+      const favoritePanel=h('section',{class:'bok-cab-panel',id:'bok-favorite-number'},
+        h('h4',null,'💖 Любимый номерок'),
+        h('p',{class:'hint'},'Укажите до 5 разных номерков по порядку предпочтения. Приз барабана резервирует первый свободный, даже на паузе. Оплата и подтверждение — как обычно.'),
+        h('label',null,'Мои любимые номерки',favoriteInput),
+        h('button',{class:'btn btn-soft btn-block',type:'button',onclick:()=>favoriteSave()},'Сохранить номерки'),
+        favoriteStatus,favoriteActions);
+      let favoriteBusy=false,favoriteSaved=null,favoriteSeq=0;
+      function favoriteRender(data,updateInput){
+        favoriteSaved=(data.numbers||[]).join(', ');
+        if(updateInput)favoriteInput.value=favoriteSaved;
+        const wins=Array.isArray(data.wins)?data.wins:[];
+        favoriteStatus.textContent='Доступно призов: '+wins.length+(data.paused?' · эфир на паузе':'');
+        const bookButton=h('button',{class:'btn btn-primary btn-block',type:'button',
+          disabled:!wins.length||!data.canBook,onclick:async()=>{
+            if(favoriteBusy)return;
+            if(favoriteInput.value.trim()!==favoriteSaved.trim()){
+              favoriteStatus.textContent='Сначала сохраните изменённый список номерков.';return;
+            }
+            if(!favoriteSaved){favoriteStatus.textContent='Сначала добавьте и сохраните любимые номерки.';favoriteInput.focus();return;}
+            if(!confirm('Использовать один приз? Будет забронирован первый свободный номерок из списка '+favoriteSaved+'. Оплата отдельно.'))return;
+            favoriteBusy=true;bookButton.disabled=true;bookButton.textContent='⏳ Резервируем номерок…';
+            try{
+              const vk=await window.BokVK.ensureToken();
+              if(!vk)throw new Error('Войдите повторно через VK ID');
+              const res=await api.post('book',{clientId:CLIENT,vkAccessToken:vk,favoriteWinId:wins[0]});
+              if(res?.ok){closeModal();showSuccess(res);refresh(false);return;}
+              favoriteStatus.textContent=res?.error?.message||'Бронь не создана. Проверьте и повторите.';
+            }catch(_){favoriteStatus.textContent='Связь прервалась. Повторите нажатие: повторная бронь не создастся.';}
+            finally{favoriteBusy=false;bookButton.disabled=false;bookButton.textContent='💖 Забронировать любимый номерок';}
+          }},'💖 Забронировать любимый номерок');
+        fill(favoriteActions,wins.length?bookButton:null,
+          wins.length&&!data.canBook?h('p',{class:'hint'},'Приз сохранён. Используйте его при открытом эфире или на паузе.'):null,
+          !wins.length?h('p',{class:'hint'},'Приз можно выиграть на барабане удачи.'):null);
+      }
+      async function favoriteLoad(){
+        if(!authenticated)return;
+        const seq=++favoriteSeq;
+        try{
+          const vk=await window.BokVK.ensureToken();
+          const data=await api.post('favoriteNumberState',{vkAccessToken:vk});
+          if(seq!==favoriteSeq)return;
+          if(data?.ok)favoriteRender(data,favoriteSaved===null||favoriteInput.value===favoriteSaved);
+          else favoriteStatus.textContent=data?.error?.message||'Любимые номерки пока недоступны.';
+        }catch(_){if(seq===favoriteSeq)favoriteStatus.textContent='Не удалось загрузить список. Повторите позже.';}
+      }
+      async function favoriteSave(){
+        if(favoriteBusy)return;
+        favoriteBusy=true;++favoriteSeq;
+        try{
+          const vk=await window.BokVK.ensureToken();
+          const data=await api.post('favoriteNumberSave',{vkAccessToken:vk,numbers:favoriteInput.value});
+          if(data?.ok){favoriteRender(data,true);toast('💖 Любимые номерки сохранены');}
+          else favoriteStatus.textContent=data?.error?.message||'Не удалось сохранить номерки.';
+        }catch(_){favoriteStatus.textContent='Не удалось сохранить список. Повторите.';}
+        finally{favoriteBusy=false;}
+      }
+      if(authenticated)favoriteLoad();
       const myGifts=p.gifts||[];
       const liveGifts=myGifts.filter(g=>g.category!=='CABINET');
       const cabinetGifts=myGifts.filter(g=>g.category==='CABINET');
@@ -1534,7 +1601,7 @@
         (authenticated&&freezeUI&&exchangeUI)?
           h('div',{class:'bok-cab-actions-row'},freezeUI,exchangeUI):
           (authenticated?freezeUI:null),(!authenticated||!freezeUI)?exchangeUI:null,
-        earlyBookingBox,depositUI,achBox,authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
+        earlyBookingBox,authenticated?favoritePanel:null,depositUI,achBox,authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
         h('p',{class:'hint bok-cab-footer-note'},authenticated?
           'Действия с балансом подтверждены VK ID.':
           'Публичная карточка. Накопления и статус доступны для просмотра, но тестовый депозит, обмен и управление заморозкой требуют VK ID.'));
