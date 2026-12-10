@@ -667,7 +667,7 @@
       const achHeading=h('span',{class:'bok-ach-heading'},
         h('span',{class:'bok-ach-trophy','aria-hidden':'true'},'🏆'),
         h('span',null,'Достижения · ',achCount));
-      const achToggle=h('span',{class:'bok-ach-toggle','aria-hidden':'true'},'Свернуть ⌃');
+      const achToggle=h('span',{class:'bok-ach-toggle','aria-hidden':'true'},'Развернуть ⌄');
       const achSummary=h('summary',{class:'bok-ach-summary'},achHeading,achToggle);
       const achBody=h('div',{class:'bok-ach-body'},
         h('p',{class:'hint'},'Загружаем достижения…'));
@@ -1403,7 +1403,7 @@
             h('p',{class:'bok-wheel-server-wait',role:'status',hidden:true},
               'Определяем выигрыш на сервере. Колесо остановится сразу на настоящем призе.'),
             mute,catalogue,recycleBox,
-            h('h4',{class:'bok-wheel-history-heading'},'📦 Мои выигрыши'),
+            h('h4',{class:'bok-wheel-history-heading'},'📦 Подарки личного кабинета'),
             ...['ОЖИДАЮТ','ВЫДАНЫ','ОБМЕНЯНЫ'].map((kind)=>{
               const all=(data.wins||[]).slice().reverse().filter(w=>
                 kind==='ВЫДАНЫ'?w.status==='ВЫДАН':kind==='ОБМЕНЯНЫ'?w.status==='ОБМЕНЯН':w.status!=='ВЫДАН'&&w.status!=='ОБМЕНЯН');
@@ -1487,7 +1487,7 @@
           h('summary',null,'Показать ещё '+(items.length-3)),
           ...items.slice(3).map(giftLine)):null);
       const gifts=h('section',{class:'bok-cab-panel bok-cab-gifts'},
-        h('h4',null,'🎁 Моя коллекция'),
+        h('h4',null,'🎁 Подарки эфиров'),
         h('div',{class:'bok-cab-gift-counts'},
           h('span',null,'📦 Ожидают: '+pendingGifts.length),
           h('span',null,'✅ Получены: '+deliveredGifts.length)),
