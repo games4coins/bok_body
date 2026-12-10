@@ -1,9 +1,0 @@
-{
-  "name": "nomerok-booking",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Бронирование номерков: GitHub Pages + Google Таблица (Apps Script)",
-  "scripts": {
-    "test": "node --test tests/backend.test.js tests/vk.test.js tests/quiet.test.js tests/flow.test.js tests/players.test.js tests/frontend.test.js"
-  }
-}
