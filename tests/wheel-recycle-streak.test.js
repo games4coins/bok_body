@@ -11,5 +11,5 @@ for(const part of ['repeatable','earnedCount','streakEvery5','Верность �
 }
 assert(css.includes('.bok-wheel-recycle')&&css.includes('.bok-ach-repeat-count'));
 assert(index.includes('6.7.63'),'Version history must include gift recycling');
-assert(index.includes('assets/app.js?v=6.7.63-gift-spin'),'Fresh mobile client required');
+assert(index.includes('assets/app.js?v=6.7.64-gift-club'),'Fresh mobile client required');
 console.log('BOK Body 6.7.63: gift-to-spin cabinet, safe retry and permanent repeat badge PASS');
