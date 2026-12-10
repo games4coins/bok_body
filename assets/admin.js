@@ -832,6 +832,7 @@
     const prizeWeight=h('input',{class:'input',type:'number',min:'0',value:'10',placeholder:'Вес'});
     const prizeStock=h('input',{class:'input',type:'number',min:'0',placeholder:'Остаток (пусто = без лимита)'});
     const active=h('input',{type:'checkbox',checked:true});
+    const recycleEnabled=h('input',{type:'checkbox',checked:true});
     const rewardAction=h('select',{class:'input'},...[
       ['none','Без автоматического действия'],['early_booking','🔑 Автобронь до старта'],
       ['unlock_achievement','🏅 Разблокировать следующую ачивку'],
@@ -868,12 +869,14 @@
       }},'Применить изменение'),
       h('h3',null,'🎁 Каталог призов · вес выпадения'),
       h('p',{class:'hint'},'Шанс приза пропорционален его весу среди активных призов с остатком. Вес 0 отключает выпадение.'),
-      ...(data.prizes||[]).map(p=>h('div',{class:'gift-item'},p.emoji+' '+p.title+' · вес '+p.weight+' · остаток '+(p.stock===null?'∞':p.stock)+(p.active?'':' · отключён'),
-        h('button',{class:'btn btn-soft btn-sm',onclick:()=>{prizeId.value=p.id;prizeTitle.value=p.title;prizeEmoji.value=p.emoji;prizeWeight.value=p.weight;prizeStock.value=p.stock===null?'':p.stock;active.checked=p.active;
+      ...(data.prizes||[]).map(p=>h('div',{class:'gift-item'},p.emoji+' '+p.title+' · вес '+p.weight+' · остаток '+(p.stock===null?'∞':p.stock)+(p.active?'':' · отключён')+(p.recycleEnabled===false?' · обмен 3→1 запрещён':' · обмен 3→1 по правилам'),
+        h('button',{class:'btn btn-soft btn-sm',onclick:()=>{prizeId.value=p.id;prizeTitle.value=p.title;prizeEmoji.value=p.emoji;prizeWeight.value=p.weight;prizeStock.value=p.stock===null?'':p.stock;active.checked=p.active;recycleEnabled.checked=p.recycleEnabled!==false;
           const r=rewardMap.get(String(p.id));rewardAction.value=r?r.action:'none';rewardParam.value=r?r.parameter||'':'';
         }},'Изменить'))),
       h('h4',null,'Добавить / изменить приз'),prizeId,prizeTitle,prizeEmoji,prizeWeight,prizeStock,
       h('label',null,active,' Активен'),
+      h('label',null,recycleEnabled,' Разрешить обмен 3 призов на 1 вращение'),
+      h('p',{class:'hint'},'Разрешение действует только для неиспользованных наград. Уже начисленные действия, «Ничего», вращения и права бронирования защищены независимо от галочки.'),
       rewardReady?h('h4',null,'⚙️ Автоматическое действие приза'):null,
       rewardReady?h('p',{class:'hint'},'Работает после подтверждённого вращения. Действие применяется однократно по ID выигрыша. Для новой записи сначала сохраните приз, затем назначьте действие по его ID.'):null,
       rewardReady?rewardAction:null,rewardReady?rewardParam:null,
@@ -910,7 +913,7 @@
           }},h('img',{src:'assets/bok-wheel-secret-'+variant+'.svg',alt:'?'}),title))),
       h('button',{class:'btn btn-primary',onclick:async()=>{
         if(!prizeTitle.value.trim())return toast('Введите название','bad');
-        const x=await act('adminAchPrize',{id:prizeId.value.trim()||undefined,title:prizeTitle.value,emoji:prizeEmoji.value,weight:Number(prizeWeight.value),stock:prizeStock.value,active:active.checked});
+        const x=await act('adminAchPrize',{id:prizeId.value.trim()||undefined,title:prizeTitle.value,emoji:prizeEmoji.value,weight:Number(prizeWeight.value),stock:prizeStock.value,active:active.checked,recycleEnabled:recycleEnabled.checked});
         if(x){toast('Приз сохранён');achievementsView();}
       }},'Сохранить приз'),
       bokWinJournal(data.wins||[],playerNames,achievementsView));
