@@ -4,12 +4,12 @@
  const {h,fill,toast}=window.Nomerok;
  function el(tag,props,...children){return h(tag,props,...children);}
  function btn(label,fn,kind){return el('button',{type:'button',class:'btn '+(kind||'btn-soft')+' btn-sm',onclick:fn},label);}
- function category(g){return g.category||(g.source==='WHEEL'?'CABINET':'LIVE');}
+ function category(g){return g&&g.category||(g.source==='WHEEL'?'CABINET':'LIVE');}
  function categoryLabel(g){return category(g)==='CABINET'?'Кабинет':'Эфир';}
  function currency(n){return (Number(n)||0)+' BC';}
  function mount(host,options){
    const api=options.api, getToken=options.getToken;
-   let active='mine',state=null,loading=false;
+   let active='mine',state=null,loading=false,acting=false;
    const main=el('div',{class:'bok-x-content'});
    const status=el('p',{class:'hint'},'Откройте биржу для загрузки.');
    const tabs=el('div',{class:'bok-x-tabs'});
@@ -27,9 +27,11 @@
      finally{loading=false;}
    };
    const action=async(name,payload,confirmText)=>{
-     if(confirmText&&!confirm(confirmText))return;
+     if(acting||confirmText&&!confirm(confirmText))return;
+     acting=true;
      try{await request(name,payload);toast('Изменения сохранены');await update();}
      catch(e){toast(e.message||String(e),'bad',8000);}
+     finally{acting=false;}
    };
    const lines=(arr,empty)=>arr.length?arr: [el('p',{class:'hint'},empty)];
    function giftLine(g,extra){
@@ -65,19 +67,19 @@
      const giveSelector=el('select',{class:'input','aria-label':'Подарок для подруги'},...giftOptions.map(g=>el('option',{value:g.id},categoryLabel(g)+' · '+g.title)));
      const give=giftOptions.length&&state.capabilities.giftClub?el('div',{class:'bok-x-add'},el('h4',null,'💝 Подарить подруге'),giveSelector,recipient,
        btn('Подарить',()=>{if(!recipient.value.trim())return toast('Укажите ссылку VK подруги','bad');
-         action('bokGiftClubGive',{giftId:giveSelector.value,recipient:recipient.value.trim(),requestId:crypto.randomUUID()},'Передать выбранный подарок подруге?');},'btn-primary')):null;
+         action('bokGiftClubGive',{giftId:giveSelector.value,recipient:recipient.value.trim(),requestId:crypto.randomUUID?crypto.randomUUID():String(Date.now())+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2)},'Передать выбранный подарок подруге?');},'btn-primary')):null;
      const create=giftOptions.length?el('div',{class:'bok-x-add'},el('h4',null,'📣 Выставить на биржу'),
        el('p',{class:'hint'},'Подарки с отметкой «Только мастерской» здесь не показываются, но доступны во вкладке «Мастерская». Все остальные можно свободно предлагать участницам.'),
        selector,wish,
        btn('Выставить подарок',()=>action('bokXList',{giftId:selector.value,wish:wish.value},
          'Выставить этот подарок на обмен?'),'btn-primary')):null;
-     const pendingView=el('details',{class:'bok-x-group',open:true},
+     const pendingView=(pending)=>el('details',{class:'bok-x-group',open:true},
        el('summary',null,'📦 Ожидают выдачи · '+pending.length),
        ...lines(pending.slice(0,3).map(g=>giftLine(g,el('span',{class:'bok-x-muted'},g.locked?'На бирже':g.onlyStudio?'🔒 Только мастерской':'Доступен'))),
            'Нет ожидающих подарков'),
        pending.length>3?el('details',{class:'bok-x-more'},el('summary',null,'Показать ещё '+(pending.length-3)),
          ...pending.slice(3).map(g=>giftLine(g))):null);
-     const receivedView=el('details',{class:'bok-x-group'},
+     const receivedView=(received)=>el('details',{class:'bok-x-group'},
        el('summary',null,'✅ Получены · '+received.length),
        ...lines(received.slice(0,3).map(g=>giftLine(g)),'Полученных подарков пока нет'),
        received.length>3?el('details',{class:'bok-x-more'},el('summary',null,'Показать ещё '+(received.length-3)),
@@ -86,7 +88,9 @@
        el('span',null,'📦 Ожидают: '+pending.length),
        el('span',null,'✅ Получены: '+received.length),
        el('span',null,'🔁 На бирже: '+myOpen.length)),
-       pendingView,receivedView,give,create,
+       ...['CABINET','LIVE'].map(cat=>el('section',{class:'bok-club-category'},
+         el('h4',null,cat==='CABINET'?'🎡 Подарки кабинета':'🎁 Подарки эфиров'),
+         pendingView(pending.filter(g=>category(g)===cat)),receivedView(received.filter(g=>category(g)===cat)))),give,create,
        el('h4',null,'Мои объявления'),
        ...lines(myOpen.map(l=>el('div',{class:'bok-x-line'},
           el('span',{class:'bok-x-item'},l.wish||'Обмен подарком · '+l.giftId.slice(0,8)),
