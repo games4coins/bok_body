@@ -1470,8 +1470,10 @@
         }).catch(()=>{});
       }
       const myGifts=p.gifts||[];
-      const pendingGifts=myGifts.filter(g=>!g.received);
-      const deliveredGifts=myGifts.filter(g=>g.received);
+      const liveGifts=myGifts.filter(g=>g.category!=='CABINET');
+      const cabinetGifts=myGifts.filter(g=>g.category==='CABINET');
+      const pendingGifts=liveGifts.filter(g=>!g.received);
+      const deliveredGifts=liveGifts.filter(g=>g.received);
       const giftLine=(g)=>h('div',{class:'bok-cab-gift-row'},
         h('span',{class:'bok-cab-gift-emoji','aria-hidden':'true'},g.received?'✅':'🎁'),
         h('div',{class:'bok-cab-gift-copy'},
@@ -1491,10 +1493,13 @@
         h('div',{class:'bok-cab-gift-counts'},
           h('span',null,'📦 Ожидают: '+pendingGifts.length),
           h('span',null,'✅ Получены: '+deliveredGifts.length)),
-        myGifts.length?
+        liveGifts.length?
           h('div',null,giftGroup('📦 Ожидают выдачи',pendingGifts,true),
             giftGroup('✅ Получены',deliveredGifts,false)):
-          h('p',{class:'hint'},'Подарков пока нет'));
+          h('p',{class:'hint'},'Подарков эфиров пока нет'),
+        cabinetGifts.length?h('div',{class:'bok-club-cabinet-gifts'},h('h4',null,'🎡 Подарки кабинета'),
+          giftGroup('📦 Ожидают выдачи',cabinetGifts.filter(g=>!g.received),true),
+          giftGroup('✅ Получены',cabinetGifts.filter(g=>g.received),false)):null);
       const exchangeHost=h('section',{class:'bok-cab-panel bok-cab-exchange'});
       if(authenticated&&window.BokExchange){
         window.BokExchange.mount(exchangeHost,{api,getToken:()=>window.BokVK.ensureToken()});
