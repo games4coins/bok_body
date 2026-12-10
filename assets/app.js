@@ -1569,7 +1569,7 @@
           giftGroup('✅ Получены',cabinetGifts.filter(g=>g.received),false)):null);
       const exchangeHost=h('section',{class:'bok-cab-panel bok-cab-exchange'});
       if(authenticated&&window.BokExchange){
-        window.BokExchange.mount(exchangeHost,{api,getToken:()=>window.BokVK.ensureToken()});
+        window.BokExchange.mount(exchangeHost,{api,players,actorUrl:p.url,getToken:()=>window.BokVK.ensureToken()});
       }
       fill(box,
         h('button',{class:'btn btn-ghost btn-sm bok-cab-change',onclick:()=>{
