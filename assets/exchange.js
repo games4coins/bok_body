@@ -55,6 +55,57 @@
      if(active==='mine')drawMine();else if(active==='market')drawMarket();
      else if(active==='shop')drawShop();else drawDeals();
    }
+   // Use the same participant directory and search as the authenticated cabinet.
+   function giftForm(giveSelector){
+     const search=window.BokPlayerSearch;
+     const directory=Array.isArray(options.players)?options.players:[];
+     const ownSlug=search.slug(options.actorUrl);
+     const isOwn=url=>!!ownSlug&&search.slug(url)===ownSlug;
+     // Only accept an actual VK profile link for the manual-entry fallback.
+     const profileUrl=value=>{
+       const match=String(value||'').trim().match(/^(?:https?:\/\/)?(?:www\.|m\.|new\.)?vk\.(?:com|ru)\/([\w.]+)\/?(?:[?#][^\s]*)?$/i);
+       return match?'https://vk.com/'+match[1]:'';
+     };
+     const playerUrl=p=>profileUrl(p.url||p.vkUrl);
+     let chosen=null;
+     const recipient=el('input',{class:'input',type:'search',placeholder:'Имя подруги или ссылка ВК',
+       autocomplete:'off','aria-label':'Поиск подруги для подарка'});
+     const results=el('div',{class:'bok-friend-results','aria-label':'Найденные участницы'});
+     const feedback=el('p',{class:'bok-friend-recipient',role:'status','aria-live':'polite'},
+       'Введите имя и выберите участницу из базы. Можно вставить ссылку ВК.');
+     const send=btn('Подарить',()=>{
+       if(!chosen)return;
+       action('bokGiftClubGive',{giftId:giveSelector.value,recipient:chosen.url,
+         requestId:crypto.randomUUID?crypto.randomUUID():String(Date.now())+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2)},
+         'Передать выбранный подарок '+(chosen.name||chosen.url)+'?');
+     },'btn-primary');
+     send.disabled=true;
+     function choose(p){
+       const url=playerUrl(p);
+       if(!url||isOwn(url))return;
+       chosen={url,name:String(p.name||url)};
+       recipient.value=chosen.name;
+       fill(results);
+       feedback.textContent='💝 Подарок получит: '+chosen.name;
+       send.disabled=false;
+     }
+     recipient.addEventListener('input',()=>{
+       chosen=null;send.disabled=true;
+       const value=recipient.value.trim(),url=profileUrl(value);
+       if(value.length<2){fill(results);feedback.textContent='Введите имя (от 2 букв) или ссылку ВК.';return;}
+       if(url&&isOwn(url)){fill(results);feedback.textContent='Нельзя подарить подарок самому себе.';return;}
+       const rows=search.filter(directory.filter(p=>playerUrl(p)&&!isOwn(playerUrl(p))),value,12);
+       fill(results,...rows.map(p=>el('button',{type:'button',class:'btn btn-soft btn-block',
+         onclick:()=>choose(p)},window.Nomerok.avatar(p.name,p.photo,30),el('span',{style:{display:'grid',textAlign:'left',overflowWrap:'anywhere'}},el('strong',null,String(p.name||playerUrl(p))),el('small',null,playerUrl(p).replace('https://',''))))));
+       if(url){
+         const exact=rows.find(p=>search.slug(playerUrl(p))===search.slug(url));
+         if(exact){chosen={url:playerUrl(exact),name:String(exact.name||url)};send.disabled=false;feedback.textContent='💝 Подарок получит: '+chosen.name;return;}
+         chosen={url,name:''};send.disabled=false;feedback.textContent='💝 Получатель по ссылке: '+url;
+       }else feedback.textContent=rows.length?'Выберите получательницу из списка.':'Участница не найдена. Попробуйте другое имя или ссылку ВК.';
+     });
+     return el('div',{class:'bok-x-add'},el('h4',null,'💝 Подарить подруге'),giveSelector,
+       el('label',null,'Кому подарить',recipient),results,feedback,send);
+   }
    function drawMine(){
      const gifts=state.myGifts||[],pending=gifts.filter(g=>!g.received),
         received=gifts.filter(g=>g.received);
@@ -63,11 +114,8 @@
      const selector=el('select',{class:'input','aria-label':'Выберите подарок'},
        ...giftOptions.map(g=>el('option',{value:g.id},categoryLabel(g)+' · '+g.title)));
      const wish=el('input',{class:'input',maxlength:'160',placeholder:'Что хотите получить взамен (необязательно)'});
-     const recipient=el('input',{class:'input',type:'url',placeholder:'Ссылка VK подруги','aria-label':'Ссылка VK подруги'});
      const giveSelector=el('select',{class:'input','aria-label':'Подарок для подруги'},...giftOptions.map(g=>el('option',{value:g.id},categoryLabel(g)+' · '+g.title)));
-     const give=giftOptions.length&&state.capabilities.giftClub?el('div',{class:'bok-x-add'},el('h4',null,'💝 Подарить подруге'),giveSelector,recipient,
-       btn('Подарить',()=>{if(!recipient.value.trim())return toast('Укажите ссылку VK подруги','bad');
-         action('bokGiftClubGive',{giftId:giveSelector.value,recipient:recipient.value.trim(),requestId:crypto.randomUUID?crypto.randomUUID():String(Date.now())+'_'+Math.random().toString(36).slice(2)+'_'+Math.random().toString(36).slice(2)},'Передать выбранный подарок подруге?');},'btn-primary')):null;
+     const give=giftOptions.length&&state.capabilities.giftClub?giftForm(giveSelector):null;
      const create=giftOptions.length?el('div',{class:'bok-x-add'},el('h4',null,'📣 Выставить на биржу'),
        el('p',{class:'hint'},'Подарки с отметкой «Только мастерской» здесь не показываются, но доступны во вкладке «Мастерская». Все остальные можно свободно предлагать участницам.'),
        selector,wish,
