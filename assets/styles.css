@@ -2017,3 +2017,11 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-cabinet-sheet .bok-x-tabs button{min-width:0;width:100%}
 .bok-cabinet-sheet .bok-x-item{min-width:0;overflow-wrap:anywhere}
 .bok-cabinet-sheet .bok-x-add,.bok-cabinet-sheet .bok-x-layout{min-width:0;max-width:100%}
+
+
+.bok-deposit-pay-card{border:1px solid #ddc5a6;background:#fffaf3;border-radius:15px;padding:14px;margin:10px 0;display:grid;gap:8px;overflow-wrap:anywhere}
+.bok-deposit-pay-card .lead,.bok-deposit-pay-card .hint{margin:0}
+.bok-deposit-payment-option:not(:empty){margin:12px 0;padding:12px;border:1px solid #d8bd99;border-radius:17px;background:#faf3e8}
+.bok-deposit-payment-option h4{margin:0 0 8px}
+.bok-deposit-pay-card button,.bok-deposit-history button{min-height:44px;white-space:normal}
+.bok-deposit-receipt-image{display:block;max-width:100%;height:auto;margin:10px auto;border-radius:12px}
