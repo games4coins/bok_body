@@ -29,7 +29,7 @@
     return {name:short(d.name||'Участник BOK',90),photo:String(d.photo||''),
       numbers:nums,amount,balance,event:short(d.event||'—',32),
       booking:short(d.booking||'—',48),date:d.date instanceof Date?d.date:new Date(d.date||Date.now()),
-      refunded:!!d.refunded,
+      refunded:!!d.refunded,payer:short(d.payer||'',90),forFriend:!!d.forFriend,
       operation:short(d.operation||'',100)};
   };
   function rounded(ctx,x,y,w,h,r) {
@@ -106,12 +106,13 @@
       text(ctx,initials||'ВОК',152,465,48,'#fffaf1','800','center');
     }
     ctx.restore();
-    text(ctx,'УЧАСТНИК',252,405,22,muted,'700');
+    text(ctx,d.forFriend?'ПОЛУЧАТЕЛЬ':'УЧАСТНИК',252,405,22,muted,'700');
     const fs=fit(ctx,d.name,558,37,22);
     text(ctx,d.name,252,455,fs,dark,'700');
     text(ctx,'ЭФИР № '+d.event,252,502,23,gold,'800');
+    if(d.forFriend&&d.payer)text(ctx,'Оплатил(а): '+d.payer,252,535,fit(ctx,'Оплатил(а): '+d.payer,558,22,15),muted,'600');
     ctx.strokeStyle='#e9dccc';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(80,562);ctx.lineTo(820,562);ctx.stroke();
-    text(ctx,'ВАШИ НОМЕРКИ',80,615,23,muted,'700');
+    text(ctx,d.forFriend?'НОМЕРКИ ПОДРУГИ':'ВАШИ НОМЕРКИ',80,615,23,muted,'700');
     lines.forEach((line,i)=>text(ctx,line,80,666+i*lineHeight,fontSize,dark,'700'));
     const top=Math.max(736,666+lines.length*lineHeight+2);
     rounded(ctx,70,top,760,182,22);ctx.fillStyle='#f5eee3';ctx.fill();
@@ -136,7 +137,7 @@
   }
   function textForPost(raw) {
     const d=validate(raw);
-    return (d.refunded?'↩ Историческая бронь отменена':'✅ Бронь подтверждена!')+'\n'+d.name+'\nЭфир №'+d.event+
+    return (d.refunded?'↩ Историческая бронь отменена':'✅ Бронь подтверждена!')+'\n'+d.name+(d.forFriend?'\nОплатил(а): '+d.payer:'')+'\nЭфир №'+d.event+
       '\nНомерки: '+d.numbers.map(n=>'№'+n).join(', ')+
       '\nДонат с тестового баланса ВОК: '+money(d.amount)+
       '\nОстаток: '+money(d.balance)+'\n🍀 Удачи на эфире!';
@@ -150,12 +151,12 @@
        !String(op.booking||'').trim()||!String(op.numbers||'').trim())
       throw new Error('Операция не является подтверждённой депозитной бронью');
     const history=Array.isArray(account.history)?account.history:[];
-    const index=history.findIndex(x=>String(x.id)===String(op.id));
+    const index=history.findIndex(x=>String(x.id)===String(op.id)&&String(x.event||'')===String(op.event||''));
     if(index<0)throw new Error('Операция не найдена в истории депозита');
     const newer=history.slice(0,index).reduce((sum,x)=>sum+Number(x.amount||0),0);
     const balance=Number(account.balance)-newer;
     if(!Number.isFinite(balance)||balance<0)throw new Error('Невозможно восстановить исторический остаток');
-    const refunded=history.some(x=>String(x.type)==='ВОЗВРАТ'&&String(x.booking)===String(op.booking));
+    const refunded=booking&&typeof booking.refunded==='boolean'?booking.refunded:history.some(x=>String(x.type)==='ВОЗВРАТ'&&String(x.booking)===String(op.booking));
     if(!booking||String(booking.code)!==String(op.booking)||
        String(booking.key||booking.vkKey||'')!==String(account.key))
       throw new Error('Для чека требуется проверенная исходная бронь с совпадающим кодом и владельцем');
@@ -168,7 +169,7 @@
     const receipt=validate({
       name:(profile&&profile.name)||account.name,photo:(profile&&profile.photo)||'',
       numbers:actualNumbers,amount:-Number(op.amount),balance,
-      event:booking.event||op.event,booking:op.booking,date:op.date,operation:op.id,refunded
+      event:booking.event||op.event,booking:op.booking,date:op.date,operation:op.id,refunded,payer:booking.payer,forFriend:booking.forFriend
     });
     receipt.ledgerMismatch=mismatch;
     receipt.ledgerNumbers=recordedNumbers;
@@ -177,3 +178,4 @@
   }
   global.BokDepositReceipt=Object.freeze({render,validate,filename,textForPost,fromLedger,cleanNums,identicalNums});
 })(window);
+

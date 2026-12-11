@@ -105,3 +105,14 @@ assert.throws(()=>receipt.fromLedger({key:'wrong',balance:1750,history:[badLedge
 assert.throws(()=>receipt.fromLedger({key:'player-test',balance:1750,history:[badLedger]},badLedger,
  {},null),/исходная бронь/);
 console.log('Receipt history: old event, old balance, refund, zero balance, verified numbers, direct download and archive PASS');
+
+const app=fs.readFileSync('assets/app.js','utf8'),index=fs.readFileSync('index.html','utf8');
+assert(index.indexOf('assets/deposit-receipt.js')>0&&index.indexOf('assets/deposit-receipt.js')<index.indexOf('assets/app.js'));
+assert(app.includes("api.post('vkDepositPay'")&&app.includes('expectedAmount:q.amount'));
+assert(app.includes("api.post('vkDepositReceipt'")&&app.includes('operationId,event'));
+assert(app.includes('privateDeposit.pending.map(depositQuoteCard)')&&app.includes('showPrivateDepositReceipt(op.booking,op.id,op.event)'));
+assert(app.includes("state.deposit?.enabled!==true"));
+const friendReceipt=receipt.validate({name:'Белла',payer:'Анна',forFriend:true,numbers:[28,50],amount:500,balance:500,event:'241'});
+assert(friendReceipt.forFriend&&friendReceipt.payer==='Анна');
+assert(receipt.textForPost(friendReceipt).includes('Оплатил(а): Анна'));
+console.log('Self-deposit: authenticated quote, receipt history, friend payer labels, module loading PASS');

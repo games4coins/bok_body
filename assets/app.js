@@ -360,6 +360,94 @@
   // The friend action belongs to the verified account, not to the current
   // booking phase: never remove the button when an event closes or pauses.
   // GAS remains authoritative for available tickets and recipient ownership.
+  // The quote comes from verified cabinet state, never from a public player
+  // search, browser ID or user-entered amount. GAS rechecks everything.
+  const depositMoney=n=>Number(n).toLocaleString('ru-RU')+' ₽';
+  async function depositToken(){
+    return window.BokVK&&window.BokVK.ensureToken?await window.BokVK.ensureToken():null;
+  }
+  async function showPrivateDepositReceipt(code,operationId,event){
+    const sheet=openModal([h('h3',null,'🧾 Чек тестового депозита'),h('p',{class:'hint'},'Проверяем списание и номерки…')]);
+    try{
+      const token=await depositToken();
+      if(!token)throw Error('Войдите в кабинет через VK ID');
+      const r=await api.post('vkDepositReceipt',{vkAccessToken:token,code,operationId,event});
+      if(!r||!r.ok)throw Error(r?.error?.message||'Чек пока недоступен');
+      const receipt=window.BokDepositReceipt;
+      if(!receipt)throw Error('Обновите страницу: модуль чеков не загрузился');
+      const data=receipt.validate({name:r.name,photo:r.photo,payer:r.payer,forFriend:r.forFriend,
+        numbers:r.numbers,amount:r.amount,balance:r.balance,event:r.event,booking:r.code,
+        date:r.date,operation:r.operationId,refunded:r.refunded});
+      // Keep the receipt local. The owner can choose whether to save/share it.
+      const canvas=await receipt.render(data);
+      if(!sheet.isConnected)return;
+      const png=canvas.toDataURL('image/png');
+      openModal([h('h3',null,'🧾 Чек тестового депозита'),
+        h('p',{class:'hint'},'Это подтверждение условного списания, не банковский чек. Остаток указан на момент операции.'),
+        r.refunded?h('p',{class:'msg'},'↩ Бронь отменена, депозит возвращён'):null,
+        h('img',{src:png,class:'bok-deposit-receipt-image',alt:'Чек брони '+r.code}),
+        h('div',{class:'bok-deposit-receipt-actions'},
+          h('a',{class:'btn btn-primary btn-block',href:png,download:receipt.filename(data)},'⬇ Сохранить PNG'),
+          h('p',{class:'hint'},'На iPhone удерживайте изображение, чтобы сохранить его в Фото. Чек содержит ваш остаток; делитесь им только по желанию.')),
+        h('button',{class:'btn btn-soft btn-block',type:'button',onclick:()=>{closeModal();openCabinet();}},'Вернуться в кабинет')]);
+    }catch(e){
+      if(sheet.isConnected)openModal([h('h3',null,'🧾 Чек'),h('p',{class:'msg err'},e.message||'Чек не удалось открыть'),
+        h('button',{class:'btn btn-primary btn-block',type:'button',onclick:()=>{closeModal();openCabinet();}},'Вернуться к истории')]);
+    }
+  }
+  function depositQuoteCard(q){
+    const feedback=h('p',{class:'hint',role:'status','aria-live':'polite'});
+    const pay=h('button',{class:'btn btn-primary btn-block',type:'button',disabled:!q.affordable},'💳 Списать '+depositMoney(q.amount)+' и подтвердить');
+    let busy=false;
+    pay.addEventListener('click',async()=>{
+      if(busy||!q.affordable)return;
+      if(!window.confirm('Подтвердить бронь '+q.code+' · №'+q.numbers.join(', ')+'?\n'+
+        (q.forFriend?'Получатель: '+q.name+'\n':'')+
+        'Списать '+depositMoney(q.amount)+' с вашего тестового депозита. Остаток: '+depositMoney(q.balance-q.amount)+'.'))return;
+      busy=true;pay.disabled=true;pay.textContent='⏳ Подтверждаем бронь…';feedback.textContent='';
+      try{
+        const token=await depositToken();
+        if(!token)throw Error('Сессия VK ID истекла. Войдите повторно.');
+        const r=await api.post('vkDepositPay',{vkAccessToken:token,code:q.code,created:q.created,event:q.event,expectedAmount:q.amount});
+        if(!r||!r.ok)throw Error(r?.error?.message||'Нет ответа сервера. Проверьте историю перед новой оплатой.');
+        toast('Бронь подтверждена · '+depositMoney(r.amount));
+        refresh(false);
+        if(pay.isConnected)await showPrivateDepositReceipt(r.code,r.operationId,q.event);
+      }catch(e){
+        feedback.textContent=(e.message||'Не удалось подтвердить')+' Обновите кабинет, чтобы проверить статус.';
+        // No stale quote retry. A fresh cabinet check shows the committed receipt
+        // or the still-pending booking.
+        pay.textContent='Проверить статус в кабинете';
+        pay.disabled=false;
+        pay.addEventListener('click',()=>{closeModal();openCabinet();},{once:true});
+      }
+    });
+    return h('div',{class:'bok-deposit-pay-card'},
+      h('b',null,(q.forFriend?'💝 За подругу: '+q.name:'🎟 Ваша бронь')+' · '+q.code),
+      h('div',{class:'lead'},'№'+q.numbers.join(', №')),
+      h('p',{class:'hint'},'Эфир №'+q.event+' · Сумма '+depositMoney(q.amount)+' · Ваш депозит '+depositMoney(q.balance)),
+      q.affordable?pay:h('p',{class:'msg'},'Не хватает '+depositMoney(q.amount-q.balance)+'. Доступен обычный способ оплаты.'),
+      feedback);
+  }
+  function depositPaymentBox(b){
+    // Public/guest flow stays unchanged; only verified VK state reveals quotes.
+    if(!window.BokVK||!window.BokVK.token||!window.BokVK.token())return null;
+    const box=h('div',{class:'bok-deposit-payment-option'});
+    (async()=>{
+      try{
+        const token=await depositToken();if(!token)return;
+        const state=await api.post('vkCabinetState',{vkAccessToken:token});
+        if(!state?.ok||!state.verified||state.deposit?.enabled!==true)return;
+        const q=(state.deposit.pending||[]).find(x=>String(x.code)===String(b.code)&&Number(x.created)===Number(b.created));
+        if(q&&box.isConnected){
+          fill(box,h('h4',null,'💳 Оплата из вашего тестового депозита'),depositQuoteCard(q),
+            h('p',{class:'hint'},'Или воспользуйтесь обычным способом оплаты ниже. Не оплачивайте одну бронь дважды.'));
+        }
+      }catch(_){}
+    })();
+    return box;
+  }
+
   function friendBookingPanel(players,actor){
     const toggle=h('button',{type:'button',class:'bok-friend-action','aria-expanded':'false'},
       h('span',{class:'bok-friend-action-symbol','aria-hidden':'true'},'💌'),
@@ -484,7 +572,7 @@
         fill(body,h('div',{class:'bok-friend-success'},h('h4',null,'✅ Бронь за подругу создана'),
           h('p',{class:'lead'},'Бронь '+b.code+' · №'+b.numbers.join(', №')),
           h('p',{class:'hint'},'Подарок и накопления закреплены за подругой. Ачивка засчитывается после подтверждения оплаты и закрытия эфира.'),
-          payBlock(b.numbers),commentBlock(b.numbers),
+          depositPaymentBox(b),payBlock(b.numbers),commentBlock(b.numbers),
           h('button',{type:'button',class:'btn btn-primary btn-block',onclick:async()=>{
             const x=await api.post('markPaid',{clientId:CLIENT,code:b.code});
             if(x&&x.ok){toast('Заявка об оплате отправлена администратору');refresh(false);}
@@ -1443,15 +1531,19 @@
       const depositUI=authenticated&&verified&&(depositHasBalance||depositHistory.length>0)?
         h('section',{class:'cab-deposit bok-cab-panel'},
           h('h4',null,'💳 Тестовый баланс для бронирования'),
-          depositHasBalance?h('div',null,
-            h('p',{class:'lead'},'Доступно: '+depositBalance+' ₽'),
-            h('p',{class:'hint'},'Назначение номерков выполняет администратор.')):null,
+          h('p',{class:'lead'},'Доступно: '+depositMoney(depositBalance)),
+          privateDeposit.enabled===true?h('p',{class:'hint'},'Подтверждайте ожидающие брони из своего тестового депозита. Для брони за подругу списывается только ваш депозит. Уже заявленную оплату проверяет администратор.'):null,
+          privateDeposit.enabled===true&&Array.isArray(privateDeposit.pending)&&privateDeposit.pending.length?
+            h('div',{class:'bok-deposit-pending'},h('h4',null,'Ожидают вашей оплаты'),
+              ...privateDeposit.pending.map(depositQuoteCard)):null,
           depositHistory.length?h('details',{class:'bok-deposit-history'},
             h('summary',null,'📜 История движения средств ('+depositHistory.length+')'),
             ...depositHistory.map(op=>h('div',{class:'gift-item'},
               h('b',null,(Number(op.amount)>0?'+':'')+op.amount+' ₽ · '+op.type),
               h('div',{class:'meta'},String(op.date||'').slice(0,10)+' · Эфир №'+
-                (op.event||'—')+' · '+(op.numbers||'')+' · '+(op.note||''))))):null):null;
+                (op.event||'—')+' · '+(op.numbers||'')+' · '+(op.note||'')),
+              privateDeposit.enabled===true&&op.type==='СПИСАНИЕ'&&op.booking?
+                h('button',{type:'button',class:'btn btn-soft btn-block',onclick:()=>showPrivateDepositReceipt(op.booking,op.id,op.event)},'🧾 Посмотреть чек / сохранить PNG'):null))):null):null;
       const cabStat=(symbol,label,value,tone='')=>h('div',{class:'bok-cab-stat'+(tone?' bok-cab-stat--'+tone:'')},
         h('span',{class:'bok-cab-stat-icon','aria-hidden':'true'},symbol),
         h('span',{class:'bok-cab-stat-copy'},
@@ -1816,6 +1908,7 @@
     openModal([
       h('h3', null, 'Как подтвердить бронь'),
       h('p', { class: 'lead' }, 'Ваши номерки: ' + b.numbers.join(', ')),
+      b.status==='ОЖИДАЕТ'?depositPaymentBox(b):null,
       payBlock(b.numbers), commentBlock(b.numbers),
       h('div', { class: 'cbox' }, h('b', null, '3. Нажмите кнопку'), h('p', { class: 'meta', style: { margin: '4px 0 0' } }, 'Организатор получит сигнал и проверит комментарий.')),
       b.status === 'ОЖИДАЕТ' ? h('button', { class: 'btn btn-primary btn-block', style: { marginTop: '12px' }, onclick: () => markPaid(b) }, 'Я оставил(а) комментарий со скриншотом') : null
@@ -1949,11 +2042,12 @@
     const deadline = h('p', { style: { textAlign: 'center', margin: '0 0 12px' } }, timerNodes(b, r.quiet || S.quiet || S.st.quiet, off()));
     openModal([
       h('div', { style: { textAlign: 'center' } }, h('div', { class: 'big-ok' }, '✓'),
-        h('h3', null, 'Подтвердите бронирование номерков скриншотом доната'),
+        h('h3', null, 'Подтвердите бронирование номерков'),
         h('p', { class: 'lead' }, 'Номерки закреплены за вами на время подтверждения.')),
       h('div', { class: 'codebox' }, h('div', null, h('div', { class: 'meta' }, 'Ваши номерки'), h('div', { class: 'code num' }, b.numbers.join(', '))),
         copyBtn(b.numbers.join(', '), 'Копировать')),
       deadline,
+      b.status==='ОЖИДАЕТ'?depositPaymentBox(b):null,
       payBlock(b.numbers), commentBlock(b.numbers),
       h('div', { class: 'cbox' }, h('b', null, '3. Нажмите кнопку'), h('p', { class: 'meta', style: { margin: '4px 0 0' } }, 'Организатор получит сигнал и проверит комментарий.')),
       h('button', { class: 'btn btn-primary btn-block', style: { marginTop: '12px' }, onclick: () => markPaid(b) }, 'Я оставил(а) комментарий со скриншотом'),

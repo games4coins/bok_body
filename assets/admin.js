@@ -1012,7 +1012,7 @@
       // Never use the ledger cell for ticket IDs: Sheets can autocast it.
       // Resolve the booking directly from GAS and require a matching owner.
       const source=await api.post('adminDepositReceipt',{
-        password:A.pw,code:ledger.booking,operationId:ledger.id
+        password:A.pw,code:ledger.booking,operationId:ledger.id,event:ledger.event
       });
       if(!source.ok)throw new Error((source.error&&source.error.message)||
         'Не удалось сверить номера исходной брони с сервером');
@@ -1020,8 +1020,8 @@
          String(source.operationId)!==String(ledger.id))
         throw new Error('Проверка источника чека не пройдена: код или владелец отличаются');
       const data=receipt.fromLedger(account,ledger,
-        {name:opts.name||account.name,photo},
-        {code:source.code,key:source.key,numbers:source.numbers,event:source.event});
+        {name:source.name||opts.name||account.name,photo:source.photo||photo},
+        {code:source.code,key:source.key,numbers:source.numbers,event:source.event,payer:source.payer,forFriend:source.forFriend,refunded:source.refunded});
       // The PNG and text are local to this browser; no VK token or money is transmitted.
       const canvas=await receipt.render(data);
       const png=canvas.toDataURL('image/png');
@@ -1100,7 +1100,7 @@
     } else if (b.status === 'ПОДТВЕРЖДЕНА') {
       if(/ОПЛАЧЕНО ИЗ ДЕПОЗИТА/i.test(String(b.note||''))) {
         buttons.push(h('button',{class:'btn btn-danger btn-sm',onclick:()=>confirmThen(
-          'Отменить бронь '+b.code+' и вернуть списанные средства на депозит участника?',
+          'Отменить бронь '+b.code+' и вернуть списанные средства на депозит плательщика?',
           async()=>{const r=await act('adminDepositCancel',{code:b.code});
             if(r){A.depositFetchedAt=0;A.depositBalances=null;toast('Возврат: '+r.refunded+' ₽');
               if(r.state)setState(r.state);else pollOnce();}}
@@ -1109,7 +1109,11 @@
         buttons.push(h('button', { class: 'btn btn-danger btn-sm', onclick: () => confirmThen('Отменить подтверждённую бронь ' + b.code + '?', () => act('adminCancel', { code: b.code }, 'Отменена')) }, 'Отменить бронь'));
       }
     }
-    if(b.key&&(/ОПЛАЧЕНО ИЗ ДЕПОЗИТА|Тестовый баланс:/i.test(String(b.note||'')))){
+    if(b.key&&/САМОСТОЯТЕЛЬНО/i.test(String(b.note||''))&&String(b.source||'').startsWith('friend:')){
+      buttons.push(h('button',{class:'btn btn-soft btn-sm',onclick:()=>showDepositReceipt({
+        key:String(b.source).slice(7),booking:b.code,name:b.name,photo:b.photo
+      })},'🧾 Чек PNG'));
+    }else if(b.key&&(/ОПЛАЧЕНО ИЗ ДЕПОЗИТА|Тестовый баланс:/i.test(String(b.note||'')))){
       buttons.push(h('button',{class:'btn btn-soft btn-sm',onclick:()=>showDepositReceipt({
         key:b.key,booking:b.code,name:b.name,photo:b.photo
       })},'🧾 Чек PNG'));
