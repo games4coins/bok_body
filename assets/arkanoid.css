@@ -50,3 +50,17 @@ button,a{-webkit-tap-highlight-color:transparent}.ar-shell{width:min(95vw,770px)
 @media(min-width:700px){.ar-panel{padding:20px}.ar-hero{padding-bottom:30px}.ar-shell{padding-top:27px}}
 @media(max-width:420px){.ar-shell{width:calc(100% - 18px);padding-top:9px}.ar-panel{padding:9px;border-radius:17px}.ar-stats>div{padding:9px 2px}.ar-hero{padding:4px 5px 13px}.ar-head{padding-bottom:11px}.ar-head .ar-back span,.ar-head .ar-icon-btn span{display:none}.ar-back,.ar-icon-btn{font-size:17px}.ar-controls{font-size:10px}.ar-actions{gap:6px}.ar-actions button{padding:11px 5px}.ar-user,.ar-ranking,.ar-rules{padding:13px}.ar-world{margin:8px 0}}
 @media(prefers-reduced-motion:reduce){.ar-aurora,.ar-cover-icon{animation:none}.ar-flash{transition:none}}
+
+/* Crystal Collection V2: static backdrop and legible mobile controls. */
+.ar-playing .ar-aurora,.ar-lite .ar-aurora{animation:none}
+.ar-lite .ar-aurora{display:none}.ar-lite .ar-cover{backdrop-filter:none}
+.ar-options select{min-width:0;background:#211e39;color:#fff4db;border:1px solid #d5b7f255;border-radius:8px;padding:8px;font:inherit}
+.ar-level-info{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 auto 12px;width:min(100%,520px);font-size:12px;color:#f5dcff;font-weight:700}
+.ar-level-info progress{flex:1;min-width:30px;height:7px;accent-color:#e6b7ff;border:0;border-radius:9px;overflow:hidden}
+#ar-time{color:#ffe8b7;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ar-serve{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);z-index:3;min-height:44px;background:linear-gradient(120deg,#ffedb9,#f2ade9);color:#322343;border:1px solid #fff9d6;border-radius:14px;padding:11px 20px;font-weight:900;white-space:nowrap;box-shadow:0 6px 25px #0e0a35bb}
+.ar-serve[hidden]{display:none}
+.ar-cover{backdrop-filter:none}
+.ar-hero h1{background:linear-gradient(115deg,#fff8eb,#f2ccff,#99e5ff);background-clip:text;-webkit-background-clip:text;color:transparent}
+.ar-hero h1 em{color:#ffb4e5}
+@media(max-width:420px){.ar-level-info{font-size:10px;gap:6px}.ar-serve{padding:10px 15px;font-size:13px}.ar-options{grid-template-columns:1fr}}

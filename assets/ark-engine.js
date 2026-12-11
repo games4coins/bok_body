@@ -1,8 +1,11 @@
-/* BOK PLAY · CRYSTAL ARKANOID — original deterministic engine v1.
+/* BOK PLAY · CRYSTAL ARKANOID — original deterministic engine v2 (backward-compatible V1 replay).
    Fixed 60Hz. Every scoring event is replayable on GAS, independent of render FPS. */
 var BokArkEngine=(function(){
 'use strict';
-var WIDTH=420,HEIGHT=600,BRICK_COLS=10,ROWS=6,MAX_TICKS=18000,MAX_INPUTS=6000;
+var WIDTH=420,HEIGHT=600,BRICK_COLS=10,ROWS=6,MAX_TICKS=108000,MAX_INPUTS=37000,V1_TICKS=18000,V1_INPUTS=6000;
+function maxTicks(version){return version===1?V1_TICKS:MAX_TICKS;}
+function maxInputs(version){return version===1?V1_INPUTS:MAX_INPUTS;}
+function timedOut(s){return !s.practice&&s.tick>=maxTicks(s.version);}
 var kinds=['wide','multiball','slow','laser','shield','fire'];
 function rnd(s){s.rng=(Math.imul(s.rng,1664525)+1013904223)>>>0;return s.rng/4294967296;}
 function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
@@ -23,8 +26,9 @@ function level(s){
  s.balls=[{x:210,y:532,vx:2.3,vy:-4.65,stuck:true,trail:[]}];
  s.effects={wide:0,slow:0,fire:0,laser:0};s.shield=0;
  s.combo=0;s.ready=true;s.phase='READY';s.waveEnd=false;
+ if(s.version===2)s.lastDamageTick=s.tick;
 }
-function init(seed){var s={version:1,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
+function init(seed,version,practice){var s={version:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
  tick:0,level:1,score:0,lives:4,over:false,won:false,streak:0,
  bestCombo:0,destroyed:0,bricks:[],balls:[],drops:[],lasers:[],events:[],
  paddle:null,effects:null,shield:0,phase:'READY'};
@@ -33,6 +37,7 @@ function emit(s,t,x,y,value){if(s.events.length<35)s.events.push({type:t,x:x,y:y
 function damage(s,b,ball,laser){
  if(b.hp<=0)return;
  b.hp--;
+ if(s.version===2)s.lastDamageTick=s.tick;
  if(b.hp>0){emit(s,'armor',b.x+18,b.y+11);s.score+=10;return;}
  s.destroyed++;s.combo=Math.min(22,s.combo+1);s.bestCombo=Math.max(s.bestCombo,s.combo);
  var earned=65+Math.min(14,s.combo)*11+(laser?12:0);
@@ -59,13 +64,14 @@ function step(s,paddleMilli,launch){
  s.events=[];
  if(s.over)return s;
  s.tick++;
- var target=clamp(Number(paddleMilli)||500,0,1000)/1000*WIDTH;
+ var position=Number(paddleMilli);
+ var target=clamp(s.version===1?(position||500):(Number.isFinite(position)?position:500),0,1000)/1000*WIDTH;
  if(s.phase==='READY'){
   s.paddle.x=clamp(target,s.paddle.w/2+8,WIDTH-s.paddle.w/2-8);
   s.balls.forEach(function(b){if(b.stuck){b.x=s.paddle.x;b.y=s.paddle.y-16;}});
   if(launch){s.balls.forEach(function(b){b.stuck=false;});
    s.phase='PLAY';emit(s,'launch',s.paddle.x,s.paddle.y);}
-  if(s.tick>=MAX_TICKS){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
+  if(timedOut(s)){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
   return s;
  }
  var paddle=s.paddle;
@@ -110,6 +116,15 @@ function step(s,paddleMilli,launch){
     ball.vx=clamp(offset*magnitude*.83,-7.2,7.2);
     if(Math.abs(ball.vx)<.72)ball.vx=ball.vx<0?-.75:.75;
     ball.vy=-Math.sqrt(Math.max(8,magnitude*magnitude-ball.vx*ball.vx));
+    if(s.version===2&&s.tick-s.lastDamageTick>=900){
+     var remaining=s.bricks.filter(function(b){return b.hp>0;});
+     if(remaining.length>0&&remaining.length<=3){
+      var dest=remaining.reduce(function(a,b){return Math.abs(b.x+b.w/2-ball.x)<Math.abs(a.x+a.w/2-ball.x)?b:a;});
+      var dx=dest.x+dest.w/2-ball.x,dy=dest.y+dest.h/2-(paddle.y-9),distance=Math.sqrt(dx*dx+dy*dy)||1;
+      ball.vx=magnitude*dx/distance;ball.vy=magnitude*dy/distance;
+      emit(s,'assist',dest.x+dest.w/2,dest.y+dest.h/2);
+     }
+    }
     ball.y=paddle.y-9;s.combo=0;s.streak++;
     emit(s,'paddle',ball.x,ball.y);break;
    }
@@ -119,7 +134,8 @@ function step(s,paddleMilli,launch){
     else{died=true;break;}
    }
    var hit=null;
-   for(var k=0;k<s.bricks.length;k++){
+   // The entire crystal field is above y=274; skip futile collision scans below it.
+   for(var k=0;(s.version===1||ball.y-7<274)&&k<s.bricks.length;k++){
     var b=s.bricks[k];if(b.hp<=0)continue;
     if(ball.x+7>b.x&&ball.x-7<b.x+b.w&&ball.y+7>b.y&&ball.y-7<b.y+b.h){hit=b;break;}
    }
@@ -142,25 +158,27 @@ function step(s,paddleMilli,launch){
  }
  if(!s.over&&!s.bricks.some(function(b){return b.hp>0})){
   s.score+=750*s.level;s.level++;emit(s,'level',WIDTH/2,170,s.level);
-  if(s.level>15){s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
+  if(s.level>15){if(s.version===2)s.level=15;s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
   else level(s);
  }
- if(s.tick>=MAX_TICKS&&!s.over){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
+ if(timedOut(s)&&!s.over){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
  return s;
 }
-function replay(seed,inputs,limit){
- if(!Array.isArray(inputs)||inputs.length>MAX_INPUTS)return null;
- var s=init(seed),idx=0,position=500;
+function replay(seed,inputs,limit,version){
+ version=version===1?1:2;
+ var cap=maxTicks(version);
+ if(!Array.isArray(inputs)||inputs.length>maxInputs(version))return null;
+ var s=init(seed,version),idx=0,position=500;
  var last=-1;
  for(var i=0;i<inputs.length;i++){
   var e=inputs[i];
   if(!Array.isArray(e)||e.length!==3||!Number.isInteger(e[0])||!Number.isInteger(e[1])||
-   !Number.isInteger(e[2])||e[0]<=last||e[0]<1||e[0]>MAX_TICKS||e[1]<0||e[1]>1000||
+   !Number.isInteger(e[2])||e[0]<=last||e[0]<1||e[0]>cap||e[1]<0||e[1]>1000||
    (e[2]!==0&&e[2]!==1))return null;
   last=e[0];
  }
  var total=Number(limit);
- if(!Number.isInteger(total)||total<1||total>MAX_TICKS)return null;
+ if(!Number.isInteger(total)||total<1||total>cap)return null;
  if(inputs.length&&inputs[inputs.length-1][0]>total)return null;
  for(var t=1;t<=total;t++){
   var launch=0;
@@ -171,5 +189,5 @@ function replay(seed,inputs,limit){
  return s.over?s:null;
 }
 return{init:init,step:step,replay:replay,WIDTH:WIDTH,HEIGHT:HEIGHT,MAX_TICKS:MAX_TICKS,
- MAX_INPUTS:MAX_INPUTS,kinds:kinds};
+ MAX_INPUTS:MAX_INPUTS,maxTicks:maxTicks,maxInputs:maxInputs,kinds:kinds};
 })();

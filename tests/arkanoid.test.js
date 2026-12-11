@@ -8,7 +8,7 @@ const cabinet=fs.readFileSync('assets/app.js','utf8');
 const admin=fs.readFileSync('assets/admin.js','utf8');
 const E=vm.runInNewContext(engineSrc+'\nBokArkEngine');
 assert.equal(E.WIDTH,420);assert.equal(E.HEIGHT,600);
-assert(E.MAX_TICKS>=12000);
+assert.equal(E.MAX_TICKS,108000);assert.equal(E.maxTicks(1),18000);
 for(const seed of [1,5,42,9876,20261207]){
  const s=E.init(seed),moves=[],world=[];
  let p=500,last=-5;
@@ -50,3 +50,77 @@ for(const feature of ['requestAnimationFrame','1000/60','pointermove','arkFinish
  assert(clientSrc.includes(feature),'Missing mobile/high-FPS feature: '+feature);
 assert(!clientSrc.includes('document.write'),'No script injection');
 console.log('Crystal Arkanoid: V1 deterministic replay, 6 powers, mobile controls, two-game navigation PASS');
+
+const old=E.init(11,1),long=E.init(11,2),practice=E.init(11,2,true);
+for(let t=1;t<=18000;t++){E.step(old,500,0);E.step(long,500,0);E.step(practice,500,0);}
+assert(old.over&&old.phase==='TIME');assert(!long.over&&!practice.over);
+for(let t=18001;t<=108001;t++){E.step(long,500,0);E.step(practice,500,0);}
+assert(long.over&&long.phase==='TIME'&&long.tick===108000);assert(!practice.over);
+assert(E.replay(11,[],18000,1));assert(E.replay(11,[],108000,2));
+assert(!E.replay(11,[],18000,2));
+const transition=E.init(777,2,true);
+for(let level=1;level<=15;level++){
+ assert.equal(transition.level,level);
+ transition.phase='PLAY';transition.balls[0].stuck=false;
+ transition.bricks.forEach(b=>b.hp=0);
+ E.step(transition,500,0);
+ if(level<15){assert.equal(transition.phase,'READY');assert(!transition.over);E.step(transition,500,1);assert.equal(transition.phase,'PLAY');}
+}
+assert(transition.won&&transition.over&&transition.level===15);
+const compass=E.init(13,2);compass.phase='PLAY';compass.bricks.forEach((b,i)=>b.hp=i===0?1:0);
+compass.tick=1000;compass.lastDamageTick=0;compass.balls=[{x:210,y:539,vx:1,vy:6,stuck:false}];
+E.step(compass,500,0);assert(compass.events.some(e=>e.type==='assist'));
+assert(compass.balls[0].vy<0,'Compass must direct upwards after a real paddle hit');
+const left=E.init(1,2);E.step(left,0,0);assert(left.paddle.x<100,'Left extreme must not reset paddle to middle');
+for(const marker of ['saveCheckpoint','restoreCheckpoint','contextlost','if(game.over){finish();','engineVersion:2','safeRender','brickSprite','ar-serve','pose-cover.webp'])assert(clientSrc.includes(marker),marker);
+console.log('V2: 15 transitions, 5-minute regression, 30-minute ranking, unlimited practice, compass and recovery PASS');
+
+// Execute the actual client against a tiny DOM/Canvas harness, never the live ranking.
+function boot(saved){
+ const nodes=new Map(),storage=saved||new Map(),queue=[],listeners={};
+ const gradient={addColorStop(){}};
+ const gfx=new Proxy({}, {get(target,k){if(k in target)return target[k];if(k==='createLinearGradient'||k==='createRadialGradient')return ()=>gradient;return ()=>{};}});
+ class El{
+  constructor(tag='DIV'){this.tagName=tag.toUpperCase();this.textContent='';this.value='';this.disabled=false;this.hidden=false;this.children=[];this.handlers={};this.classList={add(){},remove(){},toggle(){}};}
+  getContext(){return gfx;}
+  addEventListener(k,fn){this.handlers[k]=fn;}
+  append(...a){this.children.push(...a);}
+  replaceChildren(...a){this.children=a;}
+  getBoundingClientRect(){return{left:0,width:420};}
+ }
+ const doc={hidden:false,body:new El(),getElementById(id){if(!nodes.has(id))nodes.set(id,new El());return nodes.get(id);},createElement:t=>new El(t),addEventListener:(k,fn)=>listeners[k]=fn};
+ const env={document:doc,navigator:{deviceMemory:2},matchMedia:()=>({matches:false}),performance:{now:()=>0},Image:class{constructor(){this.complete=false;this.naturalWidth=0;}},
+  localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)},
+  requestAnimationFrame:fn=>{queue.push(fn);return queue.length;},setTimeout:()=>0,clearTimeout(){},confirm:()=>true,
+  addEventListener:(k,fn)=>listeners[k]=fn,console,devicePixelRatio:3,
+  Nomerok:{api:{post:async()=>({ok:true,enabled:false,leaders:[]})}},
+  BokVK:{profile:()=>null,token:()=>null,ensureToken:async()=>null}};
+ env.window=env;vm.createContext(env);vm.runInContext(engineSrc+'\n'+clientSrc,env);
+ return{env,nodes,queue,storage,listeners,frame(ms){const job=queue.shift();if(job)job(ms);}};
+}
+(async()=>{
+ const first=boot();
+ await first.nodes.get('ar-launch').onclick();
+ for(let i=1;i<=20;i++)first.frame(i*17);
+ first.nodes.get('ar-pause').onclick();
+ assert.match(first.nodes.get('ar-pause').textContent,/Продолжить/);
+ const saved=JSON.parse(first.storage.get('bok_ark_active_v2'));
+ assert(saved.game.tick>0&&!saved.ranked);
+ const restored=boot(first.storage);
+ assert.match(restored.nodes.get('ar-tip').textContent,/Восстановлена/);
+ assert.equal(restored.nodes.get('ar-level').textContent,1);
+ restored.nodes.get('ar-pause').onclick();restored.frame(16.7);restored.listeners.pagehide();
+ assert(JSON.parse(restored.storage.get('bok_ark_active_v2')).game.tick>saved.game.tick);
+ const g=E.init(123,2,true);
+ for(let i=1;i<6;i++){g.bricks.forEach(b=>b.hp=0);g.phase='PLAY';g.balls[0].stuck=false;E.step(g,500,0);}
+ g.tick=18010;g.phase='PLAY';g.balls[0].stuck=false;g.bricks.forEach(b=>b.hp=0);
+ const progress=new Map([['bok_ark_active_v2',JSON.stringify({schema:2,game:g,ranked:false,session:null,inputs:[],lastInput:-5,lastInputPos:500,aim:500,at:Date.now()})]]);
+ const sixth=boot(progress);assert.equal(sixth.nodes.get('ar-level').textContent,6);
+ sixth.nodes.get('ar-pause').onclick();sixth.frame(17);sixth.frame(120);
+ assert.equal(sixth.nodes.get('ar-level').textContent,7);assert(!sixth.nodes.get('ar-serve').hidden);
+ sixth.nodes.get('ar-serve').onclick();sixth.frame(240);assert(sixth.nodes.get('ar-serve').hidden);
+ sixth.env.document.hidden=true;sixth.listeners.visibilitychange();
+ assert.match(sixth.nodes.get('ar-pause').textContent,/Продолжить/);
+ assert.equal(sixth.nodes.get('ar-canvas').width,420);
+ console.log('Client harness: real frame loop, pause, recovery, level 6→7 after old time cap, launch and lightweight canvas PASS');
+})().catch(e=>{console.error(e);process.exitCode=1;});
