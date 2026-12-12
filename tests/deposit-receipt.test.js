@@ -116,3 +116,28 @@ const friendReceipt=receipt.validate({name:'Белла',payer:'Анна',forFrie
 assert(friendReceipt.forFriend&&friendReceipt.payer==='Анна');
 assert(receipt.textForPost(friendReceipt).includes('Оплатил(а): Анна'));
 console.log('Self-deposit: authenticated quote, receipt history, friend payer labels, module loading PASS');
+
+const currentState={ok:true,event:{number:'242'},info:{postUrl:'https://vk.ru/wall-227093583_42'}};
+assert.equal(receipt.postUrlForReceipt(currentState,'242',false),currentState.info.postUrl);
+assert.equal(receipt.postUrlForReceipt(currentState,'241',false),'');
+assert.equal(receipt.postUrlForReceipt(currentState,'242',true),'');
+assert.equal(receipt.postUrlForReceipt({...currentState,info:{postUrl:'https://vk.ru.evil.example/wall-1_1'}},'242',false),'');
+assert.equal(receipt.postUrlForReceipt({...currentState,info:{postUrl:''}},'242',false),'');
+assert(app.includes("receipt.render(data,{publicCopy:true})"));
+assert(app.includes("receipt.postUrlForReceipt(S.st,r.event,r.refunded)"));
+assert(app.includes("💬 Открыть пост бронирования"));
+(async()=>{
+ const drawn=[];const ctx={beginPath(){},moveTo(){},arcTo(){},closePath(){},fill(){},stroke(){},fillRect(){},lineTo(){},save(){},restore(){},clip(){},measureText(s){return {width:String(s).length*12}},fillText(s){drawn.push(String(s))},createLinearGradient(){return {addColorStop(){}}}};
+ const canvas={width:0,height:0,getContext(){return ctx}};
+ const w={};vm.runInNewContext(src,{window:w,document:{createElement:()=>canvas},Date,Number,String,Set,Array,Error});
+ const sample={name:'Тест',numbers:[28,50],amount:500,balance:123456,event:'242',booking:'PRIVATE-CODE'};
+ await w.BokDepositReceipt.render(sample,{publicCopy:true});
+ assert(drawn.includes('ОСТАТОК СКРЫТ · КОПИЯ ДЛЯ ВК'));
+ assert(!drawn.includes('ОСТАТОК НА БАЛАНСЕ'));
+ assert(!drawn.some(x=>x.includes('PRIVATE-CODE')||x.replace(/\s/g,'').includes('123456')));
+ assert(drawn.some(x=>x.includes('№28, №50')));
+ drawn.length=0;await w.BokDepositReceipt.render(sample);
+ assert(drawn.includes('ОСТАТОК НА БАЛАНСЕ'));
+ assert(drawn.some(x=>x.includes('PRIVATE-CODE')));
+ console.log('VK receipt: public copy hides balance and code, private remains intact, trusted current-event post PASS');
+})().catch(e=>{console.error(e);process.exitCode=1});
