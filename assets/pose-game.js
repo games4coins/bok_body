@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id), {W,H,poses,shape,abs,fits,drop,rotate,f
 const canvas=$('board'),ctx=canvas.getContext('2d'),C=50,red=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('bok_pose_'+k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem('bok_pose_'+k,JSON.stringify(v))}catch{}};
 const imgs=ART.map(src=>{const im=new Image();im.src=src;return im});
+let guideUntil=3,seamKey="",seams=[],boardPaint;
 let pieces=[],active=null,queue=[],state='ready',score=0,level=1,rows=0,parts=0,dolls=0,flex=1,pearl=1,best=get('best',0),sound=get('sound',true),uid=0,acc=0,last=0,lock=0,chain=0,fx=[],flash=[],renderPositions=new Map(),particles=[],bannerTimer=0,audio=null,elapsed=0,modalPrevious=null,pendingAssembly=false,sweepTimer=0,celebrate=false;
 $('best').textContent=best;$('hero').src=ART[0];$('sound').textContent=sound?'♪':'×';
 function iconImg(t){return t===8?'':ART[poses[t].asset]}
@@ -16,7 +17,7 @@ function announce(txt){const b=$('banner');b.textContent=txt;b.classList.remove(
 function ensureQ(){while(queue.length<3)queue.push(...bag(poseRandom))}
 function spawn(){ensureQ();let t=queue.shift();ensureQ();let s=shape(t,0);active={id:++uid,t,r:0,x:Math.floor((W-s.w)/2),y:0};acc=lock=0;chain=0;previews();if(!fits(active,pieces)){active=null;end();return}ui()}
 function overlay(show,title,desc,action){$('overlay').hidden=!show;$('otitle').textContent=title||'';$('odesc').textContent=desc||'';$('start').textContent=action||'Продолжить';$('restart').hidden=state!=='paused'}
-function begin(seed,sess){poseRandom=BokPoseReplay.rng(seed);poseSession=sess;poseLog='';pieces=[];active=null;queue=[];score=rows=parts=dolls=uid=chain=lock=acc=elapsed=0;level=1;flex=pearl=1;fx=[];particles=[];flash=[];renderPositions.clear();pendingAssembly=false;celebrate=false;sweepTimer=0;state='play';overlay(false);beep('boost');spawn();ui()}
+function begin(seed,sess){guideUntil=3;seamKey="";poseRandom=BokPoseReplay.rng(seed);poseSession=sess;poseLog='';pieces=[];active=null;queue=[];score=rows=parts=dolls=uid=chain=lock=acc=elapsed=0;level=1;flex=pearl=1;fx=[];particles=[];flash=[];renderPositions.clear();pendingAssembly=false;celebrate=false;sweepTimer=0;state='play';overlay(false);beep('boost');spawn();ui()}
 function end(){state='over';ui();beep('over');overlay(true,'Мастерская закрыта','Результат: '+score.toLocaleString('ru')+' очков · кукол собрано: '+dolls,'Играть снова');finishRank()}
 function pause(){if(state==='play'){state='paused';overlay(true,'Пауза','Твоя мастерская ждёт тебя.','Продолжить');ui()}else if(state==='paused'){state='play';overlay(false);acc=0;ui()}}
 $('start').addEventListener('click',()=>state==='paused'?pause():start());$('restart').onclick=start;$('pause').onclick=pause;$('sound').onclick=()=>{sound=!sound;save('sound',sound);$('sound').textContent=sound?'♪':'×';$('sound').setAttribute('aria-pressed',sound);beep('boost')};
@@ -28,7 +29,7 @@ function act(s){if(state!=='play'||!active)return;switch(s){case'left':if(move(-
 function burst(x,y,color,n=12){if(red)return;for(let i=0;i<n&&particles.length<350;i++){let a=Math.random()*Math.PI*2,s=35+Math.random()*140;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-35,ttl:.55+Math.random()*.45,max:1,color,size:1.6+Math.random()*3})}}
 function effectFor(removed,lineRows,color='#f8d394'){for(let p of removed){fx.push({...p,ttl:.5});for(let [x,y] of abs(p))burst((x+.5)*C,(y+.5)*C,color,5)}for(let y of lineRows){flash.push({y,ttl:.55});burst(W*C/2,(y+.5)*C,color,20)}}
 function place(){if(!active)return;pieces.push({...active});score+=shape(active.t,active.r).cells.length*5;for(const [x,y] of abs(active))burst((x+.5)*C,(y+.9)*C,poses[active.t].color,2);active=null;beep('drop');buzz(11);resolve();ui()}
-function resolve(){let f=filledRows(pieces);if(f.length){chain++;let {removed,kept}=removeRows(pieces,f);effectFor(removed,f);pieces=settle(kept);rows+=f.length;score+=f.length*100*chain+removed.length*15;level=1+Math.floor(rows/5);parts+=f.length;while(parts>=6){parts-=6;dolls++;score+=500;flex=Math.min(5,flex+1);pearl=Math.min(5,pearl+1);pendingAssembly=true}if(chain>1)announce('КАСКАД ×'+chain+'!');else announce(f.length===1?'✦ ИДЕАЛЬНЫЙ РЯД':f.length+' РЯДА!');beep('clear');buzz(35);state='clearing';sweepTimer=red?.06:.38;ui();return}
+function resolve(){let f=filledRows(pieces);if(f.length){guideUntil=uid+3;chain++;let {removed,kept}=removeRows(pieces,f);effectFor(removed,f);pieces=settle(kept);rows+=f.length;score+=f.length*100*chain+removed.length*15;level=1+Math.floor(rows/5);parts+=f.length;while(parts>=6){parts-=6;dolls++;score+=500;flex=Math.min(5,flex+1);pearl=Math.min(5,pearl+1);pendingAssembly=true}if(chain>1)announce('КАСКАД ×'+chain+'!');else announce(f.length===1?'✦ ЗОЛОТАЯ НИТЬ · 3 ХОДА':f.length+' РЯДА!');beep('clear');buzz(35);state='clearing';sweepTimer=red?.06:.38;ui();return}
 if(pendingAssembly){pendingAssembly=false;celebrate=true;let hit=pieces.filter(p=>abs(p).some(([,y])=>y>=H-2));effectFor(hit,[H-2,H-1],'#ffe8ae');pieces=settle(pieces.filter(p=>!hit.includes(p)));beep('assembly');buzz([25,25,50]);state='clearing';announce('КУКЛА СОБРАНА +500');if(!red){for(let i=0;i<50;i++)burst(Math.random()*W*C,Math.random()*H*C,'#ffe6a5',1)}sweepTimer=red?.03:.5;ui();return}
 state='play';spawn();if(celebrate&&state==='play'){celebrate=false;modal('Новая кукла собрана!', '<div class="assemblyart"><div class="orbit" aria-hidden="true"><i style="--x:-82px;--y:-50px">✦</i><i style="--x:65px;--y:-48px">✧</i><i style="--x:-90px;--y:4px">✦</i><i style="--x:72px;--y:10px">✧</i><i style="--x:-70px;--y:50px">✦</i><i style="--x:68px;--y:49px">✦</i></div><img src="'+(BONUS||ART[0])+'" alt="Готовая коллекционная кукла"></div><p style="text-align:center;color:#ffe4b6;font-size:22px;font-weight:bold">+500 очков</p><p>Два нижних ряда очищены. Получены новые заряды гибкости и жемчужины!</p>',true)}}
 $('flex').onclick=()=>{if(state!=='play'||!active||!flex||active.t===8)return;record('F');let available=BokPoseReplay.flexOrder(active.t,poseRandom);for(const t of available){let q={...active,t,r:0};for(const dx of [0,-1,1,-2,2]){let p={...q,x:q.x+dx};if(fits(p,pieces)){active=p;flex--;lock=0;announce('ГИБКОСТЬ');beep('boost');ui();return}}}announce('Нет свободного места')};
@@ -39,7 +40,7 @@ let touch=null;canvas.addEventListener('pointerdown',e=>{if(state!=='play')retur
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')pause()});
 function round(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
 function renderPiece(p,ghost=false,alpha=1,dt=0){const s=shape(p.t,p.r),col=poses[p.t].color;let tx=p.x*C,ty=p.y*C;
- if(!ghost&&alpha===1){let pos=renderPositions.get(p.id)||{x:tx,y:ty};let a=red?1:Math.min(1,dt*22);pos.x+=(tx-pos.x)*a;pos.y+=(ty-pos.y)*a;renderPositions.set(p.id,pos);tx=pos.x;ty=pos.y}
+ if(!ghost&&alpha===1){let pos=renderPositions.get(p.id)||{x:tx,y:ty};let a=red?1:1-Math.exp(-25*dt);pos.x+=(tx-pos.x)*a;pos.y+=(ty-pos.y)*a;renderPositions.set(p.id,pos);tx=pos.x;ty=pos.y}
  ctx.save();ctx.translate(tx,ty);ctx.globalAlpha=alpha;
  if(ghost){ctx.strokeStyle=col+'a0';ctx.setLineDash([4,5]);ctx.lineWidth=1.2;for(let [x,y] of s.cells){round(x*C+3,y*C+3,C-6,C-6,8);ctx.stroke()}ctx.restore();return}
  for(let [x,y] of s.cells){let x0=x*C+2,y0=y*C+2,g=ctx.createLinearGradient(x0,y0,x0+C,y0+C);g.addColorStop(0,col+'ab');g.addColorStop(1,col+'3b');ctx.fillStyle=g;round(x0,y0,C-4,C-4,7);ctx.fill();ctx.strokeStyle=col+'d9';ctx.lineWidth=1;ctx.stroke()}
@@ -47,9 +48,25 @@ function renderPiece(p,ghost=false,alpha=1,dt=0){const s=shape(p.t,p.r),col=pose
  let im=imgs[poses[p.t].asset];if(im?.complete&&im.naturalWidth){ctx.save();ctx.beginPath();for(const [x,y] of s.cells)ctx.rect(x*C+1,y*C+1,C-2,C-2);ctx.clip();
  const orig=shape(p.t,0);ctx.translate(s.w*C/2,s.h*C/2);ctx.rotate(p.r*Math.PI/2);let w=orig.w*C-4,h=orig.h*C-4,ratio=Math.min(w/im.naturalWidth,h/im.naturalHeight);let dw=im.naturalWidth*ratio,dh=im.naturalHeight*ratio;ctx.drawImage(im,-dw/2,-dh/2,dw,dh);ctx.restore()}
  ctx.restore()}
-function draw(dt){ctx.clearRect(0,0,400,600);let g=ctx.createLinearGradient(0,0,400,600);g.addColorStop(0,'#2d1d36');g.addColorStop(.5,'#24192c');g.addColorStop(1,'#39243b');ctx.fillStyle=g;ctx.fillRect(0,0,400,600);for(let y=0;y<H;y++)for(let x=0;x<W;x++){ctx.fillStyle=(x+y)%2?'#ffffff04':'#ffffff08';round(x*C+2,y*C+2,C-4,C-4,7);ctx.fill();ctx.strokeStyle='#d8afc215';ctx.lineWidth=.7;ctx.stroke()}
- if(active&&state==='play'){const p=drop(active,pieces);if(p.y!==active.y)renderPiece(p,true)}
- for(const p of pieces)renderPiece(p,false,1,dt);if(active)renderPiece(active,false,1,dt);for(let p of fx)renderPiece(p,false,Math.max(0,p.ttl/.5));
+function draw(dt){ctx.clearRect(0,0,400,600);if(!boardPaint){let g=ctx.createLinearGradient(0,0,400,600);g.addColorStop(0,'#302344');g.addColorStop(.5,'#191729');g.addColorStop(1,'#502744');boardPaint=g}ctx.fillStyle=boardPaint;ctx.fillRect(0,0,400,600);for(let y=0;y<H;y++)for(let x=0;x<W;x++){ctx.fillStyle=(x+y)%2?'#ffffff04':'#ffffff08';round(x*C+2,y*C+2,C-4,C-4,7);ctx.fill();ctx.strokeStyle='#efc5ab2e';ctx.lineWidth=.7;ctx.stroke()}
+ if(active&&state==='play'){const p=drop(active,pieces);if(p.y!==active.y)renderPiece(p,true);
+  if(uid<=guideUntil){
+   const key=[uid,p.x,p.y,p.r,p.t,pieces.length].join('/');
+   if(key!==seamKey){seamKey=key;seams=filledRows([...pieces,p])}
+  }
+ }
+ for(const p of pieces)renderPiece(p,false,1,dt);
+ if(active&&state==='play'&&uid<=guideUntil&&seams.length){
+  ctx.save();
+  for(const row of seams){
+   const y=row*C;
+   ctx.fillStyle='#ffda752b';ctx.fillRect(0,y,W*C,C);
+   ctx.fillStyle='#ffdf86';ctx.fillRect(0,y+1,W*C,3);ctx.fillRect(0,y+C-4,W*C,3);
+   ctx.fillStyle='#fff9cf';for(let x=6;x<W*C;x+=16)ctx.fillRect(x,y+C/2,8,2);
+  }
+  ctx.restore();
+ }
+ if(active)renderPiece(active,false,1,dt);for(let p of fx)renderPiece(p,false,Math.max(0,p.ttl/.5));
  for(let f of flash){let a=f.ttl/.55;let gr=ctx.createLinearGradient(0,0,W*C,0);gr.addColorStop(0,'#f2bb6910');gr.addColorStop(.5,'#fff0bc');gr.addColorStop(1,'#f2bb6910');ctx.globalAlpha=a;ctx.fillStyle=gr;ctx.fillRect(0,f.y*C+3,W*C,C-6);ctx.globalAlpha=1}
  for(let p of particles){ctx.fillStyle=p.color;ctx.globalAlpha=Math.max(0,p.ttl);ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
 }
@@ -105,3 +122,4 @@ ui();requestAnimationFrame(tick);
 
 
 })();
+
