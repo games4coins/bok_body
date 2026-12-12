@@ -26,9 +26,9 @@ function level(s){
  s.balls=[{x:210,y:532,vx:2.3,vy:-4.65,stuck:true,trail:[]}];
  s.effects={wide:0,slow:0,fire:0,laser:0};s.shield=0;
  s.combo=0;s.ready=true;s.phase='READY';s.waveEnd=false;
- if(s.version===2)s.lastDamageTick=s.tick;
+ if(s.version>=2)s.lastDamageTick=s.tick;
 }
-function init(seed,version,practice){var s={version:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
+function init(seed,version,practice){var s={version:version===3?3:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
  tick:0,level:1,score:0,lives:4,over:false,won:false,streak:0,
  bestCombo:0,destroyed:0,bricks:[],balls:[],drops:[],lasers:[],events:[],
  paddle:null,effects:null,shield:0,phase:'READY'};
@@ -37,15 +37,25 @@ function emit(s,t,x,y,value){if(s.events.length<35)s.events.push({type:t,x:x,y:y
 function damage(s,b,ball,laser){
  if(b.hp<=0)return;
  b.hp--;
- if(s.version===2)s.lastDamageTick=s.tick;
+ if(s.version>=2)s.lastDamageTick=s.tick;
  if(b.hp>0){emit(s,'armor',b.x+18,b.y+11);s.score+=10;return;}
  s.destroyed++;s.combo=Math.min(22,s.combo+1);s.bestCombo=Math.max(s.bestCombo,s.combo);
  var earned=65+Math.min(14,s.combo)*11+(laser?12:0);
  s.score+=earned;
  emit(s,'burst',b.x+18,b.y+11,earned);
+ // Independent draw, without consuming the level generator.
+ if(s.version===3&&s.lives<4&&s.heartLevel!==s.level&&s.tick>=(s.heartAfter||0)&&!s.drops.some(function(d){return d.kind===6;})){
+  var roll=Math.imul(s.seed^Math.imul(s.destroyed,2654435761),2246822519)>>>0;
+  roll=Math.imul(roll^(roll>>>16),3266489917)>>>0;
+  if(roll/4294967296<(s.lives===1? .14:s.lives===2? .045:.012)){
+   s.drops.push({x:b.x+18,y:b.y+12,kind:6});s.heartAfter=s.tick+720;
+   return;
+  }
+ }
  if(b.drop>=0)s.drops.push({x:b.x+18,y:b.y+12,kind:b.drop});
 }
 function power(s,kind,x,y){
+ if(kind===6&&s.version===3){s.lives=Math.min(4,s.lives+1);s.heartLevel=s.level;emit(s,'heart',x,y);return;}
  var p=s.effects,active=kinds[kind];emit(s,'pickup',x,y,kind);s.score+=75;
  if(active==='wide')p.wide=900;
  if(active==='slow')p.slow=700;
@@ -86,7 +96,7 @@ function step(s,paddleMilli,launch){
   emit(s,'laser',paddle.x,paddle.y);
  }
  for(var di=s.drops.length-1;di>=0;di--){
-  var d=s.drops[di];d.y+=2.45;
+  var d=s.drops[di];d.y+=d.kind===6?1.65:2.45;
   if(Math.abs(d.x-paddle.x)<paddle.w/2+10&&Math.abs(d.y-paddle.y)<13){
    power(s,d.kind,d.x,d.y);s.drops.splice(di,1);
   }else if(d.y>HEIGHT+15)s.drops.splice(di,1);
@@ -116,7 +126,7 @@ function step(s,paddleMilli,launch){
     ball.vx=clamp(offset*magnitude*.83,-7.2,7.2);
     if(Math.abs(ball.vx)<.72)ball.vx=ball.vx<0?-.75:.75;
     ball.vy=-Math.sqrt(Math.max(8,magnitude*magnitude-ball.vx*ball.vx));
-    if(s.version===2&&s.tick-s.lastDamageTick>=900){
+    if(s.version>=2&&s.tick-s.lastDamageTick>=900){
      var remaining=s.bricks.filter(function(b){return b.hp>0;});
      if(remaining.length>0&&remaining.length<=3){
       var dest=remaining.reduce(function(a,b){return Math.abs(b.x+b.w/2-ball.x)<Math.abs(a.x+a.w/2-ball.x)?b:a;});
@@ -158,14 +168,14 @@ function step(s,paddleMilli,launch){
  }
  if(!s.over&&!s.bricks.some(function(b){return b.hp>0})){
   s.score+=750*s.level;s.level++;emit(s,'level',WIDTH/2,170,s.level);
-  if(s.level>15){if(s.version===2)s.level=15;s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
+  if(s.level>15){if(s.version>=2)s.level=15;s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
   else level(s);
  }
  if(timedOut(s)&&!s.over){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
  return s;
 }
 function replay(seed,inputs,limit,version){
- version=version===1?1:2;
+ version=version===3?3:version===1?1:2;
  var cap=maxTicks(version);
  if(!Array.isArray(inputs)||inputs.length>maxInputs(version))return null;
  var s=init(seed,version),idx=0,position=500;
@@ -191,3 +201,4 @@ function replay(seed,inputs,limit,version){
 return{init:init,step:step,replay:replay,WIDTH:WIDTH,HEIGHT:HEIGHT,MAX_TICKS:MAX_TICKS,
  MAX_INPUTS:MAX_INPUTS,maxTicks:maxTicks,maxInputs:maxInputs,kinds:kinds};
 })();
+
