@@ -1,4 +1,4 @@
-/* BOK PLAY · CRYSTAL ARKANOID — original deterministic engine v2 (backward-compatible V1 replay).
+/* BOK PLAY · CRYSTAL ARKANOID — original deterministic engine v5 (backward-compatible V1 replay).
    Fixed 60Hz. Every scoring event is replayable on GAS, independent of render FPS. */
 var BokArkEngine=(function(){
 'use strict';
@@ -12,7 +12,21 @@ function clamp(v,min,max){return Math.max(min,Math.min(max,v));}
 function level(s){
  s.bricks=[];s.balls=[];s.drops=[];s.lasers=[];
  var rows=Math.min(8,5+Math.floor((s.level-1)/2)),offset=Math.floor(s.level%3);
- for(var r=0;r<rows;r++)for(var c=0;c<BRICK_COLS;c++){
+ if(s.version===5){
+  // Eight large enamel pieces. All silhouettes stay above the broad-phase cutoff.
+  var motif=(s.level-1)%7,depth=Math.min(8,5+Math.floor(s.level/3));
+  for(var j=0;j<depth;j++)for(var i=0;i<8;i++){
+   var edge=Math.min(i,7-i),mid=Math.abs(j-(depth-1)/2);
+   if([j===0&&edge===0,edge===0&&j%2===1,mid+3-edge>4.5,
+       j%3===1&&edge===3,edge===j%4&&mid<2,(i+j)%5===0,mid<1&&edge<2][motif])continue;
+   if(j>0&&rnd(s)<.045)continue;
+   var roll=rnd(s),hp=1;
+   if(s.level>=2&&roll<Math.min(.48,.1+.032*s.level))hp=2;
+   if(s.level>=6&&roll<Math.min(.19,.035+.012*(s.level-6)))hp=3;
+   s.bricks.push({id:j*8+i,x:19+i*48,y:52+j*28,w:45,h:25,hp:hp,max:hp,
+    color:(j+edge+s.level+Math.floor(s.level/7))%6,drop:rnd(s)<.18?Math.floor(rnd(s)*6):-1});
+  }
+ }else for(var r=0;r<rows;r++)for(var c=0;c<BRICK_COLS;c++){
   var x=17+c*39,y=74+r*25;
   var gap=(r>0&&rnd(s)<.065)||(s.level%3===0&&Math.abs(c-4.5)<1.6&&r%2===0)||
           (s.level%4===0&&(c===0||c===9)&&r<2);
@@ -28,7 +42,7 @@ function level(s){
  s.combo=0;s.ready=true;s.phase='READY';s.waveEnd=false;
  if(s.version>=2)s.lastDamageTick=s.tick;
 }
-function init(seed,version,practice){var s={version:version===4?4:version===3?3:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
+function init(seed,version,practice){var s={version:version===5?5:version===4?4:version===3?3:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
  tick:0,level:1,score:0,lives:4,over:false,won:false,streak:0,
  bestCombo:0,destroyed:0,bricks:[],balls:[],drops:[],lasers:[],events:[],
  paddle:null,effects:null,shield:0,phase:'READY'};
@@ -37,22 +51,23 @@ function emit(s,t,x,y,value){if(s.events.length<35)s.events.push({type:t,x:x,y:y
 function damage(s,b,ball,laser){
  if(b.hp<=0)return;
  b.hp--;
+ var cx=b.x+b.w/2,cy=b.y+(s.version===5?12.5:11);
  if(s.version>=2)s.lastDamageTick=s.tick;
- if(b.hp>0){emit(s,'armor',b.x+18,b.y+11);s.score+=10;return;}
+ if(b.hp>0){emit(s,'armor',cx,cy,b.hp);s.score+=10;return;}
  s.destroyed++;s.combo=Math.min(22,s.combo+1);s.bestCombo=Math.max(s.bestCombo,s.combo);
  var earned=65+Math.min(14,s.combo)*11+(laser?12:0);
  s.score+=earned;
- emit(s,'burst',b.x+18,b.y+11,earned);
+ emit(s,'burst',cx,cy,earned);
  // Independent draw, without consuming the level generator.
  if(s.version>=3&&s.lives<4&&s.heartLevel!==s.level&&s.tick>=(s.heartAfter||0)&&!s.drops.some(function(d){return d.kind===6;})){
   var roll=Math.imul(s.seed^Math.imul(s.destroyed,2654435761),2246822519)>>>0;
   roll=Math.imul(roll^(roll>>>16),3266489917)>>>0;
   if(roll/4294967296<(s.lives===1? .14:s.lives===2? .045:.012)){
-   s.drops.push({x:b.x+18,y:b.y+12,kind:6});s.heartAfter=s.tick+720;
+   s.drops.push({x:cx,y:b.y+12,kind:6});s.heartAfter=s.tick+720;
    return;
   }
  }
- if(b.drop>=0)s.drops.push({x:b.x+18,y:b.y+12,kind:b.drop});
+ if(b.drop>=0)s.drops.push({x:cx,y:b.y+12,kind:b.drop});
 }
 function power(s,kind,x,y){
  if(kind===6&&s.version>=3){s.lives=Math.min(4,s.lives+1);s.heartLevel=s.level;emit(s,'heart',x,y);return;}
@@ -79,7 +94,7 @@ function step(s,paddleMilli,launch){
  if(s.phase==='READY'){
   s.paddle.x=clamp(target,s.paddle.w/2+8,WIDTH-s.paddle.w/2-8);
   s.balls.forEach(function(b){if(b.stuck){b.x=s.paddle.x;b.y=s.paddle.y-16;}});
-  if(s.version===4&&s.magnetUntil){
+  if(s.version>=4&&s.magnetUntil){
    var held=s.balls[0],v=Math.sqrt(held.vx*held.vx+held.vy*held.vy);
    held.vx=clamp((s.paddle.x-s.catchX)/110,-1,1)*v*.78;
    if(Math.abs(held.vx)<.75)held.vx=held.vx<0?-.75:.75;
@@ -145,7 +160,7 @@ function step(s,paddleMilli,launch){
     }
     ball.y=paddle.y-9;s.combo=0;s.streak++;
     emit(s,'paddle',ball.x,ball.y);
-    if(s.version===4&&s.balls.length===1){
+    if(s.version>=4&&s.balls.length===1){
      if(s.catchLevel!==s.level){s.catchLevel=s.level;s.returns=0;}
      if(++s.returns===3){
       s.phase='READY';s.magnetUntil=s.tick+240;s.catchX=paddle.x;
@@ -185,14 +200,14 @@ function step(s,paddleMilli,launch){
  }
  if(!s.over&&!s.bricks.some(function(b){return b.hp>0})){
   s.score+=750*s.level;s.level++;emit(s,'level',WIDTH/2,170,s.level);
-  if(s.level>15){if(s.version>=2)s.level=15;s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
+  if(s.version<5&&s.level>15){if(s.version>=2)s.level=15;s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
   else {s.magnetUntil=0;level(s);}
  }
  if(timedOut(s)&&!s.over){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
  return s;
 }
 function replay(seed,inputs,limit,version){
- version=version===4?4:version===3?3:version===1?1:2;
+ version=version===5?5:version===4?4:version===3?3:version===1?1:2;
  var cap=maxTicks(version);
  if(!Array.isArray(inputs)||inputs.length>maxInputs(version))return null;
  var s=init(seed,version),idx=0,position=500;
@@ -218,5 +233,6 @@ function replay(seed,inputs,limit,version){
 return{init:init,step:step,replay:replay,WIDTH:WIDTH,HEIGHT:HEIGHT,MAX_TICKS:MAX_TICKS,
  MAX_INPUTS:MAX_INPUTS,maxTicks:maxTicks,maxInputs:maxInputs,kinds:kinds};
 })();
+
 
 
