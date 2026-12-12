@@ -28,7 +28,7 @@ function level(s){
  s.combo=0;s.ready=true;s.phase='READY';s.waveEnd=false;
  if(s.version>=2)s.lastDamageTick=s.tick;
 }
-function init(seed,version,practice){var s={version:version===3?3:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
+function init(seed,version,practice){var s={version:version===4?4:version===3?3:version===1?1:2,practice:version!==1&&!!practice,rng:Number(seed)>>>0||1,seed:Number(seed)>>>0||1,
  tick:0,level:1,score:0,lives:4,over:false,won:false,streak:0,
  bestCombo:0,destroyed:0,bricks:[],balls:[],drops:[],lasers:[],events:[],
  paddle:null,effects:null,shield:0,phase:'READY'};
@@ -44,7 +44,7 @@ function damage(s,b,ball,laser){
  s.score+=earned;
  emit(s,'burst',b.x+18,b.y+11,earned);
  // Independent draw, without consuming the level generator.
- if(s.version===3&&s.lives<4&&s.heartLevel!==s.level&&s.tick>=(s.heartAfter||0)&&!s.drops.some(function(d){return d.kind===6;})){
+ if(s.version>=3&&s.lives<4&&s.heartLevel!==s.level&&s.tick>=(s.heartAfter||0)&&!s.drops.some(function(d){return d.kind===6;})){
   var roll=Math.imul(s.seed^Math.imul(s.destroyed,2654435761),2246822519)>>>0;
   roll=Math.imul(roll^(roll>>>16),3266489917)>>>0;
   if(roll/4294967296<(s.lives===1? .14:s.lives===2? .045:.012)){
@@ -55,7 +55,7 @@ function damage(s,b,ball,laser){
  if(b.drop>=0)s.drops.push({x:b.x+18,y:b.y+12,kind:b.drop});
 }
 function power(s,kind,x,y){
- if(kind===6&&s.version===3){s.lives=Math.min(4,s.lives+1);s.heartLevel=s.level;emit(s,'heart',x,y);return;}
+ if(kind===6&&s.version>=3){s.lives=Math.min(4,s.lives+1);s.heartLevel=s.level;emit(s,'heart',x,y);return;}
  var p=s.effects,active=kinds[kind];emit(s,'pickup',x,y,kind);s.score+=75;
  if(active==='wide')p.wide=900;
  if(active==='slow')p.slow=700;
@@ -79,6 +79,14 @@ function step(s,paddleMilli,launch){
  if(s.phase==='READY'){
   s.paddle.x=clamp(target,s.paddle.w/2+8,WIDTH-s.paddle.w/2-8);
   s.balls.forEach(function(b){if(b.stuck){b.x=s.paddle.x;b.y=s.paddle.y-16;}});
+  if(s.version===4&&s.magnetUntil){
+   var held=s.balls[0],v=Math.sqrt(held.vx*held.vx+held.vy*held.vy);
+   held.vx=clamp((s.paddle.x-s.catchX)/110,-1,1)*v*.78;
+   if(Math.abs(held.vx)<.75)held.vx=held.vx<0?-.75:.75;
+   held.vy=-Math.sqrt(Math.max(1,v*v-held.vx*held.vx));
+   if(s.tick>=s.magnetUntil)launch=1;
+   if(launch)s.magnetUntil=0;
+  }
   if(launch){s.balls.forEach(function(b){b.stuck=false;});
    s.phase='PLAY';emit(s,'launch',s.paddle.x,s.paddle.y);}
   if(timedOut(s)){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
@@ -136,7 +144,16 @@ function step(s,paddleMilli,launch){
      }
     }
     ball.y=paddle.y-9;s.combo=0;s.streak++;
-    emit(s,'paddle',ball.x,ball.y);break;
+    emit(s,'paddle',ball.x,ball.y);
+    if(s.version===4&&s.balls.length===1){
+     if(s.catchLevel!==s.level){s.catchLevel=s.level;s.returns=0;}
+     if(++s.returns===3){
+      s.phase='READY';s.magnetUntil=s.tick+240;s.catchX=paddle.x;
+      ball.x=paddle.x;ball.y=paddle.y-16;ball.stuck=true;ball.trail=[];
+      emit(s,'magnet',ball.x,ball.y);
+     }
+    }
+    break;
    }
    if(ball.y>HEIGHT+8){
     if(s.shield>0){s.shield--;ball.y=HEIGHT-13;ball.vy=-Math.abs(ball.vy);
@@ -169,13 +186,13 @@ function step(s,paddleMilli,launch){
  if(!s.over&&!s.bricks.some(function(b){return b.hp>0})){
   s.score+=750*s.level;s.level++;emit(s,'level',WIDTH/2,170,s.level);
   if(s.level>15){if(s.version>=2)s.level=15;s.over=true;s.won=true;s.phase='COMPLETE';emit(s,'complete',WIDTH/2,170);}
-  else level(s);
+  else {s.magnetUntil=0;level(s);}
  }
  if(timedOut(s)&&!s.over){s.over=true;s.phase='TIME';emit(s,'timeout',WIDTH/2,HEIGHT/2);}
  return s;
 }
 function replay(seed,inputs,limit,version){
- version=version===3?3:version===1?1:2;
+ version=version===4?4:version===3?3:version===1?1:2;
  var cap=maxTicks(version);
  if(!Array.isArray(inputs)||inputs.length>maxInputs(version))return null;
  var s=init(seed,version),idx=0,position=500;
@@ -201,4 +218,5 @@ function replay(seed,inputs,limit,version){
 return{init:init,step:step,replay:replay,WIDTH:WIDTH,HEIGHT:HEIGHT,MAX_TICKS:MAX_TICKS,
  MAX_INPUTS:MAX_INPUTS,maxTicks:maxTicks,maxInputs:maxInputs,kinds:kinds};
 })();
+
 
