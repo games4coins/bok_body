@@ -8,7 +8,7 @@
 <script>
 async function show(game){
  const root=document.querySelector('main');
- const page=await (await fetch('../'+game+'.html')).text();
+ const page=await (await fetch('../'+game+'.html?v=6.7.72')).text();
  const doc=new DOMParser().parseFromString(page,'text/html');
  for(const s of [...doc.scripts])if(!/assets\/(pose|ark|bubble)-/.test(s.src))s.remove();
  const base=document.createElement('base');base.href=new URL('../',location.href);doc.head.prepend(base);
@@ -20,9 +20,10 @@ async function show(game){
  root.replaceChildren();
  for(const [w,h] of [[320,568],[390,750],[430,890]]){
  const el=document.createElement('section'),f=document.createElement('iframe');
- f.width=w;f.height=h;f.sandbox='allow-scripts';f.srcdoc=doc.documentElement.outerHTML;
+ f.width=w;f.height=h;f.sandbox='allow-scripts';f.srcdoc='<!doctype html>'+doc.documentElement.outerHTML;
  el.append(w+' × '+h,f);root.append(el);
  }
 }
 show('poses')
 </script></html>
+
