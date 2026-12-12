@@ -379,16 +379,23 @@
         numbers:r.numbers,amount:r.amount,balance:r.balance,event:r.event,booking:r.code,
         date:r.date,operation:r.operationId,refunded:r.refunded});
       // Keep the receipt local. The owner can choose whether to save/share it.
-      const canvas=await receipt.render(data);
+      const [canvas,publicCanvas]=await Promise.all([receipt.render(data),receipt.render(data,{publicCopy:true})]);
       if(!sheet.isConnected)return;
-      const png=canvas.toDataURL('image/png');
+      const png=canvas.toDataURL('image/png'), publicPng=publicCanvas.toDataURL('image/png');
+      const post=receipt.postUrlForReceipt(S.st,r.event,r.refunded);
+      const oldEvent=String(S.st?.event?.number??'')!==String(r.event);
       openModal([h('h3',null,'🧾 Чек тестового депозита'),
-        h('p',{class:'hint'},'Это подтверждение условного списания, не банковский чек. Остаток указан на момент операции.'),
+        h('p',{class:'hint'},'Это подтверждение условного списания, не банковский чек.'),
         r.refunded?h('p',{class:'msg'},'↩ Бронь отменена, депозит возвращён'):null,
-        h('img',{src:png,class:'bok-deposit-receipt-image',alt:'Чек брони '+r.code}),
+        h('img',{src:publicPng,class:'bok-deposit-receipt-image',alt:'Чек для ВК без остатка и кода брони '+r.event}),
         h('div',{class:'bok-deposit-receipt-actions'},
-          h('a',{class:'btn btn-primary btn-block',href:png,download:receipt.filename(data)},'⬇ Сохранить PNG'),
-          h('p',{class:'hint'},'На iPhone удерживайте изображение, чтобы сохранить его в Фото. Чек содержит ваш остаток; делитесь им только по желанию.')),
+          h('a',{class:'btn btn-primary btn-block',href:publicPng,download:receipt.filename(data).replace(/\.png$/, '-VK.png')},'⬇ Сохранить чек для ВК'),
+          h('p',{class:'hint'},'На iPhone удерживайте изображение и выберите «Сохранить в Фото». В этой копии остаток депозита и код брони скрыты.'),
+          post?h('a',{class:'btn btn-primary btn-block',href:post,target:'_blank',rel:'noopener noreferrer'},'💬 Открыть пост бронирования'):null,
+          post?h('p',{class:'hint'},'Сохраните чек, откройте пост и прикрепите PNG в комментарии. Бронь уже подтверждена.'):(!r.refunded?h('p',{class:'hint'},oldEvent?'Чек прошлого эфира: ссылка на текущий пост не показывается.':'Ссылка на пост бронирования пока не указана в настройках.'):null),
+          h('details',null,h('summary',null,'🔒 Личный чек с остатком депозита'),
+            h('img',{src:png,class:'bok-deposit-receipt-image',alt:'Личный чек с остатком'}),
+            h('a',{class:'btn btn-soft btn-block',href:png,download:receipt.filename(data)},'⬇ Сохранить личный PNG'))),
         h('button',{class:'btn btn-soft btn-block',type:'button',onclick:()=>{closeModal();openCabinet();}},'Вернуться в кабинет')]);
     }catch(e){
       if(sheet.isConnected)openModal([h('h3',null,'🧾 Чек'),h('p',{class:'msg err'},e.message||'Чек не удалось открыть'),
