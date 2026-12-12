@@ -16,6 +16,23 @@
 @media(prefers-reduced-motion:no-preference){.cards .card,button{transition:transform .18s ease,box-shadow .18s ease}button:active{transform:scale(.98)}}
 @media(prefers-reduced-motion:reduce){.cards *,.ar-board-wrap *,.bp-canvas-wrap *,.boardwrap *{animation:none!important;transition:none!important}}
 </style>
+<style>html,body,.app,.main,button,button *{touch-action:manipulation}
+.controls,.controls *,.mobileboosts,.mobileboosts *,#board,.boardwrap{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media(max-width:700px){
+.app,.layout,.main,.brand,.mobileinfo>div,.stats>*{min-width:0}
+.header h1{font-size:clamp(16px,5vw,21px)}
+.brand small{letter-spacing:1px}
+.controls button small{font-size:11px}
+body:has(#overlay[hidden]) .rankbar,body:has(#overlay[hidden]) .brand small{display:none}
+body:has(#overlay[hidden]) .app{padding-top:3px}
+body:has(#overlay[hidden]) .header{margin:0 0 3px;padding:0}
+body:has(#overlay[hidden]) .stat{padding:3px 6px}
+body:has(#overlay[hidden]) .boardwrap{max-width:min(100%,calc((100dvh - 238px - env(safe-area-inset-bottom))*2/3))}
+.mobileinfo,.controls,.mobileboosts{margin-block:4px}
+.mobileinfo span{font-size:12px}
+#mobileName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.overlay{overflow:auto}
+}</style>
 </head><body><main class="app">
 <header class="header"><div class="brand"><div class="mark">✦</div><div><small>BOK BODY · ATELIER</small><h1>Мастерская поз</h1></div></div><div class="actions"><button id="sound" aria-label="Звук" title="Звук">♪</button><button id="pause" aria-label="Пауза" title="Пауза">Ⅱ</button><button id="help" aria-label="Правила" title="Правила">?</button></div></header>
 <div class="layout"><section class="main"><div class="rankbar"><a href="play.html">‹ Все игры</a><span id="rankMode">Тренировка</span><button id="rankLogin">VK ID</button></div><div id="rankAuth" class="authbox" hidden></div><div class="stats"><div class="stat"><div class="label">Очки</div><span class="value" id="score">0</span></div><div class="stat"><div class="label">Уровень</div><span class="value" id="level">1</span></div><div class="stat"><div class="label">Рекорд</div><span class="value" id="best">0</span></div></div>
@@ -29,4 +46,5 @@
 <script defer src="assets/vk-auth.js?v=6.7.57-auth"></script>
 <script defer src="assets/pose-art.js?v=1"></script>
 <script defer src="assets/pose-engine.js?v=1"></script>
-<script defer src="assets/pose-game.js?v=6.7.71"></script></body></html>
+<script defer src="assets/pose-game.js?v=6.7.72"></script></body></html>
+

@@ -44,7 +44,7 @@ const lowDevice=reduced||(navigator.deviceMemory&&navigator.deviceMemory<=4)||(n
 let lite=!!lowDevice;try{const pref=localStorage.getItem('bok_ark_graphics');if(pref)lite=pref==='lite';}catch(_){}
 let backdrop=null,backdropKey='',sprites=new Map(),renderFailures=0,paintAt=0,labelAt=0,checkpointAt=0;
 const pictures=['pose-cover.webp','pose-cover-side.webp'].map(src=>{const img=new Image();img.onload=()=>{backdropKey='';if(!running||paused)safeRender(performance.now());};img.src='assets/'+src;return img;});
-let game=E.init(initSeed(),3,true),running=false,paused=false,finished=false,ranked=false,
+let game=E.init(initSeed(),4,true),running=false,paused=false,finished=false,ranked=false,
     session=null,tickInputs=[],lastInput=-5,lastInputPos=500,aim=500,
     acc=0,lastTime=0,raf=0,particles=[],rings=[],stars=[],shimmer=0,shake=0,
     flashTimer=0,sessionSaving=false,logged=false,serverReady=false,dragging=false;
@@ -119,6 +119,19 @@ function render(t){
  ctx.save();
  const bg=scene();
  if(bg)ctx.drawImage(bg,0,0);else{ctx.fillStyle=worldPalette().a;ctx.fillRect(0,0,E.WIDTH,E.HEIGHT);}
+ if(!lite&&!paused){
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<3;i++){
+   ctx.beginPath();ctx.moveTo(-20,410);
+   for(let x=-20;x<=450;x+=15)ctx.lineTo(x,390+44*Math.sin(x*.013+t*.0007+i)+i*28);
+   ctx.strokeStyle=['#7b57ff19','#39cfff16','#ff72bf12'][i];ctx.lineWidth=12+i*7;ctx.stroke();
+  }
+  for(const st of stars){const y=(st.y+600-(t*.012*st.s)%600)%600;
+   const a=.5+.45*Math.sin(st.x+t*.002);ctx.globalAlpha=a;
+   ctx.fillStyle='#ffedcd';ctx.fillRect(st.x,y,st.s,st.s);
+   if(a>.9&&st.s>2){ctx.fillRect(st.x-3,y,8,1);ctx.fillRect(st.x,y-3,1,8)}
+  }ctx.restore();
+ }
  if(shake>.4&&!lite){ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.72;}
  const remaining=game.bricks.filter(b=>b.hp>0);
  for(const b of remaining){
@@ -147,11 +160,18 @@ function render(t){
  ctx.fillStyle=pg;ctx.beginPath();ctx.roundRect(p.x-p.w/2+4,p.y-6,p.w-8,8,4);ctx.fill();ctx.restore();
  if(game.shield>0){ctx.save();ctx.strokeStyle='#64ffe8';ctx.shadowColor='#64ffe8';ctx.shadowBlur=lite?0:8;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(9,574);ctx.quadraticCurveTo(210,590,411,574);ctx.stroke();ctx.restore();}
  for(const b of game.balls){
+  if(b.stuck&&game.magnetUntil){
+   for(let i=1;i<=15;i++){
+    const u=b.x+b.vx*i*2.2;
+    circle(u<8?16-u:u>412?824-u:u,b.y+b.vy*i*2.2,2.7,'#ffec99');
+   }
+  }
   if(!b.trail)b.trail=[];
-  b.trail.unshift({x:b.x,y:b.y});if(b.trail.length>(lite?4:9))b.trail.pop();
-  b.trail.forEach((v,i)=>{const a=(1-i/b.trail.length)*.40;circle(v.x,v.y,Math.max(1,6.6-i*.3),game.effects.fire>0?'rgba(255,132,52,'+a+')':'rgba(126,232,255,'+a+')');});
+  b.trail.unshift({x:b.x,y:b.y});if(b.trail.length>(lite?4:13))b.trail.pop();
+  b.trail.forEach((v,i)=>{const a=(1-i/b.trail.length)*.40;circle(v.x,v.y,Math.max(1,7.8-i*.50),game.effects.fire>0?'rgba(255,132,52,'+a+')':'rgba(126,232,255,'+a+')');});
   ctx.save();ctx.shadowColor=game.effects.fire>0?'#ff8b38':'#97edff';ctx.shadowBlur=lite?0:10;
-  circle(b.x,b.y,8.7,game.effects.fire>0?'#ffbd67':'#e7fcff');
+  circle(b.x,b.y,11.5,'#67deff60');
+  circle(b.x,b.y,9.6,game.effects.fire>0?'#ffbd67':'#e7fcff');
   circle(b.x-2.5,b.y-3,3,'#ffffff');ctx.restore();
  }
  for(const p of particles){circle(p.x,p.y,p.size*p.life/p.max,p.color);}
@@ -184,9 +204,10 @@ function gameEvent(ev){
   for(let n=0;n<45;n++)scatter(Math.random()*E.WIDTH,80+Math.random()*140,BRICK_COLORS[n%6],1);
  }else if(ev.type==='over'||ev.type==='timeout'||ev.type==='complete'){F?.play(ev.type==='complete'?'world':'defeat');}
  else if(ev.type==='assist'){banner('✧ КРИСТАЛЬНЫЙ КОМПАС');}
+ else if(ev.type==='magnet'){banner('✦ МАГНИТ · ПРИЦЕЛЬТЕСЬ');F?.play('bonus');}
  else if(ev.type==='heart'){banner('♥ +1 ЖИЗНЬ');scatter(ev.x,ev.y,'#ffbb86',16);F?.feedback('bonus',{haptic:'combo'});}
  else if(ev.type==='life'){F?.play('defeat');banner('♡ ЖИЗНЕЙ · '+game.lives);}
- else if(ev.type==='paddle'){F?.play('tap');F?.haptic('shot');}
+ else if(ev.type==='paddle'){if(!lite){scatter(ev.x,ev.y,'#9bfcff',10);rings.push({x:ev.x,y:ev.y,radius:5,life:27,color:'#87eaff'})}F?.play('tap');F?.haptic('shot');}
  else if(ev.type==='launch'){F?.play('shot');}
  else if(ev.type==='shield'){banner('◇ ЩИТ СПАС!');F?.play('bonus');}
 }
@@ -201,6 +222,7 @@ function updateLabels(){
  const secs=Math.max(0,Math.ceil((E.maxTicks(game.version)-game.tick)/60));
  $('ar-time').textContent=ranked?Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0'):'∞ Тренировка';
  $('ar-serve').hidden=!(running&&!paused&&game.phase==='READY');
+ if(game.phase==='READY')$('ar-serve').textContent=game.magnetUntil?'▶ Запустить шар · '+Math.ceil((game.magnetUntil-game.tick)/60):'▶ Запустить шар';
  UI.mode.textContent=paused?'Ⅱ ПАУЗА':game.phase==='READY'?'ЗАПУСТИ ШАР':game.over?'ПАРТИЯ ЗАВЕРШЕНА':'● В ИГРЕ';
  const buffs=[];if(game.effects.wide>0)buffs.push('↔ ШИРИНА');
  if(game.effects.slow>0)buffs.push('❄ ЗАМЕДЛЕНИЕ');
@@ -284,16 +306,16 @@ async function start(){
  F?.unlock();
  UI.cover.hidden=true;UI.result.hidden=true;UI.launch.disabled=true;UI.play.textContent='↻ Новая партия';UI.play.disabled=true;
  UI.pause.disabled=true;UI.quit.disabled=true;UI.pause.textContent='Ⅱ Пауза';
- clearCheckpoint();game=E.init(initSeed(),3,true);aim=500;lastInput=-5;lastInputPos=500;tickInputs=[];acc=0;lastTime=0;
+ clearCheckpoint();game=E.init(initSeed(),4,true);aim=500;lastInput=-5;lastInputPos=500;tickInputs=[];acc=0;lastTime=0;
  running=false;paused=false;finished=false;ranked=false;session=null;launchNext=true;
  particles=[];rings=[];shake=0;updateLabels();notify('Проверяем профиль VK ID. После проверки начнётся партия…');
  if(serverReady||VK?.profile()){
   const token=await authToken();
   if(token){
    try{
-    const r=await api?.post('arkStart',{vkAccessToken:token,engineVersion:3});
+    const r=await api?.post('arkStart',{vkAccessToken:token,engineVersion:4});
     if(r?.ok&&r.seed&&r.id){
-     const version=r.engineVersion===3?3:r.engineVersion===2?2:1;
+     const version=r.engineVersion===4?4:r.engineVersion===3?3:r.engineVersion===2?2:1;
      game=E.init(r.seed,version);ranked=true;session={id:r.id,seed:r.seed,version,startedAt:Date.now(),owner:String(VK?.profile()?.id||'')};
      tickInputs=[];lastInput=-5;lastInputPos=500;
      notify('🏆 Рейтинговая партия! Результат будет проверен сервером после завершения.');
@@ -323,7 +345,7 @@ function pauseForRecovery(message){
 function restoreCheckpoint(){
  try{
   const data=JSON.parse(localStorage.getItem(CHECKPOINT_KEY)||'null'),g=data?.game;
-  if(!data||data.schema!==2||!g||g.over||![1,2,3].includes(g.version)||!Number.isInteger(g.tick)||g.tick<0||!Number.isInteger(g.level)||g.level<1||g.level>15||!Array.isArray(g.bricks)||g.bricks.length>80||!Array.isArray(g.balls)||g.balls.length>7||!g.paddle||!g.effects||!Array.isArray(data.inputs))return false;
+  if(!data||data.schema!==2||!g||g.over||![1,2,3,4].includes(g.version)||!Number.isInteger(g.tick)||g.tick<0||!Number.isInteger(g.level)||g.level<1||g.level>15||!Array.isArray(g.bricks)||g.bricks.length>80||!Array.isArray(g.balls)||g.balls.length>7||!g.paddle||!g.effects||!Array.isArray(data.inputs))return false;
   if(data.ranked&&(!data.session?.id||!data.session.owner||String(VK?.profile()?.id||'')!==data.session.owner||Date.now()-data.session.startedAt>(g.version>=2?LONG_TTL:ARK_SAVE_TTL)||g.tick>=E.maxTicks(g.version)||data.inputs.length>E.maxInputs(g.version)))return false;
   game=g;ranked=!!data.ranked;session=data.session;tickInputs=data.inputs;lastInput=data.lastInput;lastInputPos=data.lastInputPos;aim=data.aim;
   running=true;paused=true;finished=false;launchNext=false;lastTime=0;acc=0;
@@ -379,7 +401,7 @@ async function finish(){
 async function quit(){
  if(!running)return;
  if(!confirm('Выйти из партии? Текущий результат не попадёт в рейтинг.'))return;
- const prev=session;running=false;paused=false;finished=true;clearCheckpoint();UI.play.disabled=false;UI.launch.disabled=false;
+ const prev=session;running=false;paused=false;finished=true;updateLabels();clearCheckpoint();UI.play.disabled=false;UI.launch.disabled=false;
  UI.pause.disabled=true;UI.quit.disabled=true;UI.result.hidden=false;UI.play.textContent='✦ Начать заново';
  UI.result.textContent='Партия завершена без записи рейтинга';
  if(ranked&&prev){
@@ -396,6 +418,15 @@ function movePointer(e){
  const rect=canvas.getBoundingClientRect();
  if(rect.width>0)aim=Math.max(0,Math.min(1000,(e.clientX-rect.left)/rect.width*1000));
 }
+const pad=$('ar-pad');
+let padId=null;
+pad.addEventListener('pointerdown',e=>{
+ if(!running||paused||padId!==null)return;
+ e.preventDefault();padId=e.pointerId;pad.setPointerCapture(padId);movePointer(e);
+ if(!game.magnetUntil)launchBall();
+});
+pad.addEventListener('pointermove',e=>{if(e.pointerId===padId)movePointer(e)});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{if(e.pointerId===padId)padId=null});
 canvas.addEventListener('pointerdown',e=>{e.preventDefault();dragging=true;F?.unlock();movePointer(e);
  try{canvas.setPointerCapture(e.pointerId);}catch(_){}launchBall();},{passive:false});
 canvas.addEventListener('pointermove',e=>{if(dragging||e.pointerType==='mouse')movePointer(e);},{passive:true});
@@ -447,4 +478,5 @@ if(pending)retryButton(pending,'Есть результат предыдущей
 else restoreCheckpoint();
 updateLabels();safeRender(0);
 })();
+
 
