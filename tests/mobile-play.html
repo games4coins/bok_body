@@ -1,0 +1,28 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="robots" content="noindex">
+<title>BOK PLAY · проверка вёрстки</title>
+<style>body{background:#121021;color:white;font:16px system-ui}main{display:flex;gap:12px}iframe{border:1px solid #947296;display:block}button{padding:10px;font:inherit}p{margin:6px}</style>
+<button onclick="show('arkanoid')">Арканоид</button>
+<button onclick="show('poses')">Позы</button>
+<button onclick="show('bubble')">Бабл</button> · Тест без записи рейтинга
+<main></main>
+<script>
+async function show(game){
+ const root=document.querySelector('main');
+ const page=await (await fetch('../'+game+'.html')).text();
+ const doc=new DOMParser().parseFromString(page,'text/html');
+ for(const s of [...doc.scripts])if(!/assets\/(pose|ark|bubble)-/.test(s.src))s.remove();
+ const base=document.createElement('base');base.href=new URL('../',location.href);doc.head.prepend(base);
+ const boot=doc.createElement('script');
+ boot.textContent=`window.Nomerok={api:{post:async()=>({ok:false})}};
+ Object.defineProperty(window,'localStorage',{value:{getItem(){return null},setItem(){},removeItem(){}}});
+ window.addEventListener('load',()=>{document.querySelector('#start,#ar-launch,#bp-launch').click()})`;
+ doc.head.append(boot);
+ root.replaceChildren();
+ for(const [w,h] of [[320,568],[390,750],[430,890]]){
+ const el=document.createElement('section'),f=document.createElement('iframe');
+ f.width=w;f.height=h;f.sandbox='allow-scripts';f.srcdoc=doc.documentElement.outerHTML;
+ el.append(w+' × '+h,f);root.append(el);
+ }
+}
+show('poses')
+</script></html>
