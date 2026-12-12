@@ -72,7 +72,7 @@ compass.tick=1000;compass.lastDamageTick=0;compass.balls=[{x:210,y:539,vx:1,vy:6
 E.step(compass,500,0);assert(compass.events.some(e=>e.type==='assist'));
 assert(compass.balls[0].vy<0,'Compass must direct upwards after a real paddle hit');
 const left=E.init(1,2);E.step(left,0,0);assert(left.paddle.x<100,'Left extreme must not reset paddle to middle');
-for(const marker of ['saveCheckpoint','restoreCheckpoint','contextlost','if(game.over){finish();','engineVersion:4','safeRender','brickSprite','ar-serve','pose-cover.webp'])assert(clientSrc.includes(marker),marker);
+for(const marker of ['saveCheckpoint','restoreCheckpoint','contextlost','if(game.over){finish();','engineVersion:5','safeRender','brickSprite','ar-serve','pose-cover.webp'])assert(clientSrc.includes(marker),marker);
 console.log('V2: 15 transitions, 5-minute regression, 30-minute ranking, unlimited practice, compass and recovery PASS');
 
 // Execute the actual client against a tiny DOM/Canvas harness, never the live ranking.
@@ -136,3 +136,33 @@ function boot(saved){
  console.log('Heart drops per 2000 seeds, lives 1–4:',counts.slice(1));
 }
 
+
+{
+ const v5=E.init(2026,5,true);
+ let layers=0;
+ for(let level=1;level<=125;level++){
+  assert.equal(v5.level,level);assert(!v5.over&&v5.bricks.length);
+  E.step(v5,500,1);
+  const b=v5.bricks.find(b=>b.hp===3);
+  if(b){
+   layers++;
+   for(let hp=2;hp>=0;hp--){
+    v5.lasers.push({x:b.x+10,y:b.y+14});E.step(v5,500,0);
+    assert.equal(b.hp,hp);
+    assert(v5.events.some(e=>e.type===(hp?'armor':'burst')));
+   }
+  }
+  v5.bricks.forEach(b=>b.hp=0);E.step(v5,500,0);
+ }
+ assert(layers>90);
+ for(let seed=1;seed<=5;seed++){
+  const g=E.init(seed,5),moves=[];let x=500;
+  while(!g.over){
+   const tick=g.tick+1,launch=Number(g.phase==='READY'&&(!g.magnetUntil||g.magnetUntil-g.tick<212));
+   if(tick%4===0||launch){x=tick>2900?0:Math.round(g.balls[0].x/420*1000);moves.push([tick,x,launch]);}
+   E.step(g,x,launch);
+  }
+  assert.equal(E.replay(seed,moves,g.tick,5).score,g.score);
+ }
+ console.log('V5: endless transitions, armour, ice and seeded replay PASS');
+}

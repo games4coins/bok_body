@@ -8,7 +8,7 @@
 <script>
 async function show(game){
  const root=document.querySelector('main');
- const page=await (await fetch('../'+game+'.html?v=6.7.72')).text();
+ const page=await (await fetch('../'+game+'.html?v=6.7.73')).text();
  const doc=new DOMParser().parseFromString(page,'text/html');
  for(const s of [...doc.scripts])if(!/assets\/(pose|ark|bubble)-/.test(s.src))s.remove();
  const base=document.createElement('base');base.href=new URL('../',location.href);doc.head.prepend(base);
@@ -26,4 +26,5 @@ async function show(game){
 }
 show('poses')
 </script></html>
+
 
