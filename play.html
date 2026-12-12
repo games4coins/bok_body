@@ -43,21 +43,34 @@ animation:float 3s ease-in-out infinite alternate}
 .brick{width:26%;height:16px}.brick.c,.brick.f,.brick.h{left:60%}.brick.b,.brick.e{left:40%}
 .card-copy{padding:14px}.card h2{font-size:19px}.card p{font-size:11px}.go{font-size:12px;padding:11px}.hero{padding:26px 4px 19px}}
 @media(prefers-reduced-motion:reduce){.orb{animation:none}.card{transition:none}}
-</style></head><body>
+</style><style>
+:root{--jewel:#f9d29b}
+:focus-visible{outline:3px solid var(--jewel);outline-offset:4px}
+.ar-board-wrap,.bp-canvas-wrap,.boardwrap,.cards .card{border-color:#ffe8b561;box-shadow:0 0 0 1px #ffdfad54,0 12px 32px #09052166,0 0 24px color-mix(in srgb,var(--jewel) 12%,transparent)}
+.cards .card-copy,.ar-panel,.main .panel{background:linear-gradient(145deg,#322a48,#18172e 72%);color:#fff8ee}
+.cards .card-copy p,.ar-note,.main .sub,.bp-message{font-size:clamp(15px,1.05vw,17px);line-height:1.45;color:#eee7fa}
+.ar-main-btn,.bp-btn-primary,.bp-launch,.controls .gold,.cards .go,button.gold{background:linear-gradient(115deg,#fff1ce,var(--jewel) 62%,#ffe8c9);color:#21162e;text-shadow:none;box-shadow:inset 0 2px 0 #ffffff9e,0 4px 12px #08032045;font-weight:800}
+.bp-launch span{color:#402343}
+.ar-main-btn,.ar-alt-btn,.bp-btn,.controls button,.cards .go,button.gold{min-height:44px;touch-action:manipulation}
+.ar-stats,.bp-stats,.stats{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){.cards .card,button{transition:transform .18s ease,box-shadow .18s ease}button:active{transform:scale(.98)}}
+@media(prefers-reduced-motion:reduce){.cards *,.ar-board-wrap *,.bp-canvas-wrap *,.boardwrap *{animation:none!important;transition:none!important}}
+</style>
+</head><body>
 <main class="shell"><div class="head"><a class="back" href="index.html">‹ В кабинет</a><div class="brand">✦ BOK <strong>PLAY</strong></div><div style="width:60px"></div></div>
 <header class="hero"><small>ИГРОВОЙ КЛУБ МАСТЕРСКОЙ ВОК</small>
 <h1>ВЫБИРАЙ СВОЮ ИГРУ</h1><p>Три красивые игры, отдельные таблицы рекордов и новые впечатления. Играйте бесплатно с телефона или компьютера.</p></header>
 <section class="cards" aria-label="Выбор игры">
 <a href="bubble.html" class="card"><div class="art"><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i></div>
 <div class="card-copy"><span class="tag">АРКАДА №01 · ЖЕМЧУЖНАЯ ЛИГА</span><h2>🔮 Жемчужный бабл</h2>
-<p>Собирайте цвета, запускайте супер-взрывы, проходите миры и боритесь за еженедельное вращение барабана.</p><div class="go">✦ ИГРАТЬ В БАБЛ</div></div></a>
+<p>Уберите пять жемчужин за раз и увидите результат трёх следующих выстрелов ещё при прицеливании.</p><div class="go">✦ ИГРАТЬ В БАБЛ</div></div></a>
 <a href="arkanoid.html" class="card ark"><div class="art">
 <i class="brick a"></i><i class="brick b"></i><i class="brick c"></i><i class="brick d"></i><i class="brick e"></i><i class="brick f"></i><i class="brick g"></i><i class="brick h"></i>
 <i class="ar-ball"></i><i class="ar-paddle"></i></div>
 <div class="card-copy"><span class="tag">АРКАДА №02 · CRYSTAL LEAGUE</span><h2>⚡ Кристальный арканоид</h2>
-<p>Новая Crystal Collection: пятнадцать миров BOK, кристальный компас, мультишар и лазеры. Тренировка без таймера, восстановление партии и отдельный рейтинг.</p><div class="go">✦ ИГРАТЬ В АРКАНОИД</div></div></a>
+<p>Пройдите 15 миров. Ловите рубиновое сердце, чтобы вернуть жизнь. Чем меньше жизней, тем чаще оно падает.</p><div class="go">✦ ИГРАТЬ В АРКАНОИД</div></div></a>
 <a href="poses.html" class="card pose"><div class="art"><div class="pose-art"><img src="assets/pose-cover.webp" alt="Шарнирная кукла BOK"><img src="assets/pose-cover-side.webp" alt=""></div></div>
-<div class="card-copy"><span class="tag">АРКАДА №03 · ЕЖЕДНЕВНАЯ ЛИГА</span><h2>🎀 Мастерская поз</h2><p>Укладывайте авторские позы BOK, собирайте кукол и побеждайте в ежедневном турнире. Чемпион дня получает вращение колеса в кабинете.</p><div class="go">✦ ИГРАТЬ В МАСТЕРСКУЮ</div></div></a>
+<div class="card-copy"><span class="tag">АРКАДА №03 · ЕЖЕДНЕВНАЯ ЛИГА</span><h2>🎀 Мастерская поз</h2><p>Замыкайте ряды по золотой нити и собирайте кукол BOK. Чемпион дня получает вращение колеса в кабинете.</p><div class="go">✦ ИГРАТЬ В МАСТЕРСКУЮ</div></div></a>
 </section>
 <p class="foot">🏆 Рейтинг игр ведётся отдельно. Мастерская поз — ежедневная лига (МСК); правила призов арканоида будут утверждаться мастерской.<br>Мастерская ВОК · BOK PLAY 2.0 · #bok_body</p>
 </main></body></html>
