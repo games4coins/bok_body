@@ -1,0 +1,37 @@
+
+html.play-locked,html.play-locked body{height:100%;width:100%;overflow:hidden!important;overscroll-behavior:none;scroll-behavior:auto}
+html.play-locked body{position:fixed;inset:0;margin:0}
+html.play-locked,html.play-locked *{touch-action:none!important;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+html.play-locked .ar-panel{overflow:hidden!important}
+html.play-locked .app{padding-top:max(3px,env(safe-area-inset-top));padding-bottom:env(safe-area-inset-bottom)}
+html.play-locked .rankbar,html.play-locked .side,html.play-locked .pose-status{display:none}
+html.play-locked .layout{display:block}
+html.play-locked .main{max-width:460px;margin:auto}
+html.play-locked .mobileboosts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+html.play-locked .mobileinfo{display:flex;align-items:center;justify-content:space-between}
+html.play-locked .mobileinfo img{max-height:28px;max-width:35px}
+html.play-locked .boardwrap{margin:auto;max-width:min(100%,calc((100dvh - 244px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*2/3))}
+@media(orientation:landscape) and (max-height:640px){
+ html.play-locked .app{padding:4px max(10px,env(safe-area-inset-right)) 0 49%;max-width:none}
+ html.play-locked .boardwrap{position:fixed;top:50%;left:25%;transform:translate(-50%,-50%);width:min(43vw,62dvh);max-width:none}
+ html.play-locked .brand,html.play-locked .mobileinfo{display:none}
+ html.play-locked .header{padding:0 0 4px}
+ html.play-locked .controls{gap:3px;margin-top:3px}
+ html.play-locked .controls button{padding-inline:0;min-width:0}
+ html.play-locked .controls button small{font-size:9px}
+ html.play-locked .ar-panel{position:fixed;inset:0;height:100dvh;padding:4px max(12px,env(safe-area-inset-right)) 4px 49%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:6px;z-index:1000;background:#100e26}
+ html.play-locked .ar-board-wrap{position:fixed;left:25%;top:50%;transform:translate(-50%,-50%);width:min(44vw,66dvh)}
+ html.play-locked .ar-world,html.play-locked .ar-controls,html.play-locked #ar-play{display:none}
+ html.play-locked .ar-actions{grid-template-columns:1fr 1fr}
+ html.play-locked .ar-stats strong{font-size:13px}
+}
+
+
+html:not(.play-locked) #ar-canvas,html:not(.play-locked) #board,html:not(.play-locked) .boardwrap,html:not(.play-locked) .controls,html:not(.play-locked) .controls *{touch-action:manipulation}
+@media(min-width:701px){
+ html.play-locked .app{max-width:520px}
+ html.play-locked .mobileinfo>div{display:flex;align-items:center;font-size:13px}
+ html.play-locked .header{padding-block:0}
+ html.play-locked .stat{padding-block:3px}
+ html.play-locked .mobileboosts button{padding:5px}
+}

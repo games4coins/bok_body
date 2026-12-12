@@ -20,9 +20,9 @@
 <style>#ar-pad{display:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .ar-playing #ar-pad{display:grid;place-items:center;margin:5px auto;width:min(100%,520px);height:54px;border:1px solid #90def679;border-radius:16px;background:radial-gradient(ellipse at 50% 0,#486385,#211d42 78%);font:bold 15px system-ui;color:#d9faff}
 #ar-pad:active{border-color:#ffe8a6;color:#ffefb6}
-@media(max-width:740px) and (orientation:portrait){
+@media(max-width:740px) and (orientation:portrait),(pointer:coarse) and (orientation:portrait),(pointer:coarse) and (min-height:641px){
 body.ar-playing{overflow:hidden}
-.ar-playing .ar-panel{box-sizing:border-box;position:fixed;inset:0;z-index:1000;height:100dvh;padding:max(4px,env(safe-area-inset-top)) 5px max(5px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:4px;border:0;border-radius:0;background:#100e26;overflow:auto}
+.ar-playing .ar-panel{box-sizing:border-box;position:fixed;inset:0;z-index:1000;height:100dvh;padding:max(4px,env(safe-area-inset-top)) 5px max(5px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;gap:4px;border:0;border-radius:0;background:#100e26;overflow:hidden}
 .ar-playing .ar-panel>*{flex:none;margin-block:0!important}
 .ar-playing .ar-board-wrap{width:min(100%,calc((100dvh - 190px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .7))}
 .ar-playing .ar-world,.ar-playing .ar-controls,.ar-playing #ar-play{display:none}
@@ -35,7 +35,9 @@ body.ar-playing{overflow:hidden}
 .ar-playing .ar-level-info{font-size:12px}
 .ar-playing #ar-pad{height:54px}
 }</style>
-<style>.ar-rule-grid span{display:flex;align-items:center;gap:8px;line-height:1.25;font-size:14px}.ar-rule-grid canvas{width:38px;height:38px;flex:none}@media(max-width:540px){.ar-rule-grid{grid-template-columns:1fr}}</style></head><body>
+<style>.ar-rule-grid span{display:flex;align-items:center;gap:8px;line-height:1.25;font-size:14px}.ar-rule-grid canvas{width:38px;height:38px;flex:none}@media(max-width:540px){.ar-rule-grid{grid-template-columns:1fr}}</style><link rel="stylesheet" href="assets/play-gestures.css?v=6.7.74">
+<script defer src="assets/play-gestures.js?v=6.7.74"></script>
+</head><body>
 <div class="ar-aurora ar-a"></div><div class="ar-aurora ar-b"></div>
 <main class="ar-shell">
 <header class="ar-head">
@@ -99,14 +101,15 @@ body.ar-playing{overflow:hidden}
 <div class="ar-rule-grid"><span><canvas width="108" height="108" aria-hidden="true" data-prize="0"></canvas>Широкая платформа</span><span><canvas width="108" height="108" aria-hidden="true" data-prize="1"></canvas>Мультишар</span><span><canvas width="108" height="108" aria-hidden="true" data-prize="2"></canvas>Замедление</span><span><canvas width="108" height="108" aria-hidden="true" data-prize="3"></canvas>Лазеры</span><span><canvas width="108" height="108" aria-hidden="true" data-prize="4"></canvas>Защитный щит</span><span><canvas width="108" height="108" aria-hidden="true" data-prize="5"></canvas>Огненный шар</span><span><canvas width="108" height="108" aria-hidden="true" data-prize="6"></canvas>Дополнительная жизнь</span></div>
 <p>За разрушение блоков и комбо начисляются очки. Новые уровни открываются после очистки поля. Четыре жизни. В новых партиях число миров не ограничено. Тренировка без таймера. Рейтинговая партия — до 30 минут игрового времени; пауза не расходует время. После перезагрузки незаконченная партия восстанавливается на этом устройстве при наличии сохранения. Кристаллы подсвечиваются, когда осталось три; после 15 секунд без попаданий Кристальный компас помогает направить шар при следующем отскоке. Звук и вибрацию можно выключить.</p>
 </details>
-<footer class="ar-footer">Мастерская ВОК · BOK PLAY 3.0 · 6.7.73 · <a href="play.html">Другие игры</a> · <a href="index.html">Бронирование</a></footer>
+<footer class="ar-footer">Мастерская ВОК · BOK PLAY 3.0 · 6.7.74 · <a href="play.html">Другие игры</a> · <a href="index.html">Бронирование</a></footer>
 </main>
 <script defer src="config.js"></script>
 <script defer src="assets/common.js?v=6.7.48-input-focus"></script>
 <script defer src="assets/vk-auth.js?v=6.7.57-auth"></script>
 <script defer src="assets/bubble-feel.js?v=6.7.55-sensory"></script>
 <script defer src="assets/ark-engine.js?v=6.7.73"></script>
-<script defer src="assets/ark-game.js?v=6.7.73"></script>
+<script defer src="assets/ark-game.js?v=6.7.74"></script>
 </body></html>
+
 
 

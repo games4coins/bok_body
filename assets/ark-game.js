@@ -335,7 +335,14 @@ function gameEvent(ev){
  else if(ev.type==='shield'){banner('◇ ЩИТ СПАС!');F?.play('bonus');}
 }
 function updateLabels(){
- document.body.classList.toggle('ar-playing',running);
+ const activePlay=running&&!paused;
+ const wasPlaying=document.body.classList.contains?.('ar-playing');
+ document.body.classList.toggle('ar-playing',activePlay);
+ window.bokPlayLock?.(activePlay);
+ if(!activePlay){
+  padId=null;dragging=false;
+  if((wasPlaying||paused)&&!document.hidden&&matchMedia('(max-width:740px), (pointer:coarse)').matches)UI.pause.scrollIntoView?.({block:'nearest',behavior:'instant'});
+ }
  UI.score.textContent=format(game.score);UI.level.textContent=game.level;
  UI.lives.textContent='♥ '.repeat(Math.max(0,game.lives)).trim()||'—';
  UI.combo.textContent=game.combo>1?'×'+game.combo:'—';
@@ -505,7 +512,7 @@ function retryButton(data,message){
  UI.result.append(p,button);
 }
 async function finish(){
- if(finished)return;finished=true;running=false;paused=false;
+ if(finished)return;finished=true;running=false;paused=false;updateLabels();
  UI.play.disabled=ranked;UI.launch.disabled=ranked;UI.pause.disabled=true;UI.quit.disabled=true;UI.play.textContent='✦ Играть ещё';
  const score=game.score,level=game.level,won=game.won;
  UI.result.hidden=false;UI.result.textContent='✦ '+(won?'ВСЕ МИРЫ ПРОЙДЕНЫ!':game.phase==='TIME'?'ВРЕМЯ РЕЙТИНГОВОЙ ПАРТИИ ИСТЕКЛО':'ИГРА ОКОНЧЕНА')+
@@ -538,21 +545,21 @@ function togglePause(){
  if(paused){saveCheckpoint();safeRender(performance.now());}else{notify(game.phase==='READY'?'Коснитесь поля или нажмите «Запустить шар».':'Партия продолжена');kick();}
 }
 function movePointer(e){
- const rect=canvas.getBoundingClientRect();
+ const rect=(e.currentTarget===pad?pad:canvas).getBoundingClientRect();
  if(rect.width>0)aim=Math.max(0,Math.min(1000,(e.clientX-rect.left)/rect.width*1000));
 }
 const pad=$('ar-pad');
 let padId=null;
 pad.addEventListener('pointerdown',e=>{
- if(!running||paused||padId!==null)return;
- e.preventDefault();padId=e.pointerId;pad.setPointerCapture(padId);movePointer(e);
+ if(!running||paused||padId!==null||e.isPrimary===false)return;
+ e.preventDefault();padId=e.pointerId;try{pad.setPointerCapture(padId)}catch{}movePointer(e);
  if(!game.magnetUntil)launchBall();
 });
 pad.addEventListener('pointermove',e=>{if(e.pointerId===padId)movePointer(e)});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(type,e=>{if(e.pointerId===padId)padId=null});
-canvas.addEventListener('pointerdown',e=>{e.preventDefault();dragging=true;F?.unlock();movePointer(e);
+canvas.addEventListener('pointerdown',e=>{if(!running||paused||e.isPrimary===false)return;e.preventDefault();dragging=true;F?.unlock();movePointer(e);
  try{canvas.setPointerCapture(e.pointerId);}catch(_){}launchBall();},{passive:false});
-canvas.addEventListener('pointermove',e=>{if(dragging||e.pointerType==='mouse')movePointer(e);},{passive:true});
+canvas.addEventListener('pointermove',e=>{if(running&&!paused&&e.isPrimary!==false&&(dragging||e.pointerType==='mouse'))movePointer(e);},{passive:true});
 canvas.addEventListener('pointerup',()=>{dragging=false;});
 canvas.addEventListener('pointercancel',()=>{dragging=false;});
 canvas.addEventListener('selectstart',e=>e.preventDefault());
@@ -601,6 +608,7 @@ if(pending)retryButton(pending,'Есть результат предыдущей
 else restoreCheckpoint();
 updateLabels();safeRender(0);
 })();
+
 
 
 

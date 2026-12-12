@@ -8,9 +8,9 @@
 <script>
 async function show(game){
  const root=document.querySelector('main');
- const page=await (await fetch('../'+game+'.html?v=6.7.73')).text();
+ const page=await (await fetch('../'+game+'.html?v=6.7.74')).text();
  const doc=new DOMParser().parseFromString(page,'text/html');
- for(const s of [...doc.scripts])if(!/assets\/(pose|ark|bubble)-/.test(s.src))s.remove();
+ for(const s of [...doc.scripts])if(!/assets\/(pose|ark|bubble|play)-/.test(s.src))s.remove();
  const base=document.createElement('base');base.href=new URL('../',location.href);doc.head.prepend(base);
  const boot=doc.createElement('script');
  boot.textContent=`window.Nomerok={api:{post:async()=>({ok:false})}};
@@ -26,5 +26,6 @@ async function show(game){
 }
 show('poses')
 </script></html>
+
 
 
