@@ -72,7 +72,7 @@ compass.tick=1000;compass.lastDamageTick=0;compass.balls=[{x:210,y:539,vx:1,vy:6
 E.step(compass,500,0);assert(compass.events.some(e=>e.type==='assist'));
 assert(compass.balls[0].vy<0,'Compass must direct upwards after a real paddle hit');
 const left=E.init(1,2);E.step(left,0,0);assert(left.paddle.x<100,'Left extreme must not reset paddle to middle');
-for(const marker of ['saveCheckpoint','restoreCheckpoint','contextlost','if(game.over){finish();','engineVersion:3','safeRender','brickSprite','ar-serve','pose-cover.webp'])assert(clientSrc.includes(marker),marker);
+for(const marker of ['saveCheckpoint','restoreCheckpoint','contextlost','if(game.over){finish();','engineVersion:4','safeRender','brickSprite','ar-serve','pose-cover.webp'])assert(clientSrc.includes(marker),marker);
 console.log('V2: 15 transitions, 5-minute regression, 30-minute ranking, unlimited practice, compass and recovery PASS');
 
 // Execute the actual client against a tiny DOM/Canvas harness, never the live ranking.
@@ -135,3 +135,4 @@ function boot(saved){
  assert(counts[1]>counts[2]&&counts[2]>counts[3]&&counts[3]>0&&counts[4]===0);
  console.log('Heart drops per 2000 seeds, lives 1–4:',counts.slice(1));
 }
+
