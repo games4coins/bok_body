@@ -55,7 +55,7 @@ assert(game.includes("el.addEventListener('selectstart',cancelNativeGesture)"),'
 assert(game.includes("canvas.addEventListener('touchstart',cancelNativeGesture,{passive:false})"),'iOS touch long-press not blocked');
 assert(game.includes("canvas.addEventListener('touchmove',cancelNativeGesture,{passive:false})"),'iOS drag selection not blocked');
 assert(game.includes("canvas.addEventListener('lostpointercapture'"),'Pointer capture cleanup missing');
-assert(html.includes('bubble.css?v=6.7.60-r2')&&html.includes('bubble-game.js?v=6.7.60-r2'),
+assert(html.includes('bubble.css?v=6.7.60-r2')&&html.includes('bubble-game.js?v=6.7.71'),
  'New touch-control files must bypass iOS WebView caches');
 assert(app.includes('bok-play-entry'),'Game card missing in BOK cabinet');
 // V3: progressive levels must work without a rare full board clearance.
@@ -134,3 +134,4 @@ assert(html.includes('bp-previous-champion'),'Public fixed champion should be vi
 assert(game.includes('V5_COLORS')&&game.includes('refreshGhost()'),'Contrasting colors and predicted aim required');
 assert(html.includes('bubble-engine.js?v=6.7.60-r2'),'Browser must load updated engine, not old V4');
 console.log('BOK PLAY V1-V5 replay, precise contact, super cascades and fixed champion UI PASS');
+
