@@ -228,7 +228,7 @@
     }
     else if (A.tab === 'grid') fill(contentEl, gridView());
     else if (A.tab === 'players') fill(contentEl, playersView());
-    else if (A.tab === 'winner') fill(contentEl, winnerView());
+    else if (A.tab === 'winner') fill(contentEl, winnerRegistry(), winnerView());
     else if (A.tab === 'gifts') fill(contentEl, giftsView());
     else if (A.tab === 'deposits') fill(contentEl, depositsView());
     else if (A.tab === 'achievements') achievementsView().catch(e=>{
@@ -1342,8 +1342,8 @@
     const preview = h('div', { class: 'msg' });
     const note = h('input', { class: 'input', type: 'text', maxlength: '40', placeholder: 'Заметка (необязательно)' });
     const mode = h('select', { class: 'select' },
-      h('option', { value: 'confirmed' }, 'Сразу подтверждена (оплатил вам напрямую)'),
-      h('option', { value: 'timer' }, 'С таймером — как обычная бронь'));
+      h('option', { value: 'timer' }, 'Ожидает оплаты · с таймером'),
+      h('option', { value: 'confirmed' }, 'Уже оплачена · сразу подтвердить'));
     const err = h('div', { class: 'msg err' });
     let seq = 0, chosen = null;
 
@@ -1425,6 +1425,7 @@
       err.textContent = ''; btn.disabled = true;
       clearTimeout(timer);
       if (pending) await pending;   // дожидаемся определения имени по ссылке
+      if(mode.value==='timer'&&!chosen&&!vk.value.trim()&&!window.confirm('По одному имени бронь не появится в кабинете VK ID. Создать её без привязки?')){btn.disabled=false;return;}
       const r = await api.post('adminBook', { password: A.pw, name: name.value, vkUrl: vk.value, playerKey: chosen ? chosen.key : '', numbers: nums, mode: mode.value, note: note.value });
       btn.disabled = false;
       if (!r.ok) { err.textContent = r.error.message; return; }
@@ -1432,7 +1433,7 @@
     } }, 'Забронировать ' + list(nums));
     openModal([h('h3', null, 'Ручная бронь'),
       h('div', { class: 'field' }, h('label', null, 'Ссылка на профиль ВК'), vk, live, h('div', { style: { margin: '8px 0' } }, pickBtn), pickEl, preview,
-        h('div', { class: 'hint' }, 'С ссылкой имя вводить не обязательно: имя и фото подтянутся из ВК.')),
+        h('div', { class: 'hint' }, 'Для оплаты в кабинете выберите игрока из базы или укажите его привязанный профиль ВК. По одному имени кабинет определить нельзя.')),
       h('div', { class: 'field' }, h('label', null, 'Имя'), name),
       h('div', { class: 'field' }, h('label', null, 'Режим'), mode),
       h('div', { class: 'field' }, h('label', null, 'Заметка'), note), err, btn]);
@@ -1441,6 +1442,79 @@
 
   // ───── Поздравление победителя (не изменяет итоги эфира) ─────
   // Открытка: предпросмотр и экспорт используют один и тот же canvas.
+  function winnerRegistry(){
+    const root=h('section',{class:'card',style:{minWidth:'0',overflowWrap:'anywhere'}});
+    const title=h('h2',null,'Победители эфиров');
+    const btn=(text,onclick,primary=false)=>h('button',{type:'button',class:'btn btn-block '+(primary?'btn-primary':'btn-soft'),onclick},text);
+    const field=(title,input)=>h('label',{class:'field',style:{display:'block',minWidth:'0'}},title,input);
+    const choice=(name,items)=>h('select',{class:'select','aria-label':name,onchange:draw,style:{width:'100%'}},
+      items.map(x=>h('option',{value:x},x)));
+    const date=v=>v?v.split('-').reverse().join('.'):'не назначена';
+    const list=h('div',{style:{maxHeight:'55vh',overflowY:'auto',overscrollBehavior:'contain',padding:'4px'}});
+    const count=h('p',{class:'hint','aria-live':'polite'});
+    const search=h('input',{class:'input',type:'search',placeholder:'Имя, эфир или конфигурация','aria-label':'Поиск победителей',oninput:draw});
+    const visibility=choice('Видимость',['Открытые','Скрытые','Все записи']);
+    const sort=choice('Сортировка',['Сначала новые','Сначала старые','Ближайшая отгрузка','По имени','По номеру эфира','По этапу']);
+    let items=[],stages=[],filter;
+    function draw(){
+      const term=norm(search.value.trim().replace(/^№/,''));
+      const rows=items.filter(w=>(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
+        (!filter.selectedIndex||w.status===filter.value)&&norm([w.name,w.event,w.notes].join(' ')).includes(term));
+      rows.sort((a,b)=>{
+        const recent=b.won.localeCompare(a.won)||b.event.localeCompare(a.event,'ru',{numeric:true});
+        switch(sort.selectedIndex){
+          case 1:return -recent;
+          case 2:return (a.ship||'9999').localeCompare(b.ship||'9999')||recent;
+          case 3:return a.name.localeCompare(b.name,'ru')||recent;
+          case 4:return a.event.localeCompare(b.event,'ru',{numeric:true})||recent;
+          case 5:return stages.indexOf(a.status)-stages.indexOf(b.status)||recent;
+          default:return recent;
+        }
+      });
+      count.textContent='Показано '+rows.length+' из '+items.length+' · скрыто '+items.filter(w=>w.hidden).length;
+      fill(list,rows.length?rows.map(w=>h('article',{style:{borderTop:'1px solid #d6c6b8',padding:'14px 0'}},
+        h('strong',null,'Эфир №'+w.event+' · '+w.name),
+        h('p',{class:'lead'},w.status+(w.hidden?' · скрыт':'')),
+        h('p',null,'Выигрыш · '+date(w.won),h('br'),'Отгрузка · '+date(w.ship)),
+        w.notes?h('p',{style:{whiteSpace:'pre-wrap'}},w.notes):null,
+        btn('Изменить карточку',()=>edit(w)))):h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
+    }
+    function edit(w){
+      const status=choice('Этап',stages);status.value=w.status;status.removeEventListener('change',draw);
+      const won=h('input',{class:'input',type:'date',value:w.won});
+      const ship=h('input',{class:'input',type:'date',value:w.ship});
+      const notes=h('textarea',{class:'input',rows:5,maxlength:3000,style:{height:'auto',width:'100%'}},w.notes);
+      const hidden=h('input',{type:'checkbox',checked:w.hidden});
+      const error=h('p',{class:'msg err',role:'alert'});
+      const save=btn('Сохранить',async()=>{
+        if(!won.value||ship.value&&ship.value<won.value){error.textContent='Укажите дату выигрыша и проверьте дату отгрузки.';return;}
+        const changes={id:w.id,rev:w.rev,status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
+        save.disabled=true;
+        try{
+          const r=await act('adminWinnerSave',changes);
+          if(!r){error.textContent='Не сохранено. Проверьте сообщение сервера.';return;}
+          Object.assign(w,changes,{rev:r.rev,notes:r.notes});
+          if(save.isConnected)closeModal();
+          draw();toast('Карточка сохранена');
+        }finally{save.disabled=false;}
+      },true);
+      openModal([h('h3',null,w.name+' · эфир №'+w.event),field('Этап',status),field('Дата выигрыша',won),
+        field('Планируемая отгрузка',ship),field('Конфигурация и примечания',notes),
+        h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
+    }
+    async function load(){
+      fill(root,title,h('p',{class:'hint'},'Загружаем историю выигрышей…'));
+      const r=await act('adminWinnerList');
+      if(!r){fill(root,title,btn('Повторить загрузку',load));return;}
+      items=r.items;stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
+      fill(root,title,h('p',{class:'hint'},'По журналу «Операции». Начальная дата выигрыша — день закрытия эфира по Москве. Её можно изменить.'),
+        search,h('div',{style:{display:'grid',gap:'8px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))'}},
+        field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),count,list,btn('Обновить список',load));
+      draw();
+    }
+    load();return root;
+  }
+
   function winnerView() {
     const number=h('input',{class:'input',type:'number',min:'1',max:String(A.st.ticketCount),placeholder:'Номерок победителя'});
     const preset=(A.st.form.find(x=>x.key==='winnerText')||{}).value||'Поздравляем с победой!';
