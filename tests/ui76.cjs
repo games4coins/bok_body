@@ -1,0 +1,135 @@
+/**
+ * Дымовой тест фронтенда без браузера: минимальный фейковый DOM + встроенный демо-бэкенд.
+ * Проверяет, что страницы собираются, кликабельные элементы работают и сценарий брони проходит.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const { webcrypto } = require('node:crypto');
+
+const ROOT = path.join(__dirname, '..');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+class FNode {}
+class FText extends FNode {
+  constructor(t) { super(); this.text = String(t); this.parent = null; }
+  get textContent() { return this.text; }
+}
+class FEl extends FNode {
+  constructor(tag) {
+    super(); this.tag = tag; this.children = []; this.attrs = {}; this.listeners = {}; this.style = {};
+    this.className = ''; this.parent = null; this.value = ''; this.disabled = false; this.open = false;
+  }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'value') this.value = String(v); if (k === 'disabled') this.disabled = true; }
+  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
+  appendChild(c) { if (c.parent) c.parent.children = c.parent.children.filter((x) => x !== c); c.parent = this; this.children.push(c); return c; }
+  append(...cs) { cs.forEach((c) => this.appendChild(typeof c === 'string' ? new FText(c) : c)); }
+  replaceChildren(...cs) { this.children.forEach((c) => { c.parent = null; }); this.children = []; cs.forEach((c) => this.appendChild(c)); }
+  remove() { if (this.parent) { this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; } }
+  addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
+  removeEventListener() {}
+  get classList() {
+    const self = this;
+    const set = () => new Set(self.className.split(/\s+/).filter(Boolean));
+    return {
+      add(c) { const s = set(); s.add(c); self.className = [...s].join(' '); },
+      remove(c) { const s = set(); s.delete(c); self.className = [...s].join(' '); },
+      contains(c) { return set().has(c); },
+      toggle(c, force) { const s = set(); const on = force === undefined ? !s.has(c) : force; on ? s.add(c) : s.delete(c); self.className = [...s].join(' '); }
+    };
+  }
+  get textContent() { return this.children.map((c) => c.textContent).join(''); }
+  set textContent(v) { this.children = [new FText(v)]; }
+  focus() {} select() {} setSelectionRange() {}
+  matches(sel) {
+    if (sel === '[data-act]') return 'data-act' in this.attrs;
+    if (sel === 'input[type=search]') return this.tag === 'input' && this.attrs.type === 'search';
+    return false;
+  }
+  querySelectorAll(sel) { return findAll(this, (e) => e.matches(sel)); }
+  querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
+}
+
+function findAll(root, pred, out = []) {
+  if (root instanceof FEl) {
+    if (pred(root)) out.push(root);
+    root.children.forEach((c) => findAll(c, pred, out));
+  }
+  return out;
+}
+const textOf = (el) => el.textContent;
+const hasText = (el, t) => textOf(el).includes(t);
+const buttons = (root) => findAll(root, (e) => e.tag === 'button');
+const buttonByText = (root, t) => buttons(root).find((b) => textOf(b).includes(t));
+function click(el) {
+  if (el.disabled) return;
+  (el.listeners.click || []).forEach((f) => f({ target: el, preventDefault() {}, stopPropagation() {} }));
+}
+
+function boot(files) {
+  const body = new FEl('body');
+  const app = new FEl('main'), demo = new FEl('div');
+  body.append(demo, app);
+  const byId = { app, demo };
+  const store = new Map();
+  const storage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const timers = [];
+  const clip = [];
+  const audio = { osc: 0 };
+  class FakeAudio {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+    createOscillator() { audio.osc++; return { frequency: {}, connect() {}, start() {}, stop() {} }; }
+    createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; }
+    resume() {}
+  }
+  const sandbox = {
+    AudioContext: FakeAudio,
+    console, Math, JSON, Object, Array, String, Number, Boolean, Date, Promise, Set, Map, Uint8Array, RegExp, Error, isFinite, parseInt,
+    URLSearchParams, setTimeout, clearTimeout, setInterval: (f, ms) => { timers.push({ f, ms }); return timers.length; }, clearInterval() {}, crypto: webcrypto,
+    Node: FNode,
+    document: {
+      documentElement:body,body, title: '', hidden: false,
+      createElement: (t) => new FEl(t), createElementNS: (ns, t) => new FEl(t), createTextNode: (t) => new FText(t),
+      getElementById: (id) => byId[id] || null, addEventListener() {}, removeEventListener() {},
+      querySelectorAll: (sel) => body.querySelectorAll(sel), execCommand: () => true
+    },
+    navigator: { clipboard: { writeText: async (t) => { clip.push(t); } } },
+    localStorage: storage, sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { reload() {} },
+    matchMedia: () => ({ matches: true }),
+    confirm: () => true
+  };
+  sandbox.window = sandbox;
+  sandbox.NOMEROK_CONFIG = { API_URL: '' };   // тесты всегда работают на демо-бэкенде, независимо от боевого config.js
+  sandbox.window.matchMedia = sandbox.matchMedia;
+  sandbox.window.confirm = () => true;
+  const ctx = vm.createContext(sandbox);
+  files.forEach((f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }));
+  return { app, body, demo, ctx, sandbox, timers, audio, clip };
+}
+(async()=>{
+const {app,body,ctx}=boot(['assets/common.js']);
+function run(name,marker,add){vm.runInContext(fs.readFileSync('assets/'+name+'.js','utf8').split(marker)[0]+add+'})();',ctx)}
+run('admin','  // ───── Запуск','window.registry=winnerRegistry;');
+ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,available:{100:[{id:'g1',title:'Кисти',event:'242'}]},items:['Анна','Ольга'].map((name,i)=>({name,key:'100',event:String(i+1),status:'Новый',hidden:false,won:'2026-12-16',ship:'',notes:''})),stages:['Новый','Сборка']}:{ok:true,rev:1,notes:x.notes,parcel:x.giftIds.map(id=>({id,title:'Кисти'}))};
+FEl.prototype.selectedIndex=0;
+app.append(ctx.registry());await sleep(5);
+const q=app.querySelector('input[type=search]');q.value='Ольга';q.listeners.input[0]();
+assert(!hasText(app,'Анна'));click(findAll(app,e=>e.className==='wrLine')[0]);
+findAll(body,e=>e.attrs.placeholder==='Например, Полина')[0].value='Полина';findAll(body,e=>e.attrs.placeholder==='В рублях')[0].value='15000';findAll(body,e=>e.attrs.type==='checkbox')[1].checked=true;
+findAll(body,e=>e.attrs.type==='checkbox')[0].checked=true;
+click(buttonByText(body,'Сохранить'));await sleep(5);
+assert(!hasText(app,'Полина'));
+const v=findAll(app,e=>e.attrs['aria-label']==='Видимость')[0];
+v.selectedIndex=1;v.listeners.change[0]();assert(hasText(app,'Полина'));assert(hasText(app,'Кисти'));
+console.log('Registry search, edit, hide, filter PASS');
+run('app','  refresh().finally(scheduleRefresh);','window.orders=cabinetOrders;S.st={info:{},price:"250 ₽"};');
+const b={status:'ОЖИДАЕТ',numbers:[28,50],code:'B1',created:123,event:'243'};
+const orders=balance=>ctx.orders({bookings:[b],deposit:{enabled:true,pending:[{...b,affordable:balance>=500,amount:500,balance}]}});
+app.replaceChildren(orders(500));assert(buttonByText(app,'Списать 500'));
+click(buttonByText(app,'Оплатить переводом'));assert(buttonByText(body,'Я оставил'));
+assert(hasText(orders(250),'Не хватает 250'));console.log('Booking payment buttons PASS');
+process.exit(0);
+})();
