@@ -416,6 +416,7 @@
         const token=await depositToken();
         if(!token)throw Error('Сессия VK ID истекла. Войдите повторно.');
         const r=await api.post('vkDepositPay',{vkAccessToken:token,code:q.code,created:q.created,event:q.event,expectedAmount:q.amount});
+        api.clearPrivateCabinet?.();
         if(!r||!r.ok)throw Error(r?.error?.message||'Нет ответа сервера. Проверьте историю перед новой оплатой.');
         toast('Бронь подтверждена · '+depositMoney(r.amount));
         refresh(false);
@@ -436,21 +437,43 @@
       q.affordable?pay:h('p',{class:'msg'},'Не хватает '+depositMoney(q.amount-q.balance)+'. Доступен обычный способ оплаты.'),
       feedback);
   }
+  function cabinetOrders(state){
+    if(!Array.isArray(state?.bookings))return null;
+    const d=state.deposit,orders=state.bookings.slice().sort((a,b)=>
+      Number(b.status==='ОЖИДАЕТ')-Number(a.status==='ОЖИДАЕТ')||b.created-a.created);
+    return h('section',{class:'bok-cab-panel'},
+      h('h4',null,'Мои брони текущего эфира'),
+      !orders.length?h('p',{class:'hint'},'Активных броней нет. Если за вас бронировали, уточните у организатора, какой профиль ВК указан.'):null,
+      orders.map(b=>{
+        const pending=b.status==='ОЖИДАЕТ';
+        const q=pending&&d?.enabled&&d.pending?.find(x=>x.code===b.code&&x.created===b.created&&x.event===b.event);
+        return h('div',{class:'mine-item'},
+          h('strong',null,(STATUS[b.status]||['',b.status])[1]),
+          q?depositQuoteCard(q):h('p',{class:'lead'},(b.forFriend?'За подругу · '+b.name:'Ваша бронь')+' · №'+b.numbers.join(', №')),
+          pending&&d?.enabled&&!q?h('p',{class:'msg'},'Сумму с депозита рассчитать не удалось. Уточните цену и номерки у организатора.'):null,
+          pending&&!d?.enabled?h('p',{class:'hint'},'Оплата депозитом отключена.'):null,
+          pending?h('button',{class:'btn btn-soft btn-block',type:'button',onclick:()=>openHowToPay(b,true)},'Оплатить переводом и сообщить об оплате'):null);
+      }),
+      h('button',{class:'btn btn-ghost btn-block',type:'button',onclick:()=>{closeModal();openCabinet();}},'Обновить брони'));
+  }
   function depositPaymentBox(b){
     // Public/guest flow stays unchanged; only verified VK state reveals quotes.
-    if(!window.BokVK||!window.BokVK.token||!window.BokVK.token())return null;
+    if(!window.BokVK||!window.BokVK.profile?.()&&!window.BokVK.token?.())return null;
     const box=h('div',{class:'bok-deposit-payment-option'});
     (async()=>{
       try{
-        const token=await depositToken();if(!token)return;
+        const token=await depositToken();if(!token)throw Error();
+        api.clearPrivateCabinet?.();
         const state=await api.post('vkCabinetState',{vkAccessToken:token});
-        if(!state?.ok||!state.verified||state.deposit?.enabled!==true)return;
-        const q=(state.deposit.pending||[]).find(x=>String(x.code)===String(b.code)&&Number(x.created)===Number(b.created));
+        if(!state?.ok||!state.verified)throw Error();
+        if(state.deposit?.enabled!==true){box.textContent='Оплата депозитом отключена.';return;}
+        const q=(state.deposit.pending||[]).find(x=>String(x.code)===String(b.code)&&Math.abs(Number(x.created)-Number(b.created))<1000&&x.numbers.join()===b.numbers.join());
         if(q&&box.isConnected){
           fill(box,h('h4',null,'💳 Оплата из вашего тестового депозита'),depositQuoteCard(q),
             h('p',{class:'hint'},'Или воспользуйтесь обычным способом оплаты ниже. Не оплачивайте одну бронь дважды.'));
         }
-      }catch(_){}
+        else box.textContent='Нет доступной оплаты депозитом для этой брони. Проверьте статус и профиль в «Мой кабинет».';
+      }catch(_){box.textContent='Не удалось проверить депозит. Войдите в кабинет через VK ID повторно.';}
     })();
     return box;
   }
@@ -673,6 +696,7 @@
     // Independent requests in parallel: the VK check no longer waits for the
     // whole public players list. Never cache a verified VK identity.
     const tokenAtOpen=verifiedToken;
+    if(tokenAtOpen)api.clearPrivateCabinet?.();
     const [r,verifiedSession]=await Promise.all([
       api.balances(),
       tokenAtOpen?api.post('vkCabinetState',{vkAccessToken:tokenAtOpen}):Promise.resolve(null)
@@ -696,7 +720,7 @@
       // Only the server-verified account may unlock private controls.
       const verifiedUrl=verifiedSession&&verifiedSession.player&&verifiedSession.player.url;
       const authenticated=!!(verifiedSession&&verifiedSession.ok&&verifiedSession.verified&&
-        verifiedUrl&&p.url&&vkSlug(verifiedUrl)===vkSlug(p.url));
+        (p===verifiedSession.player||verifiedUrl&&p.url&&vkSlug(verifiedUrl)===vkSlug(p.url)));
       const token=window.BokVK&&window.BokVK.token&&window.BokVK.token();
       const privateData=authenticated&&token?verifiedSession:null;
       const verified=!!(privateData&&privateData.ok&&privateData.verified);
@@ -1540,7 +1564,7 @@
           h('h4',null,'💳 Тестовый баланс для бронирования'),
           h('p',{class:'lead'},'Доступно: '+depositMoney(depositBalance)),
           privateDeposit.enabled===true?h('p',{class:'hint'},'Подтверждайте ожидающие брони из своего тестового депозита. Для брони за подругу списывается только ваш депозит. Уже заявленную оплату проверяет администратор.'):null,
-          privateDeposit.enabled===true&&Array.isArray(privateDeposit.pending)&&privateDeposit.pending.length?
+          !Array.isArray(privateData.bookings)&&privateDeposit.enabled===true&&Array.isArray(privateDeposit.pending)&&privateDeposit.pending.length?
             h('div',{class:'bok-deposit-pending'},h('h4',null,'Ожидают вашей оплаты'),
               ...privateDeposit.pending.map(depositQuoteCard)):null,
           depositHistory.length?h('details',{class:'bok-deposit-history'},
@@ -1687,6 +1711,7 @@
               (identity.restored?'VK ID · вход сохранён на устройстве':'VK ID · вход выполнен'):
               'Публичная карточка · без авторизации'))),
         stats,
+        verified?cabinetOrders(privateData):null,
         h('a',{href:'play.html',class:'bok-play-entry'},
           h('span',{class:'bok-play-entry-gem','aria-hidden':'true'},'🔮'),
           h('span',{class:'bok-play-entry-info'},
@@ -1734,12 +1759,13 @@
     };
     const showSearch=(reset=false)=>{if(reset)q.value='';fill(box,h('p',{class:'lead'},'Публичные сведения. Вы можете просматривать карточки других участников.'),q,matches);draw();q.focus();};
     q.addEventListener('input',draw);
-    const known=players.find(p=>verifiedSession&&verifiedSession.ok&&verifiedSession.player&&verifiedSession.player.url===p.url)||players.find(p=>{
+    const known=players.find(p=>verifiedSession&&verifiedSession.ok&&verifiedSession.player&&verifiedSession.player.url&&vkSlug(verifiedSession.player.url)===vkSlug(p.url))||players.find(p=>{
       const url=String(p.url||'').toLowerCase().replace(/^https?:\/\//,'').replace(/^www\./,'').replace(/^vk\.(?:com|ru)\//,'').replace(/\/$/,'');
       return identity&&url==='id'+identity.id;
     });
     const targetPlayer=target?players.find(p=>p.url===target||p.name===target):null;
     if(targetPlayer)select(targetPlayer);
+    else if(verifiedSession?.verified&&verifiedSession.player)select(known&&known.url&&vkSlug(known.url)===vkSlug(verifiedSession.player.url||'')?known:verifiedSession.player);
     else if(known)select(known);
     else showSearch(false);
 
@@ -1911,11 +1937,11 @@
         : h('p', { class: 'meta', style: { margin: '10px 0 0' } }, 'Пост для комментария укажет организатор.'));
   }
 
-  function openHowToPay(b) {
+  function openHowToPay(b,transferOnly=false) {
     openModal([
       h('h3', null, 'Как подтвердить бронь'),
       h('p', { class: 'lead' }, 'Ваши номерки: ' + b.numbers.join(', ')),
-      b.status==='ОЖИДАЕТ'?depositPaymentBox(b):null,
+      !transferOnly&&b.status==='ОЖИДАЕТ'?depositPaymentBox(b):null,
       payBlock(b.numbers), commentBlock(b.numbers),
       h('div', { class: 'cbox' }, h('b', null, '3. Нажмите кнопку'), h('p', { class: 'meta', style: { margin: '4px 0 0' } }, 'Организатор получит сигнал и проверит комментарий.')),
       b.status === 'ОЖИДАЕТ' ? h('button', { class: 'btn btn-primary btn-block', style: { marginTop: '12px' }, onclick: () => markPaid(b) }, 'Я оставил(а) комментарий со скриншотом') : null
