@@ -2234,26 +2234,54 @@
     const player=h('input',{class:'input',placeholder:'Имя или ссылка ВК'});
     const catalogSelect=h('select',{class:'input'}),event=h('input',{class:'input',value:String(A.st.event.number),placeholder:'Номер эфира'});
     let chosen=null,expanded=new Set(),last=[];
+    let catalog=[];
+    const rename=x=>{
+      const name=h('input',{class:'input',value:x.title,maxlength:160,'aria-label':'Новое название'});
+      const msg=h('p',{class:'msg err',role:'alert'});
+      const save=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
+        const title=name.value.trim();
+        if(!title||title===x.title){msg.textContent='Введите новое название.';return;}
+        save.disabled=true;
+        try{
+          const r=await act('adminGiftCatalogRename',{id:x.id,previous:x.title,title});
+          if(!r){msg.textContent='Не удалось сохранить. Проверьте название и обновите каталог.';return;}
+          closeModal();api.invalidateBalances();
+          await refresh();toast('Название обновлено. Привязано старых записей — '+r.linked);
+        }finally{save.disabled=false;}
+      }},'Сохранить название');
+      openModal([h('h3',null,'Переименовать подарок'),h('p',null,x.title),
+        h('p',{class:'hint'},'ID каталога · '+x.id),h('label',{class:'field'},'Новое название',name),
+        h('p',{class:'hint'},'Название обновится у всех участников, в обменах и посылках. Владельцы, стоимость и статусы сохранятся.'),
+        x.aliases?.length?h('p',{class:'hint'},'Прежние названия · '+x.aliases.join(' · ')):null,
+        msg,save,h('button',{class:'btn btn-soft btn-block',onclick:closeModal},'Отмена')]);
+    };
     const renderCatalog=items=>{
+      catalog=items;
+      const selected=catalogSelect.value;
       fill(catalogSelect,h('option',{value:''},'— Выберите подарок из каталога —'),...items.filter(x=>x.active).map(x=>h('option',{value:x.id},x.title)));
-      const newTitle=h('input',{class:'input',placeholder:'Название нового подарка'});
+      if(items.some(c=>c.id===selected&&c.active))catalogSelect.value=selected;
+      const newTitle=h('input',{class:'input',maxlength:160,placeholder:'Название нового подарка'});
       fill(catalogBox,h('h3',null,'📚 Каталог подарков'),h('p',{class:'hint'},'Каталог общий для всех эфиров. Неактивные позиции не предлагаются для новых назначений.'),
-        h('div',{class:'gift-catalog-list'},...items.map(x=>h('div',{class:'gift-catalog-row'},h('span',null,x.title),h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{const r=await act('adminGiftCatalogSet',{id:x.id,active:!x.active});if(r)renderCatalog(r.catalog);}},x.active?'Отключить':'Включить')))),
+        h('div',{class:'gift-catalog-list'},...items.map(x=>h('div',{class:'gift-catalog-row',style:{display:'flex',gap:'6px',alignItems:'center',flexWrap:'wrap'}},
+          h('span',{style:{flex:'1 1 190px',overflowWrap:'anywhere'}},x.title),
+          h('button',{class:'btn btn-soft btn-sm',onclick:()=>rename(x)},'✎ Переименовать'),h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{const r=await act('adminGiftCatalogSet',{id:x.id,active:!x.active});if(r)renderCatalog(r.catalog);}},x.active?'Отключить':'Включить')))),
         h('div',{class:'gift-add-row'},newTitle,h('button',{class:'btn btn-soft',onclick:async()=>{if(!newTitle.value.trim())return toast('Введите название','bad');const r=await act('adminGiftCatalogAdd',{title:newTitle.value});if(r)renderCatalog(r.catalog);}},'Добавить в каталог')));
     };
     let focusedKey=null;
     const focusToggle=h('button',{class:'btn btn-soft btn-sm',onclick:()=>{focusedKey=null;renderList();}},'Показать всех участников');
     const editGift=g=>{
-      const title=h('input',{class:'input',value:g.title,placeholder:'Название подарка'});
+      const title=h('select',{class:'input','aria-label':'Позиция каталога'},h('option',{value:''},'Выберите позицию каталога'),
+        catalog.filter(x=>x.active||x.id===g.catalogId).map(x=>h('option',{value:x.id},x.title+' · '+x.id.slice(-6))));
+      title.value=g.catalogId||'';
       const eventInput=h('input',{class:'input',value:g.event||'',placeholder:'Номер эфира'});
       const note=h('input',{class:'input',value:g.note||'',placeholder:'Комментарий'});
       const form=h('div',{class:'gift-edit-panel'},
-        h('b',null,'Редактировать подарок · '+g.name),title,eventInput,note,
+        h('b',null,'Исправить выдачу · '+g.name),h('p',{class:'hint'},'Сейчас — '+g.title+'. Изменения затронут только эту выдачу.'),title,eventInput,note,
         h('div',{class:'gift-add-row'},
           h('button',{class:'btn btn-primary btn-sm',onclick:async()=>{
-            if(!title.value.trim())return toast('Укажите название подарка','bad');
-            if(!window.confirm('Заменить подарок «'+g.title+'» на «'+title.value.trim()+'»?'))return;
-            const r=await act('adminGiftEdit',{id:g.id,title:title.value.trim(),event:eventInput.value,note:note.value});
+            const product=catalog.find(c=>c.id===title.value);if(!product)return toast('Выберите подарок','bad');
+            if(!window.confirm('Заменить подарок «'+g.title+'» на «'+product.title+'»?'))return;
+            const r=await act('adminGiftEdit',{id:g.id,catalogId:product.id,title:product.title,event:eventInput.value,note:note.value});
             if(r){refresh();toast('Подарок исправлен');}
           }},'Сохранить изменения'),
           h('button',{class:'btn btn-soft btn-sm',onclick:()=>renderList()},'Отмена')));
@@ -2269,7 +2297,7 @@
           h('span',null,(expanded.has(key)?'▾ ':'▸ ')+group.name),h('span',{class:'gift-counts'},'📦 Ожидают: '+pending+'   ·   ✅ Получено: '+done)),
           h('button',{class:'btn btn-soft btn-sm',onclick:()=>{focusedKey=focusedKey===key?null:key;expanded.add(key);renderList();}},focusedKey===key?'Показать всех':'Только этот участник'),
           expanded.has(key)?h('div',{class:'gift-player-items'},...group.gifts.slice().reverse().map(g=>h('div',{class:'gift-item-row'},
-            h('div',null,h('b',null,g.title),
+            h('div',null,h('b',null,g.title),!g.catalogId?h('div',{class:'meta'},'Нет связи с каталогом · выберите позицию через «Редактировать»'):null,
               h('div',{class:'meta'},(g.event==='BOK Exchange'?
                 '🔁 BOK Exchange · '+(g.wonAt||'дата не указана')+' · мастерская':
                 'Эфир №'+(g.event||'—'))+' · '+
@@ -2289,8 +2317,8 @@
     player.addEventListener('input',()=>{chosen=null;lookup();});
     const add=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{if(!chosen)return toast('Выберите участника из подсказок','bad');if(!catalogSelect.value)return toast('Выберите подарок','bad');const r=await act('adminGiftAdd',{key:chosen.key,catalogId:catalogSelect.value,event:event.value});if(r){focusedKey=chosen.key;expanded.add(chosen.key);refresh();toast('Подарок назначен');}}},'Назначить подарок');
     refresh();return h('section',{class:'card'},h('h2',null,'🎁 Подарки участников'),h('p',{class:'hint'},'Нажмите на имя, чтобы увидеть все подарки участника. Получение подтверждается вручную.'),
-      h('div',{class:'gift-assignment'},h('h3',null,'Назначить подарок'),player,suggestions,catalogSelect,event,add),h('h3',null,'Участники с подарками'),body,
       h('details',{class:'gift-catalog-panel'},h('summary',null,'⚙ Управление каталогом подарков'),catalogBox),
+      h('div',{class:'gift-assignment'},h('h3',null,'Назначить подарок'),player,suggestions,catalogSelect,event,add),h('h3',null,'Участники с подарками'),body,
       bokExchangeAdminPanel(),bokPlayAdminPanel());
   }
 
