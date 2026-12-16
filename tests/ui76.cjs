@@ -110,17 +110,37 @@ function boot(files) {
   return { app, body, demo, ctx, sandbox, timers, audio, clip };
 }
 (async()=>{
-const {app,body,ctx}=boot(['assets/common.js']);
+const {app,body,ctx,clip}=boot(['assets/common.js']);
 function run(name,marker,add){vm.runInContext(fs.readFileSync('assets/'+name+'.js','utf8').split(marker)[0]+add+'})();',ctx)}
-run('admin','  // ───── Запуск','window.registry=winnerRegistry;');
-ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,available:{100:[{id:'g1',title:'Кисти',event:'242'}]},items:['Анна','Ольга'].map((name,i)=>({name,key:'100',event:String(i+1),status:'Новый',hidden:false,won:'2026-12-16',ship:'',notes:''})),stages:['Новый','Сборка']}:{ok:true,rev:1,notes:x.notes,parcel:x.giftIds.map(id=>({id,title:'Кисти'}))};
+run('admin','  // ───── Запуск','window.registry=winnerRegistry;window.info=shipmentInfo;');
+const midnight=Date.parse('2026-12-16T21:00:00Z');
+assert.equal(ctx.info('Сборка','2026-12-17',midnight-1).text,'1 день');
+assert.equal(ctx.info('Сборка','2026-12-17',midnight).text,'Сегодня');
+assert.equal(ctx.info('Сборка','2026-12-16',midnight).text,'Просрочка 1 дн.');
+assert.equal(ctx.info('Сборка','',midnight).text,'Нет даты');
+assert.equal(ctx.info('Получен','2026-12-10',midnight).text,'Получен');
+assert.equal(ctx.info('Отправлен','2026-12-10',midnight).text,'Отправлен');
+let saved;
+ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,available:{100:[{id:'g1',title:'Кисти',event:'242'}]},items:['Анна','Ольга'].map((name,i)=>({name,vkId:'132292598',mods:'27 см, Грудь №2',key:'100',event:String(i+1),status:'Новый',hidden:false,won:'2026-12-16',ship:'',notes:''})),stages:['Новый','Сборка']}:{ok:true,rev:1,notes:(saved=x).notes,parcel:x.giftIds.map(id=>({id,title:'Кисти'}))};
 FEl.prototype.selectedIndex=0;
 app.append(ctx.registry());await sleep(5);
 const q=app.querySelector('input[type=search]');q.value='Ольга';q.listeners.input[0]();
 assert(!hasText(app,'Анна'));click(findAll(app,e=>e.className==='wrLine')[0]);
-findAll(body,e=>e.attrs.placeholder==='Например, Полина')[0].value='Полина';findAll(body,e=>e.attrs.placeholder==='В рублях')[0].value='15000';findAll(body,e=>e.attrs.type==='checkbox')[1].checked=true;
-findAll(body,e=>e.attrs.type==='checkbox')[0].checked=true;
+findAll(body,e=>e.attrs.placeholder==='Например, Полина')[0].value='Полина';findAll(body,e=>e.attrs.placeholder==='В рублях')[0].value='15000';findAll(body,e=>e.attrs.type==='checkbox'&&!e.attrs['aria-label'])[1].checked=true;
+findAll(body,e=>e.attrs.type==='checkbox'&&!e.attrs['aria-label'])[0].checked=true;
+const labelled=name=>findAll(body,e=>e.attrs['aria-label']===name)[0];
+assert.equal(findAll(body,e=>e.tag==='a')[0].attrs.href,'https://vk.ru/gim227093583/convo/132292598?entrypoint=list_all');
+assert.equal(findAll(body,e=>e.attrs.type==='checkbox'&&e.attrs['aria-label']).length,12);
+assert(labelled('Грудь №2').checked);
+labelled('Шарнирная стопа').checked=true;
+labelled('Шарнирная стопа').listeners.change[0]();
+for(const [placeholder,label,value] of [['+7','Телефон получателя','+7 000 000'],['Город, улица, дом','Адрес доставки','Тестовый адрес'],['Служба доставки и код ПВЗ','ПВЗ','Код 008']]){
+ findAll(body,e=>e.attrs.placeholder===placeholder)[0].value=value;
+ click(labelled('Копировать · '+label));await sleep(1);assert.equal(clip.at(-1),value);
+}
 click(buttonByText(body,'Сохранить'));await sleep(5);
+assert.equal(saved.mods,'Грудь №2, Шарнирная стопа, 27 см');
+assert.equal(saved.phone,'+7 000 000');assert.equal(saved.pvz,'Код 008');assert.equal(saved.address,'Тестовый адрес');
 assert(!hasText(app,'Полина'));
 const v=findAll(app,e=>e.attrs['aria-label']==='Видимость')[0];
 v.selectedIndex=1;v.listeners.change[0]();assert(hasText(app,'Полина'));assert(hasText(app,'Кисти'));

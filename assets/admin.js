@@ -1442,6 +1442,17 @@
 
   // ───── Поздравление победителя (не изменяет итоги эфира) ─────
   // Открытка: предпросмотр и экспорт используют один и тот же canvas.
+  function shipmentInfo(status,ship,ms=nowMs()){
+    const badge=(text,background,color)=>({text,style:{background,color,borderRadius:'8px',padding:'5px 7px',fontWeight:'700',fontSize:'13px',lineHeight:'1.35'}});
+    if(status==='Получен')return badge(status,'#d6f5e1','#105932');
+    if(status==='Отправлен')return badge(status,'#dfeeff','#174c8d');
+    const days=Math.floor(Date.parse(ship)/86400000)-Math.floor((ms+10800000)/86400000);
+    if(!Number.isFinite(days))return badge('Нет даты','#eef0f3','#505560');
+    if(days<0)return badge('Просрочка '+(-days)+' дн.','#ffe0df','#982124');
+    if(!days)return badge('Сегодня','#ffe6c3','#873900');
+    const word=days%100>=11&&days%100<=14?'дней':days%10===1?'день':[2,3,4].includes(days%10)?'дня':'дней';
+    return badge(days+' '+word,...(days<=3?['#fff0c4','#775000']:['#e3f4f1','#145c58']));
+  }
   function winnerRegistry(){
     const root=h('section',{class:'card',style:{minWidth:'0',overflowWrap:'anywhere'}});
     const title=h('h2',null,'Победители эфиров');
@@ -1472,29 +1483,61 @@
         }
       });
       count.textContent='Показано '+rows.length+' из '+items.length+' · скрыто '+items.filter(w=>w.hidden).length;
-      const grid='54px 1.35fr 1fr 1.1fr 86px 1fr 1.1fr 90px 1.1fr';
-      const labels=['Эфир','Победитель','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап'];
-      const cell=(v,i)=>h('span',{class:'wrCell',title:v||'—'},h('small',{class:'wrLabel'},labels[i]),v||'—');
+      const grid='50px 1.3fr 1fr 1.1fr 82px 1fr 1fr 94px 1.15fr 102px';
+      const labels=['Эфир','Победитель','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки'];
+      const cell=(v,i)=>h('span',{class:'wrCell',title:v||'—',style:i===8?{
+        color:({'Готов к отгрузке':'#70470a','Отправлен':'#174c8d','Получен':'#105932'})[v]||'#52466f',
+        background:({'Готов к отгрузке':'#fff0c4','Отправлен':'#dfeeff','Получен':'#d6f5e1'})[v]||'#f1edf9',
+        borderRadius:'8px',padding:'5px',fontWeight:'600',display:'block'}:null},h('small',{class:'wrLabel'},labels[i]),v||'—');
+      const deadline=w=>{
+        const info=shipmentInfo(w.status,w.ship);
+        return h('span',{style:info.style},h('small',{class:'wrLabel'},['Отправлен','Получен'].includes(w.status)?'Доставка':'До отправки'),info.text);
+      };
       const giftText=w=>(w.parcel||[]).map(g=>g.title).join(', ');
       fill(list,h('style',null,`
-        .adm-wrap:has(.wrLine){max-width:1380px}.wrLine{display:grid;grid-template-columns:${grid};min-width:875px;gap:8px;align-items:center;padding:8px;text-align:left;width:100%;border:0;border-bottom:1px solid #dfd6ce;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.3;cursor:pointer}
+        .adm-wrap:has(.wrLine){max-width:1380px}.wrLine{display:grid;grid-template-columns:${grid};min-width:900px;gap:8px;align-items:center;padding:8px;text-align:left;width:100%;border:0;border-bottom:1px solid #dfd6ce;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.3;cursor:pointer}
         .wrLine:nth-child(even){background:#98724509}.wrLine:hover,.wrLine:focus-visible{background:#e8c79336}
         .wrLine.wrHead{position:sticky;top:0;background:#f4ede5;color:#47382d;font-weight:700;cursor:default;z-index:1}
         .wrCell{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
         .wrCell:nth-child(2),.wrCell:nth-child(5){font-weight:700}.wrLabel{display:none}
-        @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
+        @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2),.wrCell:nth-child(9){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
       `),rows.length?[h('div',{class:'wrLine wrHead'},labels.map(x=>h('span',null,x))),
         rows.map(w=>h('button',{type:'button',class:'wrLine',onclick:()=>edit(w),'aria-label':'Изменить карточку '+w.name+' №'+w.event},
           ['№'+w.event,w.name+(w.hidden?' · скрыт':''),w.model,w.mods,w.cost?Number(w.cost).toLocaleString('ru-RU')+' ₽':'',w.options,
            giftText(w)||((available[w.key]||[]).length?'К выбору: '+available[w.key].length:''),
-           date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.status].map(cell)))]:
+           date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.status].map(cell),deadline(w)))]:
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
     }
     function edit(w){
       const input=(key,n,placeholder)=>h('input',{class:'input',type:'text',value:w[key]||'',maxlength:n,placeholder});
       const model=input('model',120,'Например, Полина'),cost=input('cost',9,'В рублях');
       cost.setAttribute('inputmode','numeric');
-      const mods=input('mods',600,'Рост, цвет, шарниры'),options=input('options',800,'Дополнительные детали');
+      const options=input('options',800,'Дополнительные детали');
+      const variants=['Удлинённые голени','Пухлые голени','Грудь №1','Грудь №2','Грудь №3','Шарнирная стопа','Обычная стопа','Пирожок 18+','Шарнирное бедро','Поворотное бедро','Цельное бедро','Набор для самостоятельной сборки'];
+      const key=v=>v.trim().toLowerCase().replace(/ё/g,'е').replace(/№\s+/g,'№');
+      const original=(w.mods||'').split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);
+      const extra=h('input',{class:'input',maxlength:600,placeholder:'Другие модификации',value:original.filter(x=>!variants.some(v=>key(v)===key(x))).join(', ')});
+      const heading=h('summary',{style:{cursor:'pointer',padding:'10px',fontWeight:'600',overflowWrap:'anywhere'}});
+      const chosenMods=()=>boxes.filter(b=>b.box.checked).map(b=>b.name);
+      const updateMods=()=>{heading.textContent='Модификации · '+(chosenMods().join(', ')||'Выбрать из списка');};
+      const boxes=variants.map(name=>{
+        const box=h('input',{type:'checkbox','aria-label':name,onchange:updateMods,style:{width:'19px',height:'19px',flexShrink:'0'}});
+        box.checked=original.some(x=>key(x)===key(name));return {name,box};
+      });
+      updateMods();
+      const menu=h('details',{style:{border:'1px solid #d6c6b8',borderRadius:'12px',margin:'10px 0'}},heading,
+        boxes.map(({name,box})=>h('label',{style:{display:'flex',gap:'10px',padding:'9px 12px',alignItems:'center',cursor:'pointer'}},box,name)));
+      const originalSelection=chosenMods().join(', '),originalExtra=extra.value;
+      const contact=/^[1-9]\d{0,14}$/.test(w.vkId)?h('a',{class:'btn btn-soft btn-block',target:'_blank',rel:'noopener noreferrer',
+        href:'https://vk.ru/gim227093583/convo/'+w.vkId+'?entrypoint=list_all'},'Связаться с победителем в ВК'):h('p',{class:'hint'},'Для связи проверьте привязку VK ID участника.');
+      const address=input('address',500,'Город, улица, дом'),pvz=input('pvz',250,'Служба доставки и код ПВЗ'),phone=input('phone',48,'+7');
+      phone.setAttribute('type','tel');
+      const copyField=(label,el)=>h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'end',gap:'6px',marginBottom:'8px'}},
+        field(label,el),h('button',{class:'btn btn-soft btn-sm',type:'button','aria-label':'Копировать · '+label,onclick:async()=>{
+          if(!el.value.trim())return toast('Поле не заполнено','bad');
+          try{if(await copyText(el.value.trim()))return toast('Скопировано');}catch(_){}
+          el.focus();el.select();toast('Текст выделен. Выберите «Копировать».');
+        }},'Копировать'));
       const gifts=[...(w.parcel||[]),...(available[w.key]||[])].map(g=>{
         const box=h('input',{type:'checkbox'});box.checked=(w.parcel||[]).some(x=>x.id===g.id);
         return {g,box};
@@ -1512,7 +1555,9 @@
       const save=btn('Сохранить',async()=>{
         if(!won.value||ship.value&&ship.value<won.value){error.textContent='Укажите дату выигрыша и проверьте дату отгрузки.';return;}
         if(!/^\d{0,9}$/.test(cost.value.trim())){error.textContent='Укажите стоимость целым числом в рублях.';return;}
-        const changes={id:w.id,rev:w.rev,model:model.value.trim(),mods:mods.value.trim(),cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
+        const mods=originalSelection===chosenMods().join(', ')&&extra.value===originalExtra?(w.mods||''):chosenMods().concat(extra.value.trim()||[]).join(', ');
+        if(mods.length>600){error.textContent='Сократите модификации до 600 символов.';return;}
+        const changes={id:w.id,rev:w.rev,address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
         save.disabled=true;
         try{
           const r=await act('adminWinnerSave',changes);
@@ -1524,10 +1569,19 @@
           draw();toast('Карточка сохранена');if(released)await load();
         }finally{save.disabled=false;}
       },true);
-      openModal([h('h3',null,w.name+' · эфир №'+w.event),field('Этап',status),
+      const due=h('p',{'aria-live':'polite'});
+      const updateDue=()=>{
+        const info=shipmentInfo(status.value,ship.value);
+        Object.assign(due.style,info.style);
+        due.textContent=(['Отправлен','Получен'].includes(status.value)?'Статус · ':'До отправки · ')+info.text;
+      };
+      status.addEventListener('change',updateDue);ship.addEventListener('input',updateDue);updateDue();
+      openModal([h('h3',null,w.name+' · эфир №'+w.event),contact,field('Этап',status),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field('Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,
         h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}},field('Тип тела',model),field('Стоимость, ₽',cost)),
-        field('Модификации',mods),field('Опции',options),packing,field('Дата выигрыша',won),
-        field('Планируемая отгрузка',ship),field('Примечания',notes),
+        menu,extra,field('Опции',options),h('h4',null,'Доставка'),
+        copyField('Адрес доставки',address),copyField('ПВЗ',pvz),copyField('Телефон получателя',phone),
+        packing,field('Примечания',notes),
         h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
     }
     async function load(){
@@ -1536,11 +1590,17 @@
       if(!r){fill(root,title,btn('Повторить загрузку',load));return;}
       if(!r.available){fill(root,title,h('p',null,'Обновите сервер до версии 6.7.76'),btn('Обновить',load));return;}
       available=r.available;items=r.items;stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
-      fill(root,title,h('p',{class:'hint'},'Нажмите на строку для редактирования. Даты — выигрыш → план отгрузки.'),
+      fill(root,title,h('p',{class:'hint'},'Нажмите на строку для редактирования. Даты — выигрыш → план отгрузки. Сроки по Москве.'),
         search,h('div',{style:{display:'grid',gap:'8px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))'}},
         field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),count,list,btn('Обновить список',load));
       draw();
     }
+    let day=Math.floor((nowMs()+10800000)/86400000);
+    const clock=setInterval(()=>{
+      if(!root.isConnected){clearInterval(clock);return;}
+      const next=Math.floor((nowMs()+10800000)/86400000);
+      if(next!==day&&filter){day=next;draw();}
+    },30000);
     load();return root;
   }
 
