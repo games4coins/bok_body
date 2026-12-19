@@ -437,6 +437,64 @@
       q.affordable?pay:h('p',{class:'msg'},'Не хватает '+depositMoney(q.amount-q.balance)+'. Доступен обычный способ оплаты.'),
       feedback);
   }
+  function myOrdersPanel(token){
+    const active=()=>window.BokVK?.token?.()===token;
+    const date=v=>v?v.split('-').reverse().join('.'):'уточняется';
+    const rub=v=>Number(v).toLocaleString('ru-RU')+' ₽';
+    const list=h('div');
+    const toggle=h('button',{class:'btn btn-soft btn-block',type:'button',onclick:load},'📦 Мои победы, заказы и обмены');
+    function card(w){
+      const closed=['Отправлен','Получен'].includes(w.status);
+      const note=h('p',{role:'status',class:'hint'});
+      const inputs={};
+      const fields=[['recipient','ФИО получателя',180],['phone','Телефон получателя',48],['address','Адрес доставки или адрес ПВЗ',500],['pvz','Служба доставки и код ПВЗ',250]].map(([k,label,maxlength])=>{
+        if(closed)return h('div',null,label+' · '+(w[k]||'—'));
+        inputs[k]=h('input',{class:'input',type:k==='phone'?'tel':'text',maxlength,value:w[k]||'','aria-label':label,oninput:()=>{note.textContent='Изменения не сохранены';}});
+        return h('label',{class:'field',style:{display:'block',marginTop:'8px'}},label,inputs[k]);
+      });
+      const save=h('button',{class:'btn btn-primary btn-block',type:'button',onclick:async()=>{
+        if(!active()){fill(list,'Сессия изменилась. Откройте кабинет заново.');return;}
+        const data={vkAccessToken:token,id:w.id,rev:w.rev};
+        for(const k in inputs)data[k]=inputs[k].value.trim();
+        if(!data.recipient||!(data.pvz||data.address)||!/^\d{7,15}$/.test(data.phone.replace(/[ ()+\-]/g,''))){
+          note.textContent='Укажите ФИО, телефон (7–15 цифр) и адрес или ПВЗ.';return;
+        }
+        save.disabled=true;toggle.disabled=true;
+        Object.values(inputs).forEach(i=>i.disabled=true);
+        note.textContent='Сохраняем…';
+        try{
+          const r=await api.post('vkOrderDelivery',data);
+          if(!active()){fill(list,'Сессия изменилась. Откройте кабинет заново.');return;}
+          if(!r.ok){note.textContent=r.error?.message||'Не удалось сохранить данные';return;}
+          w.rev=r.rev;note.textContent='Данные доставки сохранены';
+        }catch(e){note.textContent='Ошибка связи. Обновите список и проверьте данные.';}
+        finally{save.disabled=false;toggle.disabled=false;Object.values(inputs).forEach(i=>i.disabled=false);}
+      }},'Сохранить доставку');
+      return h('details',{style:{borderTop:'1px solid #dfd6ce',padding:'12px 0',overflowWrap:'anywhere'}},
+        h('summary',{style:{cursor:'pointer'}},h('strong',null,w.kind+(w.event?' · эфир №'+w.event:'')+' · '+date(w.won)),
+          h('div',null,(w.model||'Модель уточняется')+' · '+w.status),
+          h('b',null,'План отправки · '+date(w.ship))),
+        w.kind==='ОБМЕН'?h('p',null,'Списано номерков · '+w.tickets+(w.discount!=null?' · Скидка '+rub(w.discount):'')):null,
+        h('p',null,'Стоимость · '+(w.cost!==''&&w.cost!=null?rub(w.cost):'уточняется')),
+        h('div',null,'Модификации · '+(w.mods||'—')),h('div',null,'Опции · '+(w.options||'—')),
+        h('div',null,'Подарки в посылке · '+(w.gifts.join(', ')||'—')),
+        h('h4',null,'Доставка'),fields,closed?h('p',{class:'hint'},'После отправки данные доступны только для просмотра.'): [note,save]);
+    }
+    async function load(){
+      if(!active()){fill(list,'Сессия изменилась. Откройте кабинет заново.');return;}
+      toggle.disabled=true;fill(list,'Загружаем заказы…');
+      try{
+        const r=await api.post('vkMyOrders',{vkAccessToken:token});
+        if(!active()){fill(list,'Откройте кабинет заново.');return;}
+        if(!r.ok){fill(list,r.error?.message||'Не удалось загрузить заказы');return;}
+        toggle.textContent='Обновить мои заказы и обмены';
+        fill(list,r.orders.length?r.orders.map(card):'Побед и обменов пока нет.');
+      }catch(e){fill(list,'Ошибка связи. Попробуйте ещё раз.');}
+      finally{toggle.disabled=false;}
+    }
+    return h('section',{class:'bok-cab-panel'},toggle,list);
+  }
+
   function cabinetOrders(state){
     if(!Array.isArray(state?.bookings))return null;
     const d=state.deposit,orders=state.bookings.slice().sort((a,b)=>
@@ -1711,6 +1769,7 @@
               (identity.restored?'VK ID · вход сохранён на устройстве':'VK ID · вход выполнен'):
               'Публичная карточка · без авторизации'))),
         stats,
+        verified?myOrdersPanel(token):null,
         verified?cabinetOrders(privateData):null,
         h('a',{href:'play.html',class:'bok-play-entry'},
           h('span',{class:'bok-play-entry-gem','aria-hidden':'true'},'🔮'),

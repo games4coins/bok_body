@@ -177,7 +177,7 @@
     fill(topEl,
       h('a', { class: 'tab', href: 'index.html', title: 'Страница бронирования для участников' }, '← К бронированию'),
       h('span', { class: 'brand' }, 'Эфир №' + st.event.number),
-      h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', '🎉 Победитель'), tab('settings', 'Настройки')),
+      h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', '🎉 Победители и заказы'), tab('settings', 'Настройки')),
       h('span', { class: 'grow' }),
       h('button', { class: 'tab', title: 'Заморозить / возобновить бронирование', onclick: () => setPause(!st.paused) }, st.paused ? '▶ Возобновить' : '⏸ Перерыв'),
       h('button', { class: 'tab', title: 'Звуковой сигнал', onclick: toggleSound }, A.sound ? '🔔 Звук' : '🔕 Звук'),
@@ -1455,7 +1455,7 @@
   }
   function winnerRegistry(){
     const root=h('section',{class:'card',style:{minWidth:'0',overflowWrap:'anywhere'}});
-    const title=h('h2',null,'Победители эфиров');
+    const title=h('h2',null,'Победители и заказы');
     const btn=(text,onclick,primary=false)=>h('button',{type:'button',class:'btn btn-block '+(primary?'btn-primary':'btn-soft'),onclick},text);
     const field=(title,input)=>h('label',{class:'field',style:{display:'block',minWidth:'0'}},title,input);
     const choice=(name,items)=>h('select',{class:'select','aria-label':name,onchange:draw,style:{width:'100%'}},
@@ -1466,11 +1466,40 @@
     const search=h('input',{class:'input',type:'search',placeholder:'Имя, эфир или конфигурация','aria-label':'Поиск победителей',oninput:draw});
     const visibility=choice('Видимость',['Открытые','Скрытые','Все записи']);
     const sort=choice('Сортировка',['Сначала новые','Сначала старые','Ближайшая отгрузка','По имени','По номеру эфира','По этапу']);
+    const kind=choice('Вид заказа',['Все заказы','ПОБЕДА','ОБМЕН']);
+    let models;
+    function catalog(){
+      const box=h('details',{style:{margin:'12px 0'}}),rows=h('div',{style:{maxHeight:'42vh',overflowY:'auto'}});
+      const draft=[];
+      function add(name='',price=''){
+        const title=h('input',{class:'input',maxlength:120,value:name,placeholder:'Название модели','aria-label':'Название модели'});
+        const cost=h('input',{class:'input',inputmode:'numeric',maxlength:9,value:String(price),placeholder:'Цена, ₽','aria-label':'Цена, ₽'});
+        const pair={title,cost};
+        const row=h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) 90px 44px',gap:'6px',margin:'5px 0'}},
+          title,cost,h('button',{type:'button',class:'btn btn-soft','aria-label':'Удалить модель '+name,onclick:()=>{draft.splice(draft.indexOf(pair),1);row.remove();}},'×'));
+        draft.push(pair);rows.append(row);return title;
+      }
+      function reset(){fill(rows);draft.length=0;models.items.forEach(([n,p])=>add(n,p));}
+      const save=btn('Сохранить каталог',async()=>{
+        const items=draft.map(x=>[x.title.value.trim(),x.cost.value.trim()]);
+        if(items.some(([n,p])=>!n||!/^\d{1,9}$/.test(p)))return toast('Введите название и цену в рублях','bad');
+        save.disabled=true;
+        try{
+          const r=await act('adminModelsSave',{rev:models.rev,items:items.map(([n,p])=>[n,Number(p)])});
+          if(r){models=r.models;reset();box.open=false;toast('Каталог сохранён');}
+        }finally{save.disabled=false;}
+      },true);
+      reset();
+      fill(box,h('summary',{style:{cursor:'pointer',fontWeight:'700'}},'Каталог моделей и цен'),
+        h('p',{class:'hint'},'Изменения действуют при выборе модели. Цены в оформленных заказах останутся прежними.'),
+        rows,btn('+ Добавить модель',()=>add().focus()),save,btn('Отменить изменения',reset));
+      return box;
+    }
     let items=[],stages=[],filter,available={};
     function draw(){
       const term=norm(search.value.trim().replace(/^№/,''));
-      const rows=items.filter(w=>(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
-        (!filter.selectedIndex||w.status===filter.value)&&norm([w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
+      const rows=items.filter(w=>(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
+        (!filter.selectedIndex||w.status===filter.value)&&norm([w.kind,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
       rows.sort((a,b)=>{
         const recent=b.won.localeCompare(a.won)||b.event.localeCompare(a.event,'ru',{numeric:true});
         switch(sort.selectedIndex){
@@ -1484,7 +1513,7 @@
       });
       count.textContent='Показано '+rows.length+' из '+items.length+' · скрыто '+items.filter(w=>w.hidden).length;
       const grid='50px 1.3fr 1fr 1.1fr 82px 1fr 1fr 94px 1.15fr 102px';
-      const labels=['Эфир','Победитель','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки'];
+      const labels=['Эфир','Участник','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки'];
       const cell=(v,i)=>h('span',{class:'wrCell',title:v||'—',style:i===8?{
         color:({'Готов к отгрузке':'#70470a','Отправлен':'#174c8d','Получен':'#105932'})[v]||'#52466f',
         background:({'Готов к отгрузке':'#fff0c4','Отправлен':'#dfeeff','Получен':'#d6f5e1'})[v]||'#f1edf9',
@@ -1503,7 +1532,7 @@
         @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2),.wrCell:nth-child(9){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
       `),rows.length?[h('div',{class:'wrLine wrHead'},labels.map(x=>h('span',null,x))),
         rows.map(w=>h('button',{type:'button',class:'wrLine',onclick:()=>edit(w),'aria-label':'Изменить карточку '+w.name+' №'+w.event},
-          ['№'+w.event,w.name+(w.hidden?' · скрыт':''),w.model,w.mods,w.cost?Number(w.cost).toLocaleString('ru-RU')+' ₽':'',w.options,
+          [w.event?'№'+w.event:'—',(w.kind==='ОБМЕН'?'🟣 ОБМЕН · ':'')+w.name+(w.hidden?' · скрыт':''),w.model,w.mods,w.cost?Number(w.cost).toLocaleString('ru-RU')+' ₽':'',w.options,
            giftText(w)||((available[w.key]||[]).length?'К выбору: '+available[w.key].length:''),
            date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.status].map(cell),deadline(w)))]:
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
@@ -1512,6 +1541,11 @@
       const input=(key,n,placeholder)=>h('input',{class:'input',type:'text',value:w[key]||'',maxlength:n,placeholder});
       const model=input('model',120,'Например, Полина'),cost=input('cost',9,'В рублях');
       cost.setAttribute('inputmode','numeric');
+      const recipient=input('recipient',180,'ФИО получателя');
+      const pick=h('select',{class:'select','aria-label':'Модель тела',style:{width:'100%'},onchange:()=>{
+        const row=models.items[pick.selectedIndex-1];
+        if(row){model.value=row[0];cost.value=String(row[1]);pick.selectedIndex=0;}
+      }},h('option',null,'Выберите модель и цену'),models.items.map(([n,p])=>h('option',null,n+' · '+p.toLocaleString('ru-RU')+' ₽')));
       const options=input('options',800,'Дополнительные детали');
       const variants=['Удлинённые голени','Пухлые голени','Грудь №1','Грудь №2','Грудь №3','Шарнирная стопа','Обычная стопа','Пирожок 18+','Шарнирное бедро','Поворотное бедро','Цельное бедро','Набор для самостоятельной сборки'];
       const key=v=>v.trim().toLowerCase().replace(/ё/g,'е').replace(/№\s+/g,'№');
@@ -1553,11 +1587,11 @@
       const hidden=h('input',{type:'checkbox',checked:w.hidden});
       const error=h('p',{class:'msg err',role:'alert'});
       const save=btn('Сохранить',async()=>{
-        if(!won.value||ship.value&&ship.value<won.value){error.textContent='Укажите дату выигрыша и проверьте дату отгрузки.';return;}
+        if(!won.value||ship.value&&ship.value<won.value){error.textContent='Укажите дату заказа и проверьте дату отгрузки.';return;}
         if(!/^\d{0,9}$/.test(cost.value.trim())){error.textContent='Укажите стоимость целым числом в рублях.';return;}
         const mods=originalSelection===chosenMods().join(', ')&&extra.value===originalExtra?(w.mods||''):chosenMods().concat(extra.value.trim()||[]).join(', ');
         if(mods.length>600){error.textContent='Сократите модификации до 600 символов.';return;}
-        const changes={id:w.id,rev:w.rev,address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
+        const changes={id:w.id,rev:w.rev,recipient:recipient.value.trim(),address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
         save.disabled=true;
         try{
           const r=await act('adminWinnerSave',changes);
@@ -1576,23 +1610,23 @@
         due.textContent=(['Отправлен','Получен'].includes(status.value)?'Статус · ':'До отправки · ')+info.text;
       };
       status.addEventListener('change',updateDue);ship.addEventListener('input',updateDue);updateDue();
-      openModal([h('h3',null,w.name+' · эфир №'+w.event),contact,field('Этап',status),
-        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field('Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,
+      openModal([h('h3',null,w.name+(w.event?' · эфир №'+w.event:'')),w.kind==='ОБМЕН'?h('p',null,'ОБМЕН · '+w.tickets+' номерков'+(w.discount!=null?' · скидка '+w.discount+' ₽':'')):null,contact,field('Этап',status),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела',pick),
         h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}},field('Тип тела',model),field('Стоимость, ₽',cost)),
         menu,extra,field('Опции',options),h('h4',null,'Доставка'),
-        copyField('Адрес доставки',address),copyField('ПВЗ',pvz),copyField('Телефон получателя',phone),
+        copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('ПВЗ',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
         h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
     }
     async function load(){
-      fill(root,title,h('p',{class:'hint'},'Загружаем историю выигрышей…'));
+      fill(root,title,h('p',{class:'hint'},'Загружаем заказы…'));
       const r=await act('adminWinnerList');
       if(!r){fill(root,title,btn('Повторить загрузку',load));return;}
       if(!r.available){fill(root,title,h('p',null,'Обновите сервер до версии 6.7.76'),btn('Обновить',load));return;}
-      available=r.available;items=r.items;stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
-      fill(root,title,h('p',{class:'hint'},'Нажмите на строку для редактирования. Даты — выигрыш → план отгрузки. Сроки по Москве.'),
+      models=r.models||{rev:0,items:[]};available=r.available;items=r.items;stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
+      fill(root,title,h('p',{class:'hint'},'Нажмите на строку для редактирования. Даты — выигрыш или обмен → план отгрузки. Сроки по Москве.'),
         search,h('div',{style:{display:'grid',gap:'8px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))'}},
-        field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),count,list,btn('Обновить список',load));
+        field('Вид заказа',kind),field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),catalog(),count,list,btn('Обновить список',load));
       draw();
     }
     let day=Math.floor((nowMs()+10800000)/86400000);
