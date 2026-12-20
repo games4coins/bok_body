@@ -65,7 +65,7 @@ const buttons = (root) => findAll(root, (e) => e.tag === 'button');
 const buttonByText = (root, t) => buttons(root).find((b) => textOf(b).includes(t));
 function click(el) {
   if (el.disabled) return;
-  (el.listeners.click || []).forEach((f) => f({ target: el, preventDefault() {}, stopPropagation() {} }));
+  (el.listeners.click || []).forEach((f) => f({ currentTarget: el, target: el, preventDefault() {}, stopPropagation() {} }));
 }
 
 function boot(files) {
@@ -123,5 +123,27 @@ click(buttonByText(app,'Переименовать'));
 const input=findAll(body,e=>e.attrs['aria-label']==='Новое название')[0];
 input.value='Кисти №2';click(buttonByText(body,'Сохранить название'));await sleep(10);
 assert.equal(saved.id,'p1');assert.equal(saved.previous,'Кисти');assert(hasText(app,'Кисти №2'));
-click(buttonByText(app,'Анна'));assert(hasText(app,'Кисти №2'));click(buttonByText(app,'Редактировать'));assert.equal(findAll(app,e=>e.attrs['aria-label']==='Позиция каталога')[0].value,'p1');console.log('Catalog rename UI PASS');process.exit(0);
+click(buttonByText(app,'Анна'));assert(hasText(app,'Кисти №2'));click(buttonByText(app,'Редактировать'));assert.equal(findAll(app,e=>e.attrs['aria-label']==='Позиция каталога')[0].value,'p1');console.log('Catalog rename UI PASS');
+const sample=[['Архив',true,'2026-10-12'],['Кисти',false,'2026-12-19'],['Недавний',true,'20.12.2026'],['Перетяжка',false,'2026-01-01']].map(([title,received,date],i)=>({id:String(i),name:'Тест',catalogId:'1',key:'1',event:'222',title,received,receivedAt:received?date:'',wonAt:date,category:'LIVE'}));
+ctx.Nomerok.api.post=async(a,x)=>{
+ if(a==='adminGiftReceived'){sample[x.id].received=x.received;sample[x.id].receivedAt='2026-12-21';}
+ return {ok:true,gifts:sample,catalog:[]};
+};
+app.replaceChildren(ctx.gifts());await sleep(5);click(buttonByText(app,'Тест'));
+const titles=(root,cls)=>findAll(root,e=>e.className?.split(' ').includes(cls)).map(e=>findAll(e,k=>k.tag==='b')[0].textContent);
+const expected=['Перетяжка','Кисти','Недавний','Архив'];
+assert.deepEqual(titles(app,'gift-item-row'),expected);
+assert.equal(findAll(app,e=>e.className?.includes('gift-received')).length,2);
+assert.equal(sample[0].title,'Архив');
+click(buttonByText(app,'Выдать подарок'));await sleep(5);
+assert.deepEqual(titles(app,'gift-item-row'),['Кисти','Перетяжка','Недавний','Архив']);
+click(buttonByText(app,'Отменить выдачу'));await sleep(5);
+assert.deepEqual(titles(app,'gift-item-row'),expected);
+ctx.sample=sample;
+const block=fs.readFileSync('assets/app.js','utf8').split('      const myGifts=')[1].split('      const exchangeHost=')[0];
+vm.runInContext('(()=>{const h=Nomerok.h,p={gifts:sample};const myGifts='+block+'window.panel=gifts;})();',ctx);
+assert.deepEqual(titles(ctx.panel,'bok-cab-gift-row'),expected);
+assert.equal(findAll(ctx.panel,e=>e.className?.includes('gift-received')).length,2);
+assert(hasText(ctx.panel,'Получен 12.10.2026'));
+console.log('Gift sorting, delivery, reversal, cabinet PASS');process.exit(0);
 })();

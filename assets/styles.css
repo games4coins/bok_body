@@ -2025,3 +2025,24 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-deposit-payment-option h4{margin:0 0 8px}
 .bok-deposit-pay-card button,.bok-deposit-history button{min-height:44px;white-space:normal}
 .bok-deposit-receipt-image{display:block;max-width:100%;height:auto;margin:10px auto;border-radius:12px}
+
+/* Подарки в админке и кабинете */
+.gift-item-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.gift-item-row>.gift-add-row{flex:none;margin:0;align-items:stretch}
+.gift-item-row .gift-toggle{min-width:174px;min-height:44px;font-size:15px;line-height:1.25;border-radius:12px}
+.gift-toggle.gift-issue{background:#096b4c;color:white}
+.gift-toggle.gift-issue:hover{background:#07553e}
+.gift-toggle.gift-undo{background:#fff1f0;color:#a12332;border:1.5px solid #cd6570}
+.gift-toggle.gift-undo:hover{background:#ffdfde}
+.gift-item-row.gift-received>div:first-child,
+.gift-item-row.gift-received>div:first-child *,
+.bok-cabinet-sheet .gift-received .bok-cab-gift-copy,
+.bok-cabinet-sheet .gift-received .bok-cab-gift-copy *{color:#646b73;opacity:1}
+.gift-received .bok-cab-gift-emoji{background:#ecece9;filter:grayscale(1)}
+.bok-cabinet-sheet .bok-cab-gift-sub{font-size:13px;line-height:1.4}
+@media(max-width:760px){
+  .gift-item-row{flex-direction:column;align-items:stretch;gap:9px}
+  .gift-item-row>.gift-add-row{display:grid;grid-template-columns:1fr 1.15fr}
+  .gift-item-row>.gift-add-row .btn{min-width:0;white-space:normal;padding:9px 5px;line-height:1.25;overflow-wrap:anywhere}
+}
+@media(max-width:420px){.gift-item-row>.gift-add-row{grid-template-columns:1fr}}

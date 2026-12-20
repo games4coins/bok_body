@@ -1717,19 +1717,19 @@
         finally{favoriteBusy=false;}
       }
       if(authenticated)favoriteLoad();
-      const myGifts=p.gifts||[];
+      const myGifts=Nomerok.sortedGifts(p.gifts||[]);
       const liveGifts=myGifts.filter(g=>g.category!=='CABINET');
       const cabinetGifts=myGifts.filter(g=>g.category==='CABINET');
       const pendingGifts=liveGifts.filter(g=>!g.received);
       const deliveredGifts=liveGifts.filter(g=>g.received);
-      const giftLine=(g)=>h('div',{class:'bok-cab-gift-row'},
+      const giftLine=(g)=>h('div',{class:'bok-cab-gift-row'+(g.received?' gift-received':'')},
         h('span',{class:'bok-cab-gift-emoji','aria-hidden':'true'},g.received?'✅':'🎁'),
         h('div',{class:'bok-cab-gift-copy'},
           h('b',null,String(g.title||'Подарок')),
           h('span',{class:'bok-cab-gift-sub'},(g.event==='BOK Exchange'?
             '🔁 BOK Exchange · '+(g.wonAt||'дата не указана')+' · от мастерской':
             'Эфир №'+(g.event||'—'))+' · '+
-            (g.received?'Получен '+(g.receivedAt||''):'Ожидает выдачи'))));
+            (g.received?('Получен '+Nomerok.giftDate(g.receivedAt)).trim():'Ожидает выдачи'))));
       const giftGroup=(title,items,expanded)=>h('details',{class:'bok-cab-gift-group',open:expanded},
         h('summary',null,title+' · '+items.length),
         ...items.slice(0,3).map(giftLine),

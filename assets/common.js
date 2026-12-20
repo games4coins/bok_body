@@ -649,5 +649,29 @@
     return '--bok-grid-cols:'+cols+';--bok-grid-max-width:'+(cols*42+(cols-1)*5)+'px';
   }
 
-  global.Nomerok = { CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
+  function giftDay(value) {
+    const raw=String(value||'').trim();
+    const local=raw.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+    const iso=local ? local[3]+'-'+local[2]+'-'+local[1] : raw.slice(0,10);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))return '';
+    const ms=Date.parse(iso);
+    return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===iso?iso:'';
+  }
+  function giftDate(value) {
+    return giftDay(value).split('-').reverse().join('.');
+  }
+  function sortedGifts(items) {
+    return items.slice().sort((a,b)=>{
+      const state=Number(!!a.received)-Number(!!b.received);
+      if(state)return state;
+      const day=g=>giftDay(g.received?g.receivedAt:g.wonAt);
+      const left=day(a),right=day(b);
+      if(Boolean(left)!==Boolean(right))return left?-1:1;
+      const byDay=left.localeCompare(right);
+      if(byDay)return a.received?-byDay:byDay;
+      return String(a.event||'').localeCompare(String(b.event||''),'ru',{numeric:true});
+    });
+  }
+
+  global.Nomerok = { sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
 })(window);

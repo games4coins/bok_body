@@ -2390,18 +2390,26 @@
         return h('div',{class:'gift-player-group'},h('button',{class:'gift-player-head',onclick:()=>{expanded.has(key)?expanded.delete(key):expanded.add(key);renderList();}},
           h('span',null,(expanded.has(key)?'▾ ':'▸ ')+group.name),h('span',{class:'gift-counts'},'📦 Ожидают: '+pending+'   ·   ✅ Получено: '+done)),
           h('button',{class:'btn btn-soft btn-sm',onclick:()=>{focusedKey=focusedKey===key?null:key;expanded.add(key);renderList();}},focusedKey===key?'Показать всех':'Только этот участник'),
-          expanded.has(key)?h('div',{class:'gift-player-items'},...group.gifts.slice().reverse().map(g=>h('div',{class:'gift-item-row'},
+          expanded.has(key)?h('div',{class:'gift-player-items'},...Nomerok.sortedGifts(group.gifts).map(g=>h('div',{class:'gift-item-row'+(g.received?' gift-received':'')},
             h('div',null,h('b',null,g.title),!g.catalogId?h('div',{class:'meta'},'Нет связи с каталогом · выберите позицию через «Редактировать»'):null,
               h('div',{class:'meta'},(g.event==='BOK Exchange'?
                 '🔁 BOK Exchange · '+(g.wonAt||'дата не указана')+' · мастерская':
                 'Эфир №'+(g.event||'—'))+' · '+
-                (g.received?'Получен '+(g.receivedAt||''):'Ожидает выдачи')),
+                (g.received?('Получен '+Nomerok.giftDate(g.receivedAt)).trim():'Ожидает выдачи')),
               g.bc>0?h('div',{class:'meta'},'Ценность: '+g.bc+' BC · приём мастерской: '+g.buyBc+' BC'):null,
               g.note&&g.note.indexOf('BOK Exchange')>=0?
                h('div',{class:'meta'},g.note.split(' · сделка ')[0]):null),
             h('div',{class:'gift-add-row'},
               h('button',{class:'btn btn-soft btn-sm',onclick:()=>editGift(g)},'✏ Редактировать'),
-              h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{const r=await act('adminGiftReceived',{id:g.id,received:!g.received});if(r){refresh();}}},g.received?'Отменить получение':'Отметить полученным'))))):null);
+              h('button',{type:'button',class:'btn btn-sm gift-toggle '+(g.received?'gift-undo':'gift-issue'),
+                onclick:async e=>{
+                  const button=e.currentTarget;
+                  button.disabled=true;
+                  try{
+                    const r=await act('adminGiftReceived',{id:g.id,received:!g.received});
+                    if(r)await refresh();
+                  }finally{button.disabled=false;}
+                }},g.received?'↶ Отменить выдачу':'✓ Выдать подарок'))))):null);
       }):h('p',{class:'hint'},'Подарков пока нет'));
     };
     const refresh=async()=>{const r=await act('adminGifts');if(!r)return;last=r.gifts||[];renderList();renderCatalog(r.catalog||[]);};
