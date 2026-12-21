@@ -1648,7 +1648,7 @@
           Object.assign(w,changes,{rev:r.rev,notes:r.notes,parcel:r.parcel});
           available[w.key]=gifts.filter(x=>!changes.giftIds.includes(x.g.id)&&!(w.parcel||[]).some(y=>y.id===x.g.id)).map(x=>x.g);
           if(save.isConnected)closeModal();
-          draw();toast('Карточка сохранена');if(released||w.create)await load();
+          draw();toast('Карточка сохранена');if(r.accelerated)toast('Проверены бонусы ускорения. Обновляем даты.');if(released||w.create||r.accelerated)await load();
         }finally{save.disabled=false;}
       },true);
       const due=h('p',{'aria-live':'polite'});
@@ -2318,20 +2318,55 @@
     const games=h('select',{class:'select','aria-label':'Игра',onchange:draw},['Все игры','Жемчужный бабл','Арканоид','Мастерская поз'].map(x=>h('option',{value:x},x)));
     const query=h('input',{class:'input',placeholder:'Поиск по имени',oninput:draw});
     const status=h('p',{class:'hint'}),totals=h('p');
-    let items=[];
+    let items=[],catalog=[];
+    function liveWheel(x){
+      const picks=catalog.map(g=>({g,box:h('input',{type:'checkbox'})}));
+      const manual=h('select',{class:'select','aria-label':'Приз с внешнего колеса',style:{width:'100%'}},
+        h('option',{value:''},'Выберите выпавший подарок'),catalog.map(g=>h('option',{value:g.id},g.title)));
+      const stage=h('div',{style:{textAlign:'center'}}),note=h('p',{role:'status',class:'hint'});
+      const drawButton=h('button',{class:'btn btn-primary btn-block',onclick:()=>issue(false)},'🎡 Крутить на эфире');
+      const record=h('button',{class:'btn btn-soft btn-block',onclick:()=>issue(true)},'Записать выпавший подарок');
+      async function issue(external){
+        const pool=picks.filter(p=>p.box.checked).map(p=>p.g);
+        if(external?!manual.value:pool.length<2){note.textContent=external?'Выберите подарок':'Отметьте минимум два подарка';return;}
+        if(!confirm((external?'Записать выбранный подарок':'Разыграть один из выбранных подарков')+' для '+x.name+'? Вращение будет использовано.'))return;
+        record.disabled=drawButton.disabled=true;note.textContent='Фиксируем результат…';
+        try{
+          const r=await act('adminLivePrize',{id:x.id,...(external?{catalogId:manual.value}:{pool:pool.map(g=>g.id)})});
+          if(!r){note.textContent='Проверьте журнал и повторите попытку.';record.disabled=drawButton.disabled=false;return;}
+          if(!external){
+            const step=360/pool.length;
+            const face=h('div',{style:{width:'min(260px,70vw)',aspectRatio:'1',margin:'0 auto',borderRadius:'50%',position:'relative',border:'5px solid #fff',boxShadow:'0 0 0 3px #93511d',background:'conic-gradient('+pool.map((g,i)=>'hsl('+Math.round(i*137.5)%360+' 55% 40%) '+i*step+'deg '+(i+1)*step+'deg').join(',')+')'}},
+              pool.map((g,i)=>h('b',{style:{position:'absolute',inset:'6%',color:'#fff',textAlign:'center',transform:'rotate('+(i+.5)*step+'deg)'}},String(i+1))));
+            fill(stage,h('b',null,'▼'),face,h('p',null,pool.map((g,i)=>(i+1)+'. '+g.title).join(' · ')));
+            const index=pool.findIndex(g=>g.title===r.title);
+            if(index>=0&&face.animate&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+              await face.animate([{transform:'rotate(0deg)'},{transform:'rotate('+(1800-(index+.5)*step)+'deg)'}],{duration:3800,easing:'cubic-bezier(.15,.65,.1,1)',fill:'forwards'}).finished.catch(()=>{});
+          }
+          fill(note,h('h2',null,'🎁 '+r.title),x.name+' · подарок добавлен');
+          load();
+        }catch(e){note.textContent='Обновите журнал для проверки результата.';}
+      }
+      openModal([h('h3',null,'Колесо фортуны · '+x.name),stage,note,
+        h('p',{class:'hint'},'Выберите подарки для розыгрыша. У каждого одинаковый шанс.'),
+        h('div',{style:{maxHeight:'28vh',overflowY:'auto'}},picks.map(({g,box})=>h('label',{class:'sw',style:{display:'flex',padding:'8px'}},box,g.title))),drawButton,
+        h('details',null,h('summary',null,'Уже крутили внешнее колесо?'),manual,record)]);
+    }
+
     function draw(){
       const rows=items.filter(x=>(!games.selectedIndex||x.game===games.value)&&norm(x.name).includes(norm(query.value.trim())));
-      totals.textContent='Побед — '+rows.length+' · начислено вращений — '+rows.filter(x=>x.prize).length;
+      totals.textContent='Побед — '+rows.length+' · результатов — '+rows.filter(x=>x.prize).length;
       fill(list,rows.length?rows.map(x=>h('div',{style:{padding:'12px 0',borderTop:'1px solid #e6ddd3'}},
         h('b',null,x.name+' · '+x.score.toLocaleString('ru-RU')+' очков'),
-        h('div',null,x.game+' · '+(x.game==='Мастерская поз'?'день ':'неделя с ')+Nomerok.giftDate(x.period)),
-        h('strong',{style:{color:x.prize?'#116745':'#a63819'}},x.prize?'✓ +1 вращение'+(x.at?' · '+new Date(x.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):''):x.state))):'Нет записей');
+        h('div',null,x.game+' · '+(x.label||(x.game==='Мастерская поз'?'день ':'неделя с '))+Nomerok.giftDate(x.period)),
+        h('strong',{style:{color:x.prize?'#116745':'#a63819'}},x.prize?(x.title?'🎁 '+x.title+' · '+x.state:'✓ +1 вращение')+(x.at?' · '+new Date(x.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):''):x.state),
+        x.live&&!x.prize&&x.state==='Вращение на эфире'?h('button',{class:'btn btn-primary btn-block',onclick:()=>liveWheel(x)},'🎡 Вращение на эфире'):null)):'Нет записей');
     }
     async function load(){
-      status.textContent='Сверяем результаты с журналом вращений…';
+      status.textContent='Загружаем результаты и подарки…';
       const r=await act('adminGameHistory');
       if(!r){status.textContent='Не удалось загрузить журнал';return;}
-      items=r.items;status.textContent=r.timer?'Автоматическое начисление · время московское':'Таймер не обнаружен. Проверьте запуск в Apps Script.';draw();
+      items=r.items;catalog=r.catalog||[];status.textContent=r.timer?'Результаты по московскому времени':'Таймер не обнаружен. Проверьте запуск в Apps Script.';draw();
     }
     fill(root,h('h2',null,'Победители игр и призы'),status,games,query,totals,list,h('button',{class:'btn btn-soft btn-block',onclick:load},'Обновить журнал'));
     load();return root;
@@ -2357,7 +2392,7 @@
         return;
       }
       fill(host,
-        h('p',{class:'hint'},'Первое место в каждой игре приносит одно вращение автоматически. Мастерская поз — ежедневно, Бабл и Арканоид — еженедельно.'),
+        h('p',{class:'hint'},'Бабл — вращение на эфире за неделю. Арканоид — розыгрыш в кабинете за три дня. Мастерская поз — еженедельное ускорение отправки.'),
         h('a',{href:info.url,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть таблицу BOK PLAY'),
         h('a',{href:'play.html',target:'_blank',rel:'noopener noreferrer'},'🎮 Игровой клуб BOK PLAY'),
         info.pendingSessions?h('p',null,'Ожидаем завершения партий бабла — '+info.pendingSessions):null,
@@ -2365,8 +2400,8 @@
         ...(info.leaders||[]).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
           h('b',null,(i+1)+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков'))),
         h('h4',null,'⚡ Кристальный Арканоид · отдельная лига'),
-        h('p',{class:'hint'},'Недельные результаты арканоида ведутся отдельно. Победитель получает одно вращение.'),
-        ark?.ok?h('p',{class:'hint'},'Неделя с '+(ark.week||'—')+
+        h('p',{class:'hint'},'Каждые три дня колесо кабинета автоматически выбирает подарок.'),
+        ark?.ok?h('p',{class:'hint'},'Три дня с '+(ark.week||'—')+
           ' · '+(ark.leaders?.length||0)+' участниц с результатом'):h('p',{class:'msg'},'Сервер арканоида пока не опубликован. После развёртывания GAS рейтинг появится здесь.'),
         ...(ark?.leaders||[]).slice(0,20).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
           h('b',null,(i+1)+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков · ур. '+p.level))),

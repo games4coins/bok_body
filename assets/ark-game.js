@@ -412,7 +412,7 @@ async function refreshRank(){
   const r=await api.post('arkPublic',{});
   if(!r?.ok){UI.leaders.textContent='Рейтинг пока не опубликован. Играть бесплатно можно уже сейчас.';return;}
   serverReady=!!r.enabled;
-  UI.week.textContent=r.week?'Неделя с '+r.week.split('-').reverse().join('.'):'Текущая неделя';
+  UI.week.textContent=r.week?'Три дня с '+r.week.split('-').reverse().join('.'):'Текущие три дня';
   UI.leaders.replaceChildren();
   if(!r.leaders?.length){UI.leaders.textContent='Пока нет завершённых рейтинговых партий. Будьте первой!';return;}
   r.leaders.slice(0,20).forEach(p=>{

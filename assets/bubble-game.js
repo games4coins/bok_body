@@ -467,7 +467,7 @@ async function board(){
      const name=document.createElement('strong');name.textContent='Чемпионка прошлой недели — '+p.name;
      const detail=document.createElement('small');
      detail.textContent=Number(p.score||0).toLocaleString('ru-RU')+' очков · '+p.week+
-       (p.status==='ISSUED'?' · 🎡 вращение начислено':' · 🔒 результат зафиксирован');
+       (p.status==='ISSUED'?(p.week<'2026-12-21'?' · 🎡 вращение начислено':' · 🎁 подарок назначен'):' · 🎡 вращение на эфире');
      desc.append(name,detail);champion.append(medal,desc);
     }
    }

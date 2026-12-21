@@ -89,12 +89,12 @@ function formatDay(s){return String(s||'').split('-').reverse().join('.')}
 function rankRow(p){let row=document.createElement('div');row.className='rank-entry';let n=document.createElement('span');n.textContent=p.rank+'.';let av=document.createElement(p.avatar&&/^https:\/\//.test(p.avatar)?'img':'span');if(av.tagName==='IMG'){av.src=p.avatar;av.alt='';av.referrerPolicy='no-referrer';av.onerror=()=>{av.removeAttribute('src')}}else{av.className='ava';av.textContent='✦'}let name=document.createElement('strong');name.textContent=p.name;let val=document.createElement('b');val.textContent=Number(p.score).toLocaleString('ru');row.append(n,av,name,val);return row}
 async function refreshRank(){try{
  if(!api)throw Error('Нет соединения');const r=await api.post('posePublic',{});if(!r?.ok||!r.enabled)throw Error('Турнир ещё не опубликован');
- serverReady=true;$('rankDay').textContent='Сегодня, '+formatDay(r.day)+' · МСК';$('rankLeaders').replaceChildren();
+ serverReady=true;$('rankDay').textContent='Неделя с '+formatDay(r.day)+' · МСК';$('rankLeaders').replaceChildren();
  if(!(r.leaders||[]).length)$('rankLeaders').textContent='Будьте первой в рейтинге!';
  (r.leaders||[]).slice(0,30).forEach(p=>$('rankLeaders').append(rankRow(p)));
- $('rankWinner').textContent=r.previousWinner?'👑 Вчера: '+r.previousWinner.name+' · '+Number(r.previousWinner.score).toLocaleString('ru')+' очков · '+(r.previousWinner.status==='ISSUED'?'вращение начислено':'приз фиксируется'):'✦ Лидер дня получает 1 вращение в личном кабинете. Итоги после 00:00 МСК.';
+ $('rankWinner').textContent=r.previousWinner?'👑 Прошлая неделя · '+r.previousWinner.name+' · '+Number(r.previousWinner.score).toLocaleString('ru')+' очков · '+(r.previousWinner.status==='ISSUED'?'бонус разыгран':'приз фиксируется'):'✦ За первое место недели колесо автоматически ускорит отправку на 1, 3, 5 или 7 дней.';
  $('rankHistory').replaceChildren();if(!(r.winners||[]).length)$('rankHistory').textContent='Пока нет зафиксированных победителей.';
- (r.winners||[]).forEach(p=>{let d=document.createElement('div');d.className='day-record';d.textContent=formatDay(p.day)+' · '+p.name+' · '+Number(p.score).toLocaleString('ru')+' · '+(p.status==='ISSUED'?'✓ вращение начислено':'ожидает начисления');$('rankHistory').append(d)});
+ (r.winners||[]).forEach(p=>{let d=document.createElement('div');d.className='day-record';d.textContent=formatDay(p.day)+' · '+p.name+' · '+Number(p.score).toLocaleString('ru')+' · '+(p.status==='ISSUED'?(p.day<'2026-12-21'?'✓ вращение начислено':'✓ бонус разыгран'):'ожидает начисления');$('rankHistory').append(d)});
  if(state==='ready'&&!pending())status(r.autoAward?'Турнир активен · вход VK ID для участия':'Первый рейтинговый запуск проверит автоматическую выдачу призов.');
  }catch(e){serverReady=false;$('rankLeaders').textContent='Рейтинг пока не опубликован. Тренировка доступна.';if(state==='ready'&&!pending())status('Тренировка · сервер рейтинга пока недоступен.');}}
 async function start(){
@@ -105,7 +105,7 @@ async function start(){
  try{if(api&&VK?.profile?.()){const t=await token();if(t){const r=await api.post('poseStart',{vkAccessToken:t});if(r?.ok&&r.id&&r.seed&&r.engineVersion===1){sess={id:r.id,seed:r.seed};seed=r.seed}else status('Тренировка: '+(r?.error?.message||'турнир ещё не доступен'));}}}
  catch(_){status('Тренировка: сервер не ответил.');}
  finally{rankBusy=false;$('start').disabled=false;$('restart').disabled=false;}
- $('rankMode').textContent=sess?'🏆 Рейтинг дня':'Тренировка';status(sess?'Рейтинговая партия · результат подтвердит сервер':'Тренировка · очки не влияют на рейтинг');
+ $('rankMode').textContent=sess?'🏆 Рейтинг недели':'Тренировка';status(sess?'Рейтинговая партия · результат подтвердит сервер':'Тренировка · очки не влияют на рейтинг');
  begin(seed,sess);
 }
 async function submit(data){if(submitting)return;submitting=true;$('rankRetry').disabled=true;try{

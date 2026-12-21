@@ -1389,7 +1389,7 @@
             isNothing&&progress!==null?
               '«Ничего»: '+progress+'/3 · каждые 3 дают дополнительное вращение':
               isFavorite?'Выберите любимые номера в кабинете и используйте приз, когда удобно. Оплата отдельно.':
-              'Выигрыш сохранён · ожидает выдачи'),
+              outcome&&outcome.rewardMessage||'Выигрыш сохранён · ожидает выдачи'),
           extra>0&&!isBonus?h('p',{class:'bok-wheel-bonus-note'},
             '🎀 Дополнительно начислено вращений: '+extra):null,
           isFavorite?h('button',{type:'button',class:'btn btn-primary btn-block',onclick:()=>{
@@ -1595,9 +1595,9 @@
                 const prize=(data.prizes||[]).find(p=>String(p.title)===String(w.title));
                 return h('div',{class:'gift-item bok-wheel-history-row'},
                   h('span',{class:'bok-wheel-history-icon','aria-hidden':'true'},prize?bokPrizeIcon(prize):bokPrizeIcon(w)),
-                  h('span',{class:'bok-wheel-history-title'},String(w.title||'Приз')+(w.receivedByExchange?' · получен по обмену':'')),
+                  h('span',{class:'bok-wheel-history-title'},(String(w.id).startsWith('gamePose_')?'🏆 Мастерская поз · ':String(w.id).startsWith('gameArk_')?'🏆 Арканоид · ':'')+String(w.title||'Приз')+(w.receivedByExchange?' · получен по обмену':'')),
                   h('span',{class:'bok-wheel-history-status'+(w.status==='ВЫДАН'?' is-issued':' is-pending')},
-                    String(w.status||'ОЖИДАЕТ')));
+                    w.status==='БОНУС'?'К ближайшей отправке':String(w.status||'ОЖИДАЕТ')));
               };
               return h('details',{class:'bok-cab-gift-group',open:kind==='ОЖИДАЮТ'},
                 h('summary',null,(kind==='ВЫДАНЫ'?'✅ Выданы':kind==='ОБМЕНЯНЫ'?'🔁 Обменяны':'📦 Ожидают выдачи')+' · '+all.length),
