@@ -476,6 +476,8 @@
           h('b',null,'План отправки · '+date(w.ship))),
         w.kind==='ОБМЕН'?h('p',null,'Списано номерков · '+w.tickets+(w.discount!=null?' · Скидка '+rub(w.discount):'')):null,
         h('p',null,'Стоимость · '+(w.cost!==''&&w.cost!=null?rub(w.cost):'уточняется')),
+        w.due!==''&&w.due!=null?h('p',{style:{fontWeight:700,color:w.paidOn?'#126442':'#8c4515'}},
+          (w.kind==='ЗАКАЗ'?'Оплата':'Доплата')+' · '+(Number(w.due)?rub(w.due)+(w.paidOn?' · Оплачено '+date(w.paidOn):' · Не оплачено'):'не требуется')):null,
         h('div',null,'Модификации · '+(w.mods||'—')),h('div',null,'Опции · '+(w.options||'—')),
         h('div',null,'Подарки в посылке · '+(w.gifts.join(', ')||'—')),
         h('h4',null,'Доставка'),fields,closed?h('p',{class:'hint'},'После отправки данные доступны только для просмотра.'): [note,save]);

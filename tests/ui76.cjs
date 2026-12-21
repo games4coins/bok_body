@@ -112,7 +112,7 @@ function boot(files) {
 (async()=>{
 const {app,body,ctx,clip}=boot(['assets/common.js']);
 function run(name,marker,add){vm.runInContext(fs.readFileSync('assets/'+name+'.js','utf8').split(marker)[0]+add+'})();',ctx)}
-run('admin','  // ───── Запуск','window.registry=winnerRegistry;window.info=shipmentInfo;');
+run('admin','  // ───── Запуск','window.historyUI=gameHistory;window.registry=winnerRegistry;window.info=shipmentInfo;');
 const midnight=Date.parse('2026-12-16T21:00:00Z');
 assert.equal(ctx.info('Сборка','2026-12-17',midnight-1).text,'1 день');
 assert.equal(ctx.info('Сборка','2026-12-17',midnight).text,'Сегодня');
@@ -146,6 +146,20 @@ assert(!hasText(app,'Полина'));
 const v=findAll(app,e=>e.attrs['aria-label']==='Видимость')[0];
 v.selectedIndex=1;v.listeners.change[0]();assert(hasText(app,'Полина'));assert(hasText(app,'Кисти'));
 console.log('Registry search, edit, hide, filter PASS');
+ctx.crypto={randomUUID:()=> '00000000-0000-4000-8000-111111111111'};
+app.replaceChildren(ctx.registry(true));await sleep(5);
+assert(!hasText(app,'Ольга'));
+click(buttonByText(app,'Новый заказ'));
+findAll(body,e=>e.attrs.placeholder==='Имя заказчика')[0].value='Клиент';
+click(buttonByText(body,'К оформлению'));await sleep(5);
+const select=labelled('Модель тела');select.selectedIndex=1;select.listeners.change[0]();
+const pay=labelled('Статус оплаты');pay.value='yes';pay.listeners.change[0]();
+assert.equal(findAll(body,e=>e.attrs.placeholder==='Сумма в рублях')[0].value,'15000');
+click(buttons(body).find(b=>textOf(b)==='Сохранить'));await sleep(10);
+assert.equal(saved.create,true);assert.equal(saved.name,'Клиент');assert.equal(saved.due,'15000');assert(saved.paidOn);
+ctx.Nomerok.api.post=async()=>({ok:true,timer:true,items:[{game:'Арканоид',name:'Тест',score:980,period:'2026-12-14',prize:1,at:1}]});
+app.replaceChildren(ctx.historyUI());await sleep(5);assert(hasText(app,'+1 вращение'));assert(hasText(app,'980 очков'));
+console.log('Workshop creation, payment date and game history PASS');
 run('app','  refresh().finally(scheduleRefresh);','window.panel=myOrdersPanel;window.orders=cabinetOrders;S.st={info:{},price:"250 ₽"};');
 const b={status:'ОЖИДАЕТ',numbers:[28,50],code:'B1',created:123,event:'243'};
 const orders=balance=>ctx.orders({bookings:[b],deposit:{enabled:true,pending:[{...b,affordable:balance>=500,amount:500,balance}]}});
@@ -154,11 +168,11 @@ click(buttonByText(app,'Оплатить переводом'));assert(buttonByTe
 assert(hasText(orders(250),'Не хватает 250'));console.log('Booking payment buttons PASS');
 ctx.BokVK={token:()=> 'T'};
 let payload;
-const order={kind:'ОБМЕН',status:'Сборка',id:'exchange:1',rev:2,won:'2026-12-19',ship:'2027-01-19',gifts:['Кисти'],tickets:30,discount:6000,recipient:'Тест',phone:'+70000000000',pvz:'008'};
+const order={paidOn:'2026-12-20',due:'1500',kind:'ОБМЕН',status:'Сборка',id:'exchange:1',rev:2,won:'2026-12-19',ship:'2027-01-19',gifts:['Кисти'],tickets:30,discount:6000,recipient:'Тест',phone:'+70000000000',pvz:'008'};
 ctx.Nomerok.api.post=async(a,x)=>a==='vkMyOrders'?{ok:true,orders:[order,{...order,status:'Получен'}]}:(payload=x,{ok:true,rev:3});
 app.replaceChildren(ctx.panel('T'));
 click(buttonByText(app,'Мои победы'));await sleep(5);
-assert(hasText(app,'19.01.2027'));assert(hasText(app,'Кисти'));
+assert(hasText(app,'Оплачено 20.12.2026'));assert(hasText(app,'19.01.2027'));assert(hasText(app,'Кисти'));
 assert.equal(buttons(app).filter(b=>textOf(b).includes('Сохранить доставку')).length,1);
 click(buttonByText(app,'Сохранить доставку'));await sleep(5);
 assert.equal(payload.pvz,'008');assert.equal(payload.id,order.id);assert.equal(payload.rev,2);

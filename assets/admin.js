@@ -47,7 +47,7 @@
     // It is especially disruptive on iPhone: the caret jumps and the keyboard
     // dismisses. The next poll after editing ends refreshes the screen.
     if (!adminInputInProgress() && A.tab !== 'settings' && A.tab !== 'players' &&
-        A.tab !== 'winner' && A.tab !== 'gifts' &&
+        A.tab !== 'winner' && A.tab !== 'orders' && A.tab !== 'games' && A.tab !== 'gifts' &&
         A.tab !== 'deposits' && A.tab !== 'achievements') renderTab();
     const n = st.bookings.filter((b) => NEEDS_CHECK.indexOf(b.status) >= 0).length;
     document.title = (n ? '(' + n + ') ' : '') + 'Номерок — админка';
@@ -177,7 +177,7 @@
     fill(topEl,
       h('a', { class: 'tab', href: 'index.html', title: 'Страница бронирования для участников' }, '← К бронированию'),
       h('span', { class: 'brand' }, 'Эфир №' + st.event.number),
-      h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', '🎉 Победители и заказы'), tab('settings', 'Настройки')),
+      h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', '🎉 Победители и обмены'), tab('orders','📦 Заказы'), tab('games','🏅 Игры'), tab('settings', 'Настройки')),
       h('span', { class: 'grow' }),
       h('button', { class: 'tab', title: 'Заморозить / возобновить бронирование', onclick: () => setPause(!st.paused) }, st.paused ? '▶ Возобновить' : '⏸ Перерыв'),
       h('button', { class: 'tab', title: 'Звуковой сигнал', onclick: toggleSound }, A.sound ? '🔔 Звук' : '🔕 Звук'),
@@ -228,6 +228,8 @@
     }
     else if (A.tab === 'grid') fill(contentEl, gridView());
     else if (A.tab === 'players') fill(contentEl, playersView());
+    else if (A.tab === 'orders') fill(contentEl,winnerRegistry(true));
+    else if (A.tab === 'games') fill(contentEl,gameHistory(),bokPlayAdminPanel());
     else if (A.tab === 'winner') fill(contentEl, winnerRegistry(), winnerView());
     else if (A.tab === 'gifts') fill(contentEl, giftsView());
     else if (A.tab === 'deposits') fill(contentEl, depositsView());
@@ -1453,9 +1455,9 @@
     const word=days%100>=11&&days%100<=14?'дней':days%10===1?'день':[2,3,4].includes(days%10)?'дня':'дней';
     return badge(days+' '+word,...(days<=3?['#fff0c4','#775000']:['#e3f4f1','#145c58']));
   }
-  function winnerRegistry(){
+  function winnerRegistry(shop=false){
     const root=h('section',{class:'card',style:{minWidth:'0',overflowWrap:'anywhere'}});
-    const title=h('h2',null,'Победители и заказы');
+    const title=h('h2',null,shop?'Заказы мастерской':'Победители и обмены');
     const btn=(text,onclick,primary=false)=>h('button',{type:'button',class:'btn btn-block '+(primary?'btn-primary':'btn-soft'),onclick},text);
     const field=(title,input)=>h('label',{class:'field',style:{display:'block',minWidth:'0'}},title,input);
     const choice=(name,items)=>h('select',{class:'select','aria-label':name,onchange:draw,style:{width:'100%'}},
@@ -1463,10 +1465,26 @@
     const date=v=>v?v.split('-').reverse().join('.'):'не назначена';
     const list=h('div',{style:{maxHeight:'55vh',overflowY:'auto',overscrollBehavior:'contain',padding:'4px'}});
     const count=h('p',{class:'hint','aria-live':'polite'});
-    const search=h('input',{class:'input',type:'search',placeholder:'Имя, эфир или конфигурация','aria-label':'Поиск победителей',oninput:draw});
+    const search=h('input',{class:'input',type:'search',placeholder:shop?'Имя, заказ или модель':'Имя, эфир или конфигурация','aria-label':'Поиск победителей',oninput:draw});
     const visibility=choice('Видимость',['Открытые','Скрытые','Все записи']);
     const sort=choice('Сортировка',['Сначала новые','Сначала старые','Ближайшая отгрузка','По имени','По номеру эфира','По этапу']);
     const kind=choice('Вид заказа',['Все заказы','ПОБЕДА','ОБМЕН']);
+    const today=()=>new Date(nowMs()+10800000).toISOString().slice(0,10);
+    const payments=choice('Оплата',['Все','Не оплачено','Оплачено','Не требуется','Не указано']);
+    const payment=w=>w.paidOn?2:Number(w.due)>0?1:w.due==='0'?3:4;
+    function createOrder(){
+      const lookup=adminPlayerLookup(),name=h('input',{class:'input',maxlength:180,placeholder:'Имя заказчика'});
+      const proceed=btn('К оформлению',async()=>{
+        if(lookup.input.value.trim()&&name.value.trim())return toast('Выберите один способ указать клиента','bad');
+        const p=lookup.input.value.trim()?await lookup.get():null;
+        if(!p&&!name.value.trim())return toast('Выберите клиента или введите имя','bad');
+        edit({create:true,id:'shop:'+crypto.randomUUID(),rev:0,key:p?String(p.key):'',name:p?p.name:name.value.trim(),
+          kind:'ЗАКАЗ',event:'',won:today(),ship:'',notes:'',status:'Новый заказ',parcel:[],hidden:false});
+      },true);
+      openModal([h('h3',null,'Новый заказ мастерской'),h('b',null,'Участник с личным кабинетом'),lookup.container,
+        h('p',{class:'hint'},'Проверьте выбранный профиль. Клиент увидит заказ и сможет заполнить доставку.'),
+        field('Или заказ без привязки к VK',name),proceed]);
+    }
     let models;
     function catalog(){
       const box=h('details',{style:{margin:'12px 0'}}),rows=h('div',{style:{maxHeight:'42vh',overflowY:'auto'}});
@@ -1498,8 +1516,8 @@
     let items=[],stages=[],filter,available={};
     function draw(){
       const term=norm(search.value.trim().replace(/^№/,''));
-      const rows=items.filter(w=>(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
-        (!filter.selectedIndex||w.status===filter.value)&&norm([w.kind,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
+      const rows=items.filter(w=>(!payments.selectedIndex||payment(w)===payments.selectedIndex)&&(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
+        (!filter.selectedIndex||w.status===filter.value)&&norm([w.id,w.kind,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
       rows.sort((a,b)=>{
         const recent=b.won.localeCompare(a.won)||b.event.localeCompare(a.event,'ru',{numeric:true});
         switch(sort.selectedIndex){
@@ -1512,8 +1530,8 @@
         }
       });
       count.textContent='Показано '+rows.length+' из '+items.length+' · скрыто '+items.filter(w=>w.hidden).length;
-      const grid='50px 1.3fr 1fr 1.1fr 82px 1fr 1fr 94px 1.15fr 102px';
-      const labels=['Эфир','Участник','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки'];
+      const grid='50px 1.3fr 1fr 1.1fr 82px 1fr 1fr 94px 1.15fr 102px 125px';
+      const labels=[shop?'Заказ':'Эфир',shop?'Клиент':'Участник','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки','Оплата'];
       const cell=(v,i)=>h('span',{class:'wrCell',title:v||'—',style:i===8?{
         color:({'Готов к отгрузке':'#70470a','Отправлен':'#174c8d','Получен':'#105932'})[v]||'#52466f',
         background:({'Готов к отгрузке':'#fff0c4','Отправлен':'#dfeeff','Получен':'#d6f5e1'})[v]||'#f1edf9',
@@ -1532,19 +1550,44 @@
         @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2),.wrCell:nth-child(9){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
       `),rows.length?[h('div',{class:'wrLine wrHead'},labels.map(x=>h('span',null,x))),
         rows.map(w=>h('button',{type:'button',class:'wrLine',onclick:()=>edit(w),'aria-label':'Изменить карточку '+w.name+' №'+w.event},
-          [w.event?'№'+w.event:'—',(w.kind==='ОБМЕН'?'🟣 ОБМЕН · ':'')+w.name+(w.hidden?' · скрыт':''),w.model,w.mods,w.cost?Number(w.cost).toLocaleString('ru-RU')+' ₽':'',w.options,
+          [shop?w.id.slice(-6):w.event?'№'+w.event:'—',(w.kind==='ОБМЕН'?'🟣 ОБМЕН · ':'')+w.name+(w.hidden?' · скрыт':''),w.model,w.mods,w.cost?Number(w.cost).toLocaleString('ru-RU')+' ₽':'',w.options,
            giftText(w)||((available[w.key]||[]).length?'К выбору: '+available[w.key].length:''),
-           date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.status].map(cell),deadline(w)))]:
+           date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.status].map(cell),deadline(w),
+          h('span',{style:{fontWeight:600,color:w.paidOn?'#126442':Number(w.due)>0?'#ab3218':'#63594f'}},
+            h('small',{class:'wrLabel'},shop?'Оплата':'Доплата'),
+            Number(w.due)>0?Number(w.due).toLocaleString('ru-RU')+' ₽':'',
+            h('div',null,w.paidOn?'✓ Оплачено '+date(w.paidOn):Number(w.due)>0?'Не оплачено':w.due==='0'?'Не требуется':'Не указано'))))]:
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
     }
     function edit(w){
       const input=(key,n,placeholder)=>h('input',{class:'input',type:'text',value:w[key]||'',maxlength:n,placeholder});
       const model=input('model',120,'Например, Полина'),cost=input('cost',9,'В рублях');
       cost.setAttribute('inputmode','numeric');
+      const amount=input('due',9,'Сумма в рублях');
+      amount.setAttribute('inputmode','numeric');
+      const paid=h('select',{class:'select','aria-label':'Статус оплаты'},h('option',{value:'no'},'Не оплачено'),h('option',{value:'yes'},'Оплачено'));
+      paid.value=w.paidOn?'yes':'no';
+      const paidOn=h('input',{class:'input',type:'date',max:today(),value:w.paidOn||'','aria-label':'Дата оплаты'});
+      const paymentBox=h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(150px,1fr))',gap:'8px'}},
+        field('Статус оплаты',paid),field('Дата оплаты',paidOn));
+      function syncPayment(){
+        paymentBox.style.display=Number(amount.value)>0?'grid':'none';
+        paidOn.disabled=paid.value!=='yes';
+        if(paidOn.disabled)paidOn.value='';
+        if(!paidOn.disabled&&!paidOn.value)paidOn.value=today();
+      }
+      function calculate(){
+        if(!cost.value.trim()||!/^\d{1,9}$/.test(cost.value.trim()))return;
+        amount.value=String(Math.max(0,Number(cost.value)-(Number(w.discount)||0)));syncPayment();
+      }
+      const canCalculate=shop||w.kind==='ОБМЕН'&&w.discount!=null;
+      if(canCalculate&&!amount.value)calculate();
+      amount.addEventListener('input',syncPayment);paid.addEventListener('change',syncPayment);
+      cost.addEventListener('input',()=>{if(canCalculate&&paid.value!=='yes')calculate();});syncPayment();
       const recipient=input('recipient',180,'ФИО получателя');
       const pick=h('select',{class:'select','aria-label':'Модель тела',style:{width:'100%'},onchange:()=>{
         const row=models.items[pick.selectedIndex-1];
-        if(row){model.value=row[0];cost.value=String(row[1]);pick.selectedIndex=0;}
+        if(row){model.value=row[0];cost.value=String(row[1]);if(canCalculate&&paid.value!=='yes')calculate();pick.selectedIndex=0;}
       }},h('option',null,'Выберите модель и цену'),models.items.map(([n,p])=>h('option',null,n+' · '+p.toLocaleString('ru-RU')+' ₽')));
       const options=input('options',800,'Дополнительные детали');
       const variants=['Удлинённые голени','Пухлые голени','Грудь №1','Грудь №2','Грудь №3','Шарнирная стопа','Обычная стопа','Пирожок 18+','Шарнирное бедро','Поворотное бедро','Цельное бедро','Набор для самостоятельной сборки'];
@@ -1563,7 +1606,7 @@
         boxes.map(({name,box})=>h('label',{style:{display:'flex',gap:'10px',padding:'9px 12px',alignItems:'center',cursor:'pointer'}},box,name)));
       const originalSelection=chosenMods().join(', '),originalExtra=extra.value;
       const contact=/^[1-9]\d{0,14}$/.test(w.vkId)?h('a',{class:'btn btn-soft btn-block',target:'_blank',rel:'noopener noreferrer',
-        href:'https://vk.ru/gim227093583/convo/'+w.vkId+'?entrypoint=list_all'},'Связаться с победителем в ВК'):h('p',{class:'hint'},'Для связи проверьте привязку VK ID участника.');
+        href:'https://vk.ru/gim227093583/convo/'+w.vkId+'?entrypoint=list_all'},shop?'Связаться с клиентом в ВК':'Связаться с победителем в ВК'):h('p',{class:'hint'},'Для связи проверьте привязку VK ID участника.');
       const address=input('address',500,'Город, улица, дом'),pvz=input('pvz',250,'Служба доставки и код ПВЗ'),phone=input('phone',48,'+7');
       phone.setAttribute('type','tel');
       const copyField=(label,el)=>h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'end',gap:'6px',marginBottom:'8px'}},
@@ -1591,7 +1634,12 @@
         if(!/^\d{0,9}$/.test(cost.value.trim())){error.textContent='Укажите стоимость целым числом в рублях.';return;}
         const mods=originalSelection===chosenMods().join(', ')&&extra.value===originalExtra?(w.mods||''):chosenMods().concat(extra.value.trim()||[]).join(', ');
         if(mods.length>600){error.textContent='Сократите модификации до 600 символов.';return;}
-        const changes={id:w.id,rev:w.rev,recipient:recipient.value.trim(),address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
+        const due=amount.value.trim(),paymentDate=Number(due)>0&&paid.value==='yes'?paidOn.value:'';
+        if(!/^\d{0,9}$/.test(due)||Number(due)>0&&paid.value==='yes'&&(!paymentDate||paymentDate>today())){
+          error.textContent='Проверьте сумму и дату оплаты.';return;
+        }
+        const changes={id:w.id,rev:w.rev,due:due?String(Number(due)):'',paidOn:paymentDate,
+          ...(w.create?{create:true,key:w.key,name:w.name}:{}),recipient:recipient.value.trim(),address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
         save.disabled=true;
         try{
           const r=await act('adminWinnerSave',changes);
@@ -1600,7 +1648,7 @@
           Object.assign(w,changes,{rev:r.rev,notes:r.notes,parcel:r.parcel});
           available[w.key]=gifts.filter(x=>!changes.giftIds.includes(x.g.id)&&!(w.parcel||[]).some(y=>y.id===x.g.id)).map(x=>x.g);
           if(save.isConnected)closeModal();
-          draw();toast('Карточка сохранена');if(released)await load();
+          draw();toast('Карточка сохранена');if(released||w.create)await load();
         }finally{save.disabled=false;}
       },true);
       const due=h('p',{'aria-live':'polite'});
@@ -1611,9 +1659,12 @@
       };
       status.addEventListener('change',updateDue);ship.addEventListener('input',updateDue);updateDue();
       openModal([h('h3',null,w.name+(w.event?' · эфир №'+w.event:'')),w.kind==='ОБМЕН'?h('p',null,'ОБМЕН · '+w.tickets+' номерков'+(w.discount!=null?' · скидка '+w.discount+' ₽':'')):null,contact,field('Этап',status),
-        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела',pick),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела',pick),
         h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}},field('Тип тела',model),field('Стоимость, ₽',cost)),
-        menu,extra,field('Опции',options),h('h4',null,'Доставка'),
+        field(shop?'Сумма к оплате, ₽':'Доплата, ₽',amount),
+        canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
+        h('p',{class:'hint'},'Укажите 0, если оплата не требуется. Пустое поле означает, что сумма пока неизвестна.'),
+        paymentBox,menu,extra,field('Опции',options),h('h4',null,'Доставка'),
         copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('ПВЗ',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
         h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
@@ -1623,10 +1674,10 @@
       const r=await act('adminWinnerList');
       if(!r){fill(root,title,btn('Повторить загрузку',load));return;}
       if(!r.available){fill(root,title,h('p',null,'Обновите сервер до версии 6.7.76'),btn('Обновить',load));return;}
-      models=r.models||{rev:0,items:[]};available=r.available;items=r.items;stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
-      fill(root,title,h('p',{class:'hint'},'Нажмите на строку для редактирования. Даты — выигрыш или обмен → план отгрузки. Сроки по Москве.'),
+      models=r.models||{rev:0,items:[]};available=r.available;items=r.items.filter(w=>(w.kind==='ЗАКАЗ')===shop);stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
+      fill(root,title,shop?btn('+ Новый заказ',createOrder,true):null,h('p',{class:'hint'},shop?'Нажмите на заказ для редактирования. Даты заказа и отправки указаны по Москве.':'Нажмите на строку для редактирования. Даты — выигрыш или обмен → план отгрузки. Сроки по Москве.'),
         search,h('div',{style:{display:'grid',gap:'8px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))'}},
-        field('Вид заказа',kind),field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),catalog(),count,list,btn('Обновить список',load));
+        shop?null:field('Вид заказа',kind),field('Оплата',payments),field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),catalog(),count,list,btn('Обновить список',load));
       draw();
     }
     let day=Math.floor((nowMs()+10800000)/86400000);
@@ -2262,6 +2313,30 @@
     return panel;
   }
 
+  function gameHistory(){
+    const root=h('section',{class:'card'}),list=h('div',{style:{maxHeight:'60vh',overflowY:'auto'}});
+    const games=h('select',{class:'select','aria-label':'Игра',onchange:draw},['Все игры','Жемчужный бабл','Арканоид','Мастерская поз'].map(x=>h('option',{value:x},x)));
+    const query=h('input',{class:'input',placeholder:'Поиск по имени',oninput:draw});
+    const status=h('p',{class:'hint'}),totals=h('p');
+    let items=[];
+    function draw(){
+      const rows=items.filter(x=>(!games.selectedIndex||x.game===games.value)&&norm(x.name).includes(norm(query.value.trim())));
+      totals.textContent='Побед — '+rows.length+' · начислено вращений — '+rows.filter(x=>x.prize).length;
+      fill(list,rows.length?rows.map(x=>h('div',{style:{padding:'12px 0',borderTop:'1px solid #e6ddd3'}},
+        h('b',null,x.name+' · '+x.score.toLocaleString('ru-RU')+' очков'),
+        h('div',null,x.game+' · '+(x.game==='Мастерская поз'?'день ':'неделя с ')+Nomerok.giftDate(x.period)),
+        h('strong',{style:{color:x.prize?'#116745':'#a63819'}},x.prize?'✓ +1 вращение'+(x.at?' · '+new Date(x.at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):''):x.state))):'Нет записей');
+    }
+    async function load(){
+      status.textContent='Сверяем результаты с журналом вращений…';
+      const r=await act('adminGameHistory');
+      if(!r){status.textContent='Не удалось загрузить журнал';return;}
+      items=r.items;status.textContent=r.timer?'Автоматическое начисление · время московское':'Таймер не обнаружен. Проверьте запуск в Apps Script.';draw();
+    }
+    fill(root,h('h2',null,'Победители игр и призы'),status,games,query,totals,list,h('button',{class:'btn btn-soft btn-block',onclick:load},'Обновить журнал'));
+    load();return root;
+  }
+
   function bokPlayAdminPanel(){
     const host=h('div',{class:'bok-play-admin-body'});
     let active=false;
@@ -2281,37 +2356,16 @@
           }},'📁 Создать таблицу BOK PLAY'));
         return;
       }
-      const winner=info.winner;
       fill(host,
-        h('p',{class:'hint'},'Игра бесплатная. Каждая партия проверяется сервером. За прошедшую неделю можно выдать ровно одно бесплатное вращение победительнице.'),
+        h('p',{class:'hint'},'Первое место в каждой игре приносит одно вращение автоматически. Мастерская поз — ежедневно, Бабл и Арканоид — еженедельно.'),
         h('a',{href:info.url,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть таблицу BOK PLAY'),
         h('a',{href:'play.html',target:'_blank',rel:'noopener noreferrer'},'🎮 Игровой клуб BOK PLAY'),
-        h('div',{class:'bok-play-admin-winner'},
-          h('strong',null,'🏆 Итоги недели '+info.previousWeek),
-          h('p',null,winner?winner.name+' · '+Number(winner.score).toLocaleString('ru-RU')+' очков':
-            'Пока нет завершённых рейтинговых партий'),
-          info.pendingSessions>0?h('p',{class:'msg'},'⏳ Ожидается завершение '+info.pendingSessions+
-            ' игровых партий прошлой недели. Итоги нельзя фиксировать раньше времени.'):null,
-          h('p',{class:'hint'},info.awarded?'✅ Результат зафиксирован · награда уже выдана':
-            info.fixed?'🔒 Итоги недели зафиксированы · вращение ожидает подтверждения':
-            '⏳ Итоги ещё не зафиксированы'),
-          winner&&!info.fixed&&!info.pendingSessions?h('button',{class:'btn btn-soft btn-block',onclick:async()=>{
-            if(!confirm('Зафиксировать победителя недели '+info.previousWeek+
-             ' — '+winner.name+' ('+Number(winner.score).toLocaleString('ru-RU')+' очков)? После фиксации лидер не изменится.'))return;
-            const r=await act('adminBubbleFixWeek',{week:info.previousWeek});
-            if(r){toast('🏆 Чемпионка прошлой недели зафиксирована');load();}
-          }},'🔒 Зафиксировать победителя недели'):null,
-          winner&&info.fixed&&!info.awarded?h('button',{class:'btn btn-primary btn-block',onclick:async()=>{
-            if(!confirm('Начислить одно бесплатное вращение за победу на неделе '+info.previousWeek+
-              ' участнице '+winner.name+'? Отменить эту операцию автоматически нельзя.'))return;
-            const r=await act('adminBubbleAward',{week:info.previousWeek});
-            if(r){toast('Чемпионке начислено 1 вращение барабана');load();}
-          }},'🎡 Начислить чемпионке 1 вращение'):null),
-        h('h4',null,'Лучшие игроки прошедшей недели'),
+        info.pendingSessions?h('p',null,'Ожидаем завершения партий бабла — '+info.pendingSessions):null,
+        h('h4',null,'Жемчужный бабл · прошедшая неделя'),
         ...(info.leaders||[]).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
           h('b',null,(i+1)+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков'))),
         h('h4',null,'⚡ Кристальный Арканоид · отдельная лига'),
-        h('p',{class:'hint'},'Недельные результаты арканоида ведутся отдельно. Автоматических призов и вращений в этой игре нет.'),
+        h('p',{class:'hint'},'Недельные результаты арканоида ведутся отдельно. Победитель получает одно вращение.'),
         ark?.ok?h('p',{class:'hint'},'Неделя с '+(ark.week||'—')+
           ' · '+(ark.leaders?.length||0)+' участниц с результатом'):h('p',{class:'msg'},'Сервер арканоида пока не опубликован. После развёртывания GAS рейтинг появится здесь.'),
         ...(ark?.leaders||[]).slice(0,20).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
