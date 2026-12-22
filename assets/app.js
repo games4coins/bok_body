@@ -443,19 +443,26 @@
     const data=await api.post('vkBodyCatalog',{vkAccessToken});
     if(!data.ok||!data.enabled)return toast(data.error?.message||'Проверьте баланс и заморозку','bad');
     const models=data.models.items.filter(([name])=>name!=='3D печать');
+    const svc='Услуги мастерской';
+    if(data.pricing.groups.some(g=>g.service))models.unshift([svc,0]);
     const rub=v=>v.toLocaleString('ru-RU')+' ₽';
-    const tickets=h('input',{type:'number',class:'input',min:data.min,max:data.balance,value:String(data.balance),oninput:update});
+    const tickets=h('input',{type:'number',class:'input',min:data.min,max:data.balance,value:String(data.balance),oninput:()=>{manual=true;update();}});
     const pick=h('select',{class:'select',style:{width:'100%'},onchange:update},
-      h('option',null,'Выберите тело'),models.map(([name,price])=>h('option',null,name+' · '+rub(price))));
+      h('option',null,'Выберите тело или услуги'),models.map(([name,price])=>h('option',null,name===svc?name:name+' · '+rub(price))));
     const parts=window.BokParts(data.pricing,null,update);
     const detail=h('textarea',{class:'input',rows:3,maxlength:500,placeholder:'Молд, размер стоп, пожелания',style:{height:'auto'}});
     const total=h('div',{'aria-live':'polite',style:{background:'#fff4e8',padding:'10px',borderRadius:'10px',position:'sticky',bottom:'0',zIndex:2}});
     const submit=h('button',{class:'btn btn-primary btn-block',type:'button',onclick:send},'Подтвердить обмен');
     const request=crypto.randomUUID();
-    let busy=false;
+    let busy=false,manual=false,last=false;
     function update(){
-      const item=models[pick.selectedIndex-1],n=Number(tickets.value),discount=Math.round(n*data.rate),o=parts.read(),quote=(item?.[1]||0)+o.sum;
-      const issue=!item?'Выберите модель':!o.valid?'Количество от 0 до 99':!Number.isInteger(n)||n<data.min||n>data.balance?'Выберите от '+data.min+' до '+data.balance+' номерков':discount>quote?'Уменьшите число номерков. Скидка превышает стоимость.':'';
+      const item=models[pick.selectedIndex-1],only=item?.[0]===svc,min=only?1:data.min;
+      if(last!==only){parts.services(only);manual=false;last=only;tickets.value=String(data.balance);}
+      const o=parts.read(),quote=(item?.[1]||0)+o.sum;
+      tickets.min=min;
+      if(only&&!manual)tickets.value=String(Math.max(1,Math.min(data.balance,Math.floor(quote/data.rate))));
+      const n=Number(tickets.value),discount=Math.round(n*data.rate);
+      const issue=!item?'Выберите тело или услуги':!o.valid?'Проверьте количество и единицы измерения':only&&!quote?'Укажите количество услуг':only&&quote<data.rate?'Цена меньше скидки за один номерок. Добавьте услуги.':!Number.isInteger(n)||n<min||n>data.balance?'Выберите от '+min+' до '+data.balance+' номерков':discount>quote?'Уменьшите число номерков. Скидка превышает стоимость.':'';
       submit.disabled=!!issue||busy;
       fill(total,issue||[h('div',null,'Цена '+rub(quote)+' · скидка '+rub(discount)),h('strong',null,'Предварительная доплата '+(o.config.custom?'от ':'')+rub(quote-discount))]);
       if(!issue)return {request,tickets:n,rate:data.rate,balance:data.balance,model:item[0],config:o.config,quote,detail:detail.value.trim(),vkAccessToken};
@@ -471,8 +478,8 @@
       }catch(_){toast('Проверьте мои заказы перед повтором','bad');}
       finally{busy=false;update();}
     }
-    openModal([h('h3',null,'Обмен на тело'),h('label',{class:'field'},'Списать номерков · доступно '+data.balance+' по '+rub(data.rate),tickets),
-      pick,h('p',{class:'hint'},'Выбирайте только изменения штатной комплектации. Цену и состав подтвердит мастерская.'),parts.groups,detail,total,submit]);update();
+    openModal([h('h3',null,'Обмен на тело или услуги'),h('label',{class:'field'},'Списать номерков · доступно '+data.balance+' по '+rub(data.rate),tickets),
+      pick,h('p',{class:'hint'},'Для заказа без тела выберите «Услуги мастерской». Укажите количество, вес в граммах или часы. Проверьте число номерков перед обменом.'),parts.groups,detail,total,submit]);update();
   }
   function myOrdersPanel(token){
     const active=()=>window.BokVK?.token?.()===token;
@@ -481,6 +488,7 @@
     const list=h('div');
     const toggle=h('button',{class:'btn btn-soft btn-block',type:'button',onclick:load},'📦 Мои победы, заказы и обмены');
     function card(w){
+      if(w.refunded)return h('p',null,date(w.won)+' · '+w.status+(w.refundPending?'':' · На баланс возвращено '+w.refunded+' ном.'));
       const closed=['Отправлен','Получен'].includes(w.status);
       const note=h('p',{role:'status',class:'hint'});
       const inputs={};
@@ -1876,7 +1884,7 @@
         p.frozen?h('p',{class:'msg bok-cab-freeze-note'},left===null?
           '❄ Бессрочная заморозка по старым правилам':
           '❄ До автоматической разморозки осталось '+left+' дн.'):null,
-        verified&&exchangeMin>0&&exchangeBalance>=exchangeMin&&!privatePlayer.frozen?h('button',{class:'btn btn-primary btn-block',type:'button',onclick:bodyExchange},'Обменять баланс на тело'):null,
+        verified&&exchangeMin>0&&exchangeBalance>=exchangeMin&&!privatePlayer.frozen?h('button',{class:'btn btn-primary btn-block',type:'button',onclick:bodyExchange},'Обменять баланс на тело или услуги'):null,
         verified?bonusBox:null,
         (authenticated&&freezeUI&&exchangeUI)?
           h('div',{class:'bok-cab-actions-row'},freezeUI,exchangeUI):
