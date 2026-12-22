@@ -437,6 +437,43 @@
       q.affordable?pay:h('p',{class:'msg'},'Не хватает '+depositMoney(q.amount-q.balance)+'. Доступен обычный способ оплаты.'),
       feedback);
   }
+  async function bodyExchange(){
+    const vkAccessToken=await window.BokVK.ensureToken();
+    if(!vkAccessToken)return toast('Повторите вход через VK ID','bad');
+    const data=await api.post('vkBodyCatalog',{vkAccessToken});
+    if(!data.ok||!data.enabled)return toast(data.error?.message||'Проверьте баланс и заморозку','bad');
+    const models=data.models.items.filter(([name])=>name!=='3D печать');
+    const rub=v=>v.toLocaleString('ru-RU')+' ₽';
+    const tickets=h('input',{type:'number',class:'input',min:data.min,max:data.balance,value:String(data.balance),oninput:update});
+    const pick=h('select',{class:'select',style:{width:'100%'},onchange:update},
+      h('option',null,'Выберите тело'),models.map(([name,price])=>h('option',null,name+' · '+rub(price))));
+    const parts=window.BokParts(data.pricing,null,update);
+    const detail=h('textarea',{class:'input',rows:3,maxlength:500,placeholder:'Молд, размер стоп, пожелания',style:{height:'auto'}});
+    const total=h('div',{'aria-live':'polite',style:{background:'#fff4e8',padding:'10px',borderRadius:'10px',position:'sticky',bottom:'0',zIndex:2}});
+    const submit=h('button',{class:'btn btn-primary btn-block',type:'button',onclick:send},'Подтвердить обмен');
+    const request=crypto.randomUUID();
+    let busy=false;
+    function update(){
+      const item=models[pick.selectedIndex-1],n=Number(tickets.value),discount=Math.round(n*data.rate),o=parts.read(),quote=(item?.[1]||0)+o.sum;
+      const issue=!item?'Выберите модель':!o.valid?'Количество от 0 до 99':!Number.isInteger(n)||n<data.min||n>data.balance?'Выберите от '+data.min+' до '+data.balance+' номерков':discount>quote?'Уменьшите число номерков. Скидка превышает стоимость.':'';
+      submit.disabled=!!issue||busy;
+      fill(total,issue||[h('div',null,'Цена '+rub(quote)+' · скидка '+rub(discount)),h('strong',null,'Предварительная доплата '+(o.config.custom?'от ':'')+rub(quote-discount))]);
+      if(!issue)return {request,tickets:n,rate:data.rate,balance:data.balance,model:item[0],config:o.config,quote,detail:detail.value.trim(),vkAccessToken};
+    }
+    async function send(){
+      if(busy)return;
+      const b=update();if(!b||!confirm('Обменять '+b.tickets+' номерков на скидку '+rub(Math.round(b.tickets*b.rate))+'?\n'+b.model+' · '+total.textContent+'\nНомерки спишутся сразу. Итог утвердит мастерская.'))return;
+      busy=true;submit.disabled=true;
+      try{
+        const r=await api.post('vkBodyExchange',b);
+        if(!r.ok)return toast(r.error?.message||'Проверьте заказы перед повтором','bad',8000);
+        api.invalidateBalances();api.clearPrivateCabinet?.();closeModal();openCabinet();toast('Обмен оформлен. Заказ на согласовании.',null,6000);
+      }catch(_){toast('Проверьте мои заказы перед повтором','bad');}
+      finally{busy=false;update();}
+    }
+    openModal([h('h3',null,'Обмен на тело'),h('label',{class:'field'},'Списать номерков · доступно '+data.balance+' по '+rub(data.rate),tickets),
+      pick,h('p',{class:'hint'},'Выбирайте только изменения штатной комплектации. Цену и состав подтвердит мастерская.'),parts.groups,detail,total,submit]);update();
+  }
   function myOrdersPanel(token){
     const active=()=>window.BokVK?.token?.()===token;
     const date=v=>v?v.split('-').reverse().join('.'):'уточняется';
@@ -472,14 +509,14 @@
       }},'Сохранить доставку');
       return h('details',{style:{borderTop:'1px solid #dfd6ce',padding:'12px 0',overflowWrap:'anywhere'}},
         h('summary',{style:{cursor:'pointer'}},h('strong',null,w.kind+(w.event?' · эфир №'+w.event:'')+' · '+date(w.won)),
-          h('div',null,(w.model||'Модель уточняется')+' · '+w.status),
+          h('div',null,w.pending?'На согласовании':(w.model||'Модель уточняется')+' · '+w.status),w.kind==='ОБМЕН'?h('div',null,w.tickets+' номерков · '+(w.discount!=null?rub(w.discount):'скидка уточняется')):null,
           h('b',null,'План отправки · '+date(w.ship))),
-        w.kind==='ОБМЕН'?h('p',null,'Списано номерков · '+w.tickets+(w.discount!=null?' · Скидка '+rub(w.discount):'')):null,
+        w.pending?h('p',{class:'hint'},'После утверждения здесь появятся комплектация и стоимость.'):null,!w.pending?[w.kind==='ОБМЕН'?h('p',null,'Списано номерков · '+w.tickets+(w.discount!=null?' · Скидка '+rub(w.discount):'')):null,
         h('p',null,'Стоимость · '+(w.cost!==''&&w.cost!=null?rub(w.cost):'уточняется')),
         w.due!==''&&w.due!=null?h('p',{style:{fontWeight:700,color:w.paidOn?'#126442':'#8c4515'}},
           (w.kind==='ЗАКАЗ'?'Оплата':'Доплата')+' · '+(Number(w.due)?rub(w.due)+(w.paidOn?' · Оплачено '+date(w.paidOn):' · Не оплачено'):'не требуется')):null,
         h('div',null,'Модификации · '+(w.mods||'—')),h('div',null,'Опции · '+(w.options||'—')),
-        h('div',null,'Подарки в посылке · '+(w.gifts.join(', ')||'—')),
+        h('div',null,'Подарки в посылке · '+(w.gifts.join(', ')||'—'))]:null,
         h('h4',null,'Доставка'),fields,closed?h('p',{class:'hint'},'После отправки данные доступны только для просмотра.'): [note,save]);
     }
     async function load(){
@@ -835,7 +872,7 @@
         h('a',{class:'bok-cab-account-action bok-cab-exchange-action',href:exchangeUrl,target:'_blank',rel:'noopener noreferrer'},
           h('span',{class:'bok-cab-account-symbol','aria-hidden':'true'},'🎟️'),
           h('span',{class:'bok-cab-account-label'},
-            h('strong',null,'Обменять накопления'),
+            h('strong',null,'Обсудить обмен в ВК'),
             h('small',null,'Скидка за накопленные номерки')),
           h('span',{class:'bok-cab-account-chevron','aria-hidden':'true'},'↗')):null;
       // BOK 6.7.16: Xbox-style progress cards. Never guess missing historic
@@ -1839,6 +1876,7 @@
         p.frozen?h('p',{class:'msg bok-cab-freeze-note'},left===null?
           '❄ Бессрочная заморозка по старым правилам':
           '❄ До автоматической разморозки осталось '+left+' дн.'):null,
+        verified&&exchangeMin>0&&exchangeBalance>=exchangeMin&&!privatePlayer.frozen?h('button',{class:'btn btn-primary btn-block',type:'button',onclick:bodyExchange},'Обменять баланс на тело'):null,
         verified?bonusBox:null,
         (authenticated&&freezeUI&&exchangeUI)?
           h('div',{class:'bok-cab-actions-row'},freezeUI,exchangeUI):

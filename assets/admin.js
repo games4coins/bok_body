@@ -47,7 +47,7 @@
     // It is especially disruptive on iPhone: the caret jumps and the keyboard
     // dismisses. The next poll after editing ends refreshes the screen.
     if (!adminInputInProgress() && A.tab !== 'settings' && A.tab !== 'players' &&
-        A.tab !== 'winner' && A.tab !== 'orders' && A.tab !== 'games' && A.tab !== 'gifts' &&
+        A.tab !== 'winner' && A.tab !== 'workload' && A.tab !== 'congrats' && A.tab !== 'orders' && A.tab !== 'games' && A.tab !== 'gifts' &&
         A.tab !== 'deposits' && A.tab !== 'achievements') renderTab();
     const n = st.bookings.filter((b) => NEEDS_CHECK.indexOf(b.status) >= 0).length;
     document.title = (n ? '(' + n + ') ' : '') + 'Номерок — админка';
@@ -177,7 +177,7 @@
     fill(topEl,
       h('a', { class: 'tab', href: 'index.html', title: 'Страница бронирования для участников' }, '← К бронированию'),
       h('span', { class: 'brand' }, 'Эфир №' + st.event.number),
-      h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', '🎉 Победители и обмены'), tab('orders','📦 Заказы'), tab('games','🏅 Игры'), tab('settings', 'Настройки')),
+      h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', 'Реестр'), tab('orders','📦 Заказы'), tab('workload','Загрузка'), tab('congrats','🎉 Поздравление'), tab('games','🏅 Игры'), tab('settings', 'Настройки')),
       h('span', { class: 'grow' }),
       h('button', { class: 'tab', title: 'Заморозить / возобновить бронирование', onclick: () => setPause(!st.paused) }, st.paused ? '▶ Возобновить' : '⏸ Перерыв'),
       h('button', { class: 'tab', title: 'Звуковой сигнал', onclick: toggleSound }, A.sound ? '🔔 Звук' : '🔕 Звук'),
@@ -230,7 +230,8 @@
     else if (A.tab === 'players') fill(contentEl, playersView());
     else if (A.tab === 'orders') fill(contentEl,winnerRegistry(true));
     else if (A.tab === 'games') fill(contentEl,gameHistory(),bokPlayAdminPanel());
-    else if (A.tab === 'winner') fill(contentEl, winnerRegistry(), winnerView());
+    else if (A.tab === 'winner'||A.tab==='workload') fill(contentEl, winnerRegistry());
+    else if (A.tab==='congrats') fill(contentEl,winnerView());
     else if (A.tab === 'gifts') fill(contentEl, giftsView());
     else if (A.tab === 'deposits') fill(contentEl, depositsView());
     else if (A.tab === 'achievements') achievementsView().catch(e=>{
@@ -1457,7 +1458,7 @@
   }
   function winnerRegistry(shop=false){
     const root=h('section',{class:'card',style:{minWidth:'0',overflowWrap:'anywhere'}});
-    const title=h('h2',null,shop?'Заказы мастерской':'Победители и обмены');
+    const title=h('h2',null,shop?'Заказы мастерской':A.tab==='workload'?'Загрузка мастерской':'Реестр · выигрыши, обмены и заказы');
     const btn=(text,onclick,primary=false)=>h('button',{type:'button',class:'btn btn-block '+(primary?'btn-primary':'btn-soft'),onclick},text);
     const field=(title,input)=>h('label',{class:'field',style:{display:'block',minWidth:'0'}},title,input);
     const choice=(name,items)=>h('select',{class:'select','aria-label':name,onchange:draw,style:{width:'100%'}},
@@ -1468,20 +1469,83 @@
     const search=h('input',{class:'input',type:'search',placeholder:shop?'Имя, заказ или модель':'Имя, эфир или конфигурация','aria-label':'Поиск победителей',oninput:draw});
     const visibility=choice('Видимость',['Открытые','Скрытые','Все записи']);
     const sort=choice('Сортировка',['Сначала новые','Сначала старые','Ближайшая отгрузка','По имени','По номеру эфира','По этапу']);
-    const kind=choice('Вид заказа',['Все заказы','ПОБЕДА','ОБМЕН']);
+    const kind=choice('Вид заказа',['Показать все','ПОБЕДА','ОБМЕН','ЗАКАЗ']);
     const today=()=>new Date(nowMs()+10800000).toISOString().slice(0,10);
     const payments=choice('Оплата',['Все','Не оплачено','Оплачено','Не требуется','Не указано']);
     const payment=w=>w.paidOn?2:Number(w.due)>0?1:w.due==='0'?3:4;
-    function createOrder(){
+    let pricing,people,deadlineFilter,all=[],lastStage=0;
+    const overview=h('details',{open:A.tab==='workload',style:{margin:'6px 0'}});
+    const money=n=>Number(n).toLocaleString('ru-RU')+' ₽';
+    const short=v=>String(v||'').replace(/Дополнительные /gi,'+').replace(/ в цвет тела/g,'').replace(/Анатомический модуль живота[^;]*/g,'Живот 18+').replace(/Адаптация шеи и шарнира под голову/g,'Шея').replace(/Замена стоп · /g,'').replace(/Верх бёдер · пара · Замена на /g,'Бедро ').replace(/Удлинить голени на 10 мм · пара/g,'Голени +10 мм').replace(/Изменить форму и полноту голеней · пара/g,'Форма голеней').replace(/Изменить размер штатных стоп · пара/g,'Размер стоп').replace(/ вместо плоской/g,'').replace(/Индивидуальное моделирование/g,'Моделирование').replace(/Комплект Paola Reina из трёх шарниров/g,'Шея PR ×3').replace(/ · пара/g,'').replace(/; /g,' • ');
+    function inPeriod(w,n){
+      if(!n)return true;
+      if(['Отправлен','Получен'].includes(w.status))return false;
+      const days=(Date.parse(w.ship)-Date.parse(today()))/86400000;
+      return n===1?days<0:n===2?days>=0&&days<7:!w.ship;
+    }
+    function dashboard(){
+      const pool=items.filter(w=>!w.hidden);
+      const total=xs=>xs.reduce((a,w)=>a+(w.qty??1),0);
+      function tile(label,xs,phase,range){
+        return h('button',{class:'btn btn-soft',type:'button',style:{display:'block',fontSize:'14px',padding:'8px',lineHeight:1.3,whiteSpace:'normal'},onclick:()=>{
+          search.value='';[people,visibility,kind,payments].forEach(e=>e.selectedIndex=0);
+          deadlineFilter.selectedIndex=range;filter.selectedIndex=phase;sort.selectedIndex=2;draw();count.scrollIntoView?.({block:'center'});
+        }},h('b',{style:{display:'block',fontSize:'20px'}},total(xs)+' тел'),label,h('small',{style:{display:'block'}},'Записей · '+xs.length));
+      }
+      fill(overview,h('summary',{style:{fontWeight:700,cursor:'pointer',padding:'6px 0'}},'Загрузка · до отправки '+total(pool.filter(w=>!['Отправлен','Получен'].includes(w.status)))+' тел · просрочено '+pool.filter(w=>inPeriod(w,1)).length),
+        h('div',{class:'hint'},'Открытые записи без скрытых. Нажмите на этап для отбора.'),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(128px,1fr))',gap:'5px'}},
+          stages.map((s,i)=>tile(s==='Отправлен'?'В пути':s,pool.filter(w=>w.status===s),i+1,0)),
+          ['Просрочено','Ближайшие 7 дней','Без даты'].map((s,i)=>tile(s,pool.filter(w=>inPeriod(w,i+1)),0,i+1))));
+    }
+    function prices(){
+      if(!pricing)return null;
+      const inputs=[];
+      const box=h('details',null,h('summary',{style:{fontWeight:700,cursor:'pointer'}},'Прайс опций'),
+        pricing.groups.map(g=>h('details',null,h('summary',null,g.name),g.items.map(t=>(t.choices||[t]).filter(a=>a.value!=='base').map(a=>{
+          const input=h('input',{class:'input',type:'number',min:0,max:999999,value:String(a.price),style:{width:'108px'}});
+          inputs.push([t.id+'_'+(a.value||'item'),input]);
+          return h('label',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'6px'}},t.label+(a.name?' · '+a.name:''),input);
+        })))),
+        btn('Сохранить цены опций',async()=>{
+          if(inputs.some(([,e])=>!/^\d{1,6}$/.test(e.value)))return toast('Проверьте цены','bad');
+          const r=await act('adminOptionPrices',{rev:pricing.rev,prices:Object.fromEntries(inputs.map(([k,e])=>[k,+e.value]))});
+          if(r){pricing=r.pricing;box.open=false;toast('Прайс обновлён');}
+        }));
+      return box;
+    }
+    function mergeDialog(base){
+      const picks=items.filter(a=>a.key===base.key&&a.mergeable&&a.id!==base.id).map(a=>({a,box:h('input',{type:'checkbox',onchange:recount})}));
+      const note=h('p',{class:'msg'}),selected=()=>[base,...picks.filter(p=>p.box.checked).map(p=>p.a)];
+      const total=k=>selected().reduce((s,a)=>s+a[k],0);
+      const info=a=>date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount)+' · '+(a.model||'без модели');
+      const proceed=btn('Собрать один заказ',()=>{
+        if(selected().length<2)return;
+        const chosen=selected(),discount=total('discount');
+        const next={...base,id:'shop:'+crypto.randomUUID(),create:true,rev:0,event:'',mergeable:false,
+          merge:chosen.map(({id,rev,discount,tickets})=>({id,rev,discount,tickets})),tickets:total('tickets'),discount,
+          due:base.cost?String(Math.max(0,+base.cost-discount)):'',status:'Согласование конфигурации',
+          spec:{config:base.spec?.config,detail:base.spec?.detail,approved:false},qty:1};
+        edit(next);
+      },true);
+      function recount(){proceed.disabled=selected().length<2;note.textContent=total('tickets')+' номерков · '+money(total('discount'));}
+      openModal([h('h3',null,'Объединить обмены · '+base.name),h('strong',null,info(base)),
+        h('p',{class:'hint'},'За основу берём открытый заказ, включая доставку. Остальные записи дадут только скидку. Проверьте, что скидки ещё не использованы.'),
+        picks.map(({a,box})=>h('label',{class:'sw',style:{padding:'8px 0',display:'flex'}},box,info(a))),
+        note,proceed]);recount();
+    }
+    function createOrder(archive=false){
+      const event=h('input',{class:'input',inputmode:'numeric',placeholder:'Номер эфира'});
       const lookup=adminPlayerLookup(),name=h('input',{class:'input',maxlength:180,placeholder:'Имя заказчика'});
       const proceed=btn('К оформлению',async()=>{
         if(lookup.input.value.trim()&&name.value.trim())return toast('Выберите один способ указать клиента','bad');
         const p=lookup.input.value.trim()?await lookup.get():null;
         if(!p&&!name.value.trim())return toast('Выберите клиента или введите имя','bad');
+        if(archive&&!/^\d{1,8}$/.test(event.value.trim()))return toast('Укажите номер эфира','bad');
         edit({create:true,id:'shop:'+crypto.randomUUID(),rev:0,key:p?String(p.key):'',name:p?p.name:name.value.trim(),
-          kind:'ЗАКАЗ',event:'',won:today(),ship:'',notes:'',status:'Новый заказ',parcel:[],hidden:false});
+          kind:archive?'ПОБЕДА':'ЗАКАЗ',event:archive?event.value.trim():'',archive:archive?event.value.trim():undefined,won:archive?'':today(),ship:'',notes:'',status:archive?'Получен':'Новый заказ',parcel:[],hidden:false});
       },true);
-      openModal([h('h3',null,'Новый заказ мастерской'),h('b',null,'Участник с личным кабинетом'),lookup.container,
+      openModal([h('h3',null,archive?'Старый выигрыш без начислений':'Новый заказ мастерской'),archive?event:null,h('b',null,'Участник с личным кабинетом'),lookup.container,
         h('p',{class:'hint'},'Проверьте выбранный профиль. Клиент увидит заказ и сможет заполнить доставку.'),
         field('Или заказ без привязки к VK',name),proceed]);
     }
@@ -1516,8 +1580,8 @@
     let items=[],stages=[],filter,available={};
     function draw(){
       const term=norm(search.value.trim().replace(/^№/,''));
-      const rows=items.filter(w=>(!payments.selectedIndex||payment(w)===payments.selectedIndex)&&(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
-        (!filter.selectedIndex||w.status===filter.value)&&norm([w.id,w.kind,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
+      const rows=items.filter(w=>(!people.selectedIndex||people.value===(w.key||w.name))&&inPeriod(w,deadlineFilter.selectedIndex)&&(!payments.selectedIndex||payment(w)===payments.selectedIndex)&&(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
+        (!filter.selectedIndex||w.status===filter.value)&&norm([w.id,w.kind,w.key,w.vkId,w.tickets,w.discount,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
       rows.sort((a,b)=>{
         const recent=b.won.localeCompare(a.won)||b.event.localeCompare(a.event,'ru',{numeric:true});
         switch(sort.selectedIndex){
@@ -1530,8 +1594,8 @@
         }
       });
       count.textContent='Показано '+rows.length+' из '+items.length+' · скрыто '+items.filter(w=>w.hidden).length;
-      const grid='50px 1.3fr 1fr 1.1fr 82px 1fr 1fr 94px 1.15fr 102px 125px';
-      const labels=[shop?'Заказ':'Эфир',shop?'Клиент':'Участник','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки','Оплата'];
+      const grid='80px 1.25fr 1fr 1fr 75px 1.6fr .8fr 83px 1fr 85px 100px';
+      const labels=[shop?'Заказ':'Тип / №',shop?'Клиент':'Участник','Тип тела','Модификации','Стоимость','Опции','Подарки','Даты','Этап','До отправки','Оплата'];
       const cell=(v,i)=>h('span',{class:'wrCell',title:v||'—',style:i===8?{
         color:({'Готов к отгрузке':'#70470a','Отправлен':'#174c8d','Получен':'#105932'})[v]||'#52466f',
         background:({'Готов к отгрузке':'#fff0c4','Отправлен':'#dfeeff','Получен':'#d6f5e1'})[v]||'#f1edf9',
@@ -1542,17 +1606,17 @@
       };
       const giftText=w=>(w.parcel||[]).map(g=>g.title).join(', ');
       fill(list,h('style',null,`
-        .adm-wrap:has(.wrLine){max-width:1380px}.wrLine{display:grid;grid-template-columns:${grid};min-width:900px;gap:8px;align-items:center;padding:8px;text-align:left;width:100%;border:0;border-bottom:1px solid #dfd6ce;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.3;cursor:pointer}
+        .adm-wrap:has(.wrLine){max-width:1380px}.wrLine{display:grid;grid-template-columns:${grid};min-width:940px;gap:5px;align-items:center;padding:5px 4px;text-align:left;width:100%;border:0;border-bottom:1px solid #dfd6ce;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.22;cursor:pointer}
         .wrLine:nth-child(even){background:#98724509}.wrLine:hover,.wrLine:focus-visible{background:#e8c79336}
         .wrLine.wrHead{position:sticky;top:0;background:#f4ede5;color:#47382d;font-weight:700;cursor:default;z-index:1}
         .wrCell{min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-        .wrCell:nth-child(2),.wrCell:nth-child(5){font-weight:700}.wrLabel{display:none}
-        @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2),.wrCell:nth-child(9){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
+        .wrCell:nth-child(2),.wrCell:nth-child(5){font-weight:700}.wrLabel{display:none}.wrCell:nth-child(1){white-space:pre-line;font-weight:700;color:#713d91;display:block}.wrCell:nth-child(4),.wrCell:nth-child(6){display:block;font-size:13px}.wrLine:hover{background:#fff3e5}
+        @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2),.wrCell:nth-child(9){grid-column:span 2}.wrCell:nth-child(6){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
       `),rows.length?[h('div',{class:'wrLine wrHead'},labels.map(x=>h('span',null,x))),
         rows.map(w=>h('button',{type:'button',class:'wrLine',onclick:()=>edit(w),'aria-label':'Изменить карточку '+w.name+' №'+w.event},
-          [shop?w.id.slice(-6):w.event?'№'+w.event:'—',(w.kind==='ОБМЕН'?'🟣 ОБМЕН · ':'')+w.name+(w.hidden?' · скрыт':''),w.model,w.mods,w.cost?Number(w.cost).toLocaleString('ru-RU')+' ₽':'',w.options,
+          [w.kind==='ОБМЕН'?'Обмен\n'+w.tickets+' ном.':w.kind==='ЗАКАЗ'?'Заказ\n'+w.id.slice(-6):'Эфир №'+w.event,w.name+(w.hidden?' · скрыт':''),(w.qty>1?w.qty+' × ':'')+(w.model||''),short(w.mods),w.cost?money(w.cost):'',short(w.options),
            giftText(w)||((available[w.key]||[]).length?'К выбору: '+available[w.key].length:''),
-           date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.status].map(cell),deadline(w),
+           date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.spec?.approved===false?'На согласовании':w.status==='Отправлен'?'В пути':w.status].map(cell),deadline(w),
           h('span',{style:{fontWeight:600,color:w.paidOn?'#126442':Number(w.due)>0?'#ab3218':'#63594f'}},
             h('small',{class:'wrLabel'},shop?'Оплата':'Доплата'),
             Number(w.due)>0?Number(w.due).toLocaleString('ru-RU')+' ₽':'',
@@ -1560,6 +1624,7 @@
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
     }
     function edit(w){
+      const shop=w.kind==='ЗАКАЗ';
       const input=(key,n,placeholder)=>h('input',{class:'input',type:'text',value:w[key]||'',maxlength:n,placeholder});
       const model=input('model',120,'Например, Полина'),cost=input('cost',9,'В рублях');
       cost.setAttribute('inputmode','numeric');
@@ -1587,16 +1652,47 @@
       const recipient=input('recipient',180,'ФИО получателя');
       const pick=h('select',{class:'select','aria-label':'Модель тела',style:{width:'100%'},onchange:()=>{
         const row=models.items[pick.selectedIndex-1];
-        if(row){model.value=row[0];cost.value=String(row[1]);if(canCalculate&&paid.value!=='yes')calculate();pick.selectedIndex=0;}
+        if(row){model.value=row[0];cost.value=String(row[1]);if(parts&&row[0]!=='3D печать')applyQuote();if(canCalculate&&paid.value!=='yes')calculate();pick.selectedIndex=0;}
       }},h('option',null,'Выберите модель и цену'),models.items.map(([n,p])=>h('option',null,n+' · '+p.toLocaleString('ru-RU')+' ₽')));
       const options=input('options',800,'Дополнительные детали');
+      const qty=h('input',{type:'number',class:'input',min:0,max:999,value:String(w.qty??1)});
+      const approved=h('input',{type:'checkbox',checked:w.spec?.approved===true,'aria-label':'Утверждено мастерской'});
+      const approval=w.spec?.approved!=null||w.merge;
+      const quoteNote=h('div',{class:'hint'});
+      let recalculated=false;
+      const parts=pricing?window.BokParts(pricing,w.spec?.config||{},applyQuote):null;
+      const preset=w.spec?.config&&parts?parts.read().text:'';
+      const saved=w.options||'';
+      const remainder=preset&&saved===preset?'':preset&&saved.startsWith(preset+'; ')?saved.slice(preset.length+2):saved;
+      const manualOptions=h('input',{class:'input',maxlength:800,placeholder:'Дополнительные пожелания',value:remainder});
+      function quote(){
+        const base=models.items.find(([n])=>n===model.value.trim()&&n!=='3D печать');
+        const o=parts?.read();
+        if(!base||!o?.valid)return null;
+        return {...o,total:base[1]+o.sum};
+      }
+      function applyQuote(){
+        const q=quote();recalculated=true;
+        if(!q){quoteNote.textContent='Выберите модель из каталога и проверьте количество опций.';return;}
+        cost.value=String(q.total);
+        options.value=[q.text,manualOptions.value.trim()].filter(Boolean).join('; ');
+        quoteNote.textContent='Прайс за одно тело · '+money(q.total)+' · итог можно изменить вручную.';
+        if(canCalculate&&paid.value!=='yes')calculate();
+      }
+      const optionPanel=parts?h('details',{style:{padding:'8px 0'},open:!!w.spec?.config},
+        h('summary',{style:{fontWeight:700,cursor:'pointer'}},'Опции с расчётом цены'),
+        h('p',{class:'hint'},'Изменение опций пересчитает цену одного тела по текущему прайсу. Итог за несколько тел укажите вручную.'),
+        parts.groups,manualOptions,btn('Пересчитать по прайсу',applyQuote),quoteNote):null;
+      manualOptions.addEventListener('input',()=>{
+        options.value=[recalculated?parts.read().text:preset,manualOptions.value.trim()].filter(Boolean).join('; ');
+      });
       const variants=['Удлинённые голени','Пухлые голени','Грудь №1','Грудь №2','Грудь №3','Шарнирная стопа','Обычная стопа','Пирожок 18+','Шарнирное бедро','Поворотное бедро','Цельное бедро','Набор для самостоятельной сборки'];
       const key=v=>v.trim().toLowerCase().replace(/ё/g,'е').replace(/№\s+/g,'№');
       const original=(w.mods||'').split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);
       const extra=h('input',{class:'input',maxlength:600,placeholder:'Другие модификации',value:original.filter(x=>!variants.some(v=>key(v)===key(x))).join(', ')});
       const heading=h('summary',{style:{cursor:'pointer',padding:'10px',fontWeight:'600',overflowWrap:'anywhere'}});
       const chosenMods=()=>boxes.filter(b=>b.box.checked).map(b=>b.name);
-      const updateMods=()=>{heading.textContent='Модификации · '+(chosenMods().join(', ')||'Выбрать из списка');};
+      const updateMods=()=>{heading.textContent='Модификации без пересчёта цены · '+(chosenMods().join(', ')||'Выбрать из списка');};
       const boxes=variants.map(name=>{
         const box=h('input',{type:'checkbox','aria-label':name,onchange:updateMods,style:{width:'19px',height:'19px',flexShrink:'0'}});
         box.checked=original.some(x=>key(x)===key(name));return {name,box};
@@ -1638,7 +1734,13 @@
         if(!/^\d{0,9}$/.test(due)||Number(due)>0&&paid.value==='yes'&&(!paymentDate||paymentDate>today())){
           error.textContent='Проверьте сумму и дату оплаты.';return;
         }
-        const changes={id:w.id,rev:w.rev,due:due?String(Number(due)):'',paidOn:paymentDate,
+        const q=quote();
+        if(recalculated&&!q){error.textContent='Выберите модель из каталога и проверьте опции.';return;}
+        if(w.merge&&!confirm('Объединить '+w.merge.length+' обмена в один заказ? Скидка '+money(w.discount)+'. Повторное списание не требуется.'))return;
+        const changes={qty:Number(qty.value),archive:w.archive,merge:w.merge,
+          ...(approval?{approved:approved.checked}:{}),
+          ...(recalculated?{config:q.config,quote:q.total}:{}),
+          id:w.id,rev:w.rev,due:due?String(Number(due)):'',paidOn:paymentDate,
           ...(w.create?{create:true,key:w.key,name:w.name}:{}),recipient:recipient.value.trim(),address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
         save.disabled=true;
         try{
@@ -1648,7 +1750,7 @@
           Object.assign(w,changes,{rev:r.rev,notes:r.notes,parcel:r.parcel});
           available[w.key]=gifts.filter(x=>!changes.giftIds.includes(x.g.id)&&!(w.parcel||[]).some(y=>y.id===x.g.id)).map(x=>x.g);
           if(save.isConnected)closeModal();
-          draw();toast('Карточка сохранена');if(r.accelerated)toast('Проверены бонусы ускорения. Обновляем даты.');if(released||w.create||r.accelerated)await load();
+          draw();toast('Карточка сохранена');if(r.accelerated)toast('Проверены бонусы ускорения. Обновляем даты.');if(released||w.create||r.accelerated||pricing)await load();
         }finally{save.disabled=false;}
       },true);
       const due=h('p',{'aria-live':'polite'});
@@ -1658,15 +1760,20 @@
         due.textContent=(['Отправлен','Получен'].includes(status.value)?'Статус · ':'До отправки · ')+info.text;
       };
       status.addEventListener('change',updateDue);ship.addEventListener('input',updateDue);updateDue();
-      openModal([h('h3',null,w.name+(w.event?' · эфир №'+w.event:'')),w.kind==='ОБМЕН'?h('p',null,'ОБМЕН · '+w.tickets+' номерков'+(w.discount!=null?' · скидка '+w.discount+' ₽':'')):null,contact,field('Этап',status),
-        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела',pick),
+      openModal([h('h3',null,w.name+(w.event?' · эфир №'+w.event:'')),w.kind==='ОБМЕН'?h('p',null,'ОБМЕН · '+w.tickets+' номерков'+(w.discount!=null?' · скидка '+w.discount+' ₽':'')):null,
+        w.mergeable&&items.some(a=>a.key===w.key&&a.mergeable&&a.id!==w.id)?btn('Объединить обмены',()=>mergeDialog(w)):null,
+        w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
+        w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
+        contact,field('Этап',status),field('Тел в заказе · 0 для услуг',qty),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела',pick),optionPanel,
         h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}},field('Тип тела',model),field('Стоимость, ₽',cost)),
         field(shop?'Сумма к оплате, ₽':'Доплата, ₽',amount),
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
         h('p',{class:'hint'},'Укажите 0, если оплата не требуется. Пустое поле означает, что сумма пока неизвестна.'),
-        paymentBox,menu,extra,field('Опции',options),h('h4',null,'Доставка'),
+        paymentBox,approval&&!w.mods?null:menu,extra,field('Опции',options),h('h4',null,'Доставка'),
         copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('ПВЗ',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
+        approval?h('label',{class:'sw'},approved,'Утвердить итоговую комплектацию и цену для клиента'):null,
         h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
     }
     async function load(){
@@ -1674,10 +1781,18 @@
       const r=await act('adminWinnerList');
       if(!r){fill(root,title,btn('Повторить загрузку',load));return;}
       if(!r.available){fill(root,title,h('p',null,'Обновите сервер до версии 6.7.76'),btn('Обновить',load));return;}
-      models=r.models||{rev:0,items:[]};available=r.available;items=r.items.filter(w=>(w.kind==='ЗАКАЗ')===shop);stages=r.stages;filter=choice('Этап',['Все этапы',...stages]);
-      fill(root,title,shop?btn('+ Новый заказ',createOrder,true):null,h('p',{class:'hint'},shop?'Нажмите на заказ для редактирования. Даты заказа и отправки указаны по Москве.':'Нажмите на строку для редактирования. Даты — выигрыш или обмен → план отгрузки. Сроки по Москве.'),
-        search,h('div',{style:{display:'grid',gap:'8px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))'}},
-        shop?null:field('Вид заказа',kind),field('Оплата',payments),field('Показать',visibility),field('Этап',filter),field('Сортировка',sort)),catalog(),count,list,btn('Обновить список',load));
+      models=r.models||{rev:0,items:[]};available=r.available;items=r.items.filter(w=>!shop||w.kind==='ЗАКАЗ');stages=r.stages;
+      const prev=filter?.selectedIndex||0,person=people?.value,period=deadlineFilter?.selectedIndex||0;
+      filter=choice('Этап',['Все этапы',...stages]);filter.selectedIndex=prev;
+      deadlineFilter=choice('Отгрузка',['Любой срок','Просрочено','Ближайшие 7 дней','Без даты']);deadlineFilter.selectedIndex=period;
+      people=h('select',{class:'select','aria-label':'Участник',onchange:draw},h('option',{value:''},'Все участники'),
+        Array.from(new Map(items.map(w=>[w.key||w.name,w.name])).entries()).sort((a,b)=>a[1].localeCompare(b[1],'ru')).map(([k,n])=>h('option',{value:k,selected:k===person},n+(k!==n?' · '+k:''))));
+      pricing=r.pricing;dashboard();
+      fill(root,title,overview,
+        h('div',{style:{display:'flex',gap:'6px',margin:'8px 0'}},btn('+ Новый заказ',()=>createOrder(false),true),shop?null:btn('+ Старый выигрыш',()=>createOrder(true))),
+        search,h('div',{style:{display:'grid',gap:'5px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))'}},
+        field('Участник',people),shop?null:field('Вид заказа',kind),field('Оплата',payments),field('Показать',visibility),field('Этап',filter),field('Отгрузка',deadlineFilter),field('Сортировка',sort)),
+        h('details',null,h('summary',{style:{cursor:'pointer'}},'Модели и цены'),catalog(),prices()),count,list,btn('Обновить список',load));
       draw();
     }
     let day=Math.floor((nowMs()+10800000)/86400000);
