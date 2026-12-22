@@ -172,6 +172,7 @@
   function renderTop() {
     const st = A.st;
     const attention = st.bookings.filter((b) => NEEDS_CHECK.indexOf(b.status) >= 0).length;
+    const oldTabs=topEl.querySelector?.('.tabs');
     const tab = (id, label, badge) => h('button', { class: 'tab' + (A.tab === id ? ' on' : ''), onclick: () => { A.tab = id; renderTop(); renderTab(); } },
       label, badge ? h('span', { class: 'badge' }, badge) : null);
     fill(topEl,
@@ -183,6 +184,14 @@
       h('button', { class: 'tab', title: 'Звуковой сигнал', onclick: toggleSound }, A.sound ? '🔔 Звук' : '🔕 Звук'),
       h('button', {class:'tab bok-grid-mode-top', type:'button',onclick:()=>{gridQuality.set(gridQuality.isLite()?'premium':'lite');stopGridFaces(false);renderTop();if(A.tab==='grid')renderTab();}},gridQuality.isLite()?'◈ Упрощённый':'✦ Премиум'),
       h('button', { class: 'tab', onclick: logout }, 'Выйти'));
+    const tabs=topEl.querySelector?.('.tabs');
+    if(tabs){
+      tabs.scrollLeft=oldTabs?.scrollLeft||0;
+      if(!oldTabs||oldTabs.querySelector('.on')?.textContent!==tabs.querySelector('.on')?.textContent){
+        const active=tabs.querySelector('.on');
+        if(active)tabs.scrollLeft+=active.getBoundingClientRect().left-tabs.getBoundingClientRect().left-(tabs.clientWidth-active.offsetWidth)/2;
+      }
+    }
     const warns = (st.warnings || []).slice();
     if (st.version !== EXPECTED_VERSION) warns.unshift('Версия сервера (Apps Script) ' + (st.version || 'старая') + ', а сайт рассчитан на ' + EXPECTED_VERSION + '. Вставьте свежие Code.gs, TimeLogic.gs и Players.gs, запустите init и создайте НОВУЮ версию развёртывания — иначе часть функций работает неверно.');
     fill(warnEl, warns.length
@@ -1513,7 +1522,7 @@
         pricing.groups.map(g=>h('details',null,h('summary',null,g.name),g.items.map(t=>(t.choices||[t]).filter(a=>a.value!=='base').map(a=>{
           const input=h('input',{class:'input',type:'number',min:0,max:999999,value:String(a.price),style:{width:'108px'}});
           inputs.push([t.id+'_'+(a.value||'item'),input]);
-          return h('label',{style:{display:'flex',justifyContent:'space-between',alignItems:'center',gap:'6px'}},t.label+(a.name?' · '+a.name:'')+(t.unit?' / '+t.unit:''),input);
+          return h('label',{class:'bp-price-edit'},h('span',null,t.label+(a.name?' · '+a.name:''),h('small',null,'₽'+(t.unit?' / '+t.unit:''))),input);
         })))),
         btn('Сохранить цены опций',async()=>{
           if(inputs.some(([,e])=>!/^\d{1,6}$/.test(e.value)))return toast('Проверьте цены','bad');
@@ -1683,7 +1692,7 @@
           if(only)optionPanel.open=true;
           if(parts)applyQuote();if(canCalculate&&paid.value!=='yes')calculate();pick.selectedIndex=0;}
       }},h('option',null,'Модель или услуги'),choices.map(([n,p])=>h('option',null,n===svc?n:n+' · '+p.toLocaleString('ru-RU')+' ₽')));
-      const options=input('options',800,'Дополнительные детали');
+      const options=h('textarea',{class:'input',rows:3,maxlength:800,placeholder:'Дополнительные детали'},w.options||'');options.value=w.options||'';
       const qty=h('input',{type:'number',class:'input',min:0,max:999,value:String(w.qty??1)});
       const approved=h('input',{type:'checkbox',checked:w.spec?.approved===true,'aria-label':'Утверждено мастерской'});
       const approval=w.spec?.approved!=null||w.merge;
@@ -1713,7 +1722,7 @@
         quoteNote.textContent='По прайсу · '+money(q.total)+' · итог можно изменить вручную.';
         if(canCalculate&&paid.value!=='yes')calculate();
       }
-      const optionPanel=parts?h('details',{style:{padding:'8px 0'},open:!!w.spec?.config},
+      const optionPanel=parts?h('details',{class:'bp-editor',open:!!w.spec?.config},
         h('summary',{style:{fontWeight:700,cursor:'pointer'}},'Услуги и опции с расчётом цены'),
         h('p',{class:'hint'},'Укажите количество услуг. К телу можно добавить услуги и опции. Итог за несколько тел укажите вручную.'),
         parts.groups,manualOptions,btn('Пересчитать по прайсу',applyQuote),quoteNote):null;
@@ -1801,9 +1810,9 @@
         w.mergeable&&items.some(a=>a.key===w.key&&a.mergeable&&a.id!==w.id)?btn('Объединить обмены',()=>mergeDialog(w)):null,
         w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
         w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
-        contact,field('Этап',status),field('Тел в заказе · 0 для услуг',qty),
+        contact,h('div',{class:'bp-admin-pair'},field('Этап',status),field('Тел в заказе · 0 для услуг',qty)),
         h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела или услуги',pick),optionPanel,
-        h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px'}},field('Тело или услуги',model),field('Стоимость, ₽',cost)),
+        h('div',{class:'bp-admin-pair'},field('Тело или услуги',model),field('Стоимость, ₽',cost)),
         field(shop?'Сумма к оплате, ₽':'Доплата, ₽',amount),
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
         h('p',{class:'hint'},'Укажите 0, если оплата не требуется. Пустое поле означает, что сумма пока неизвестна.'),

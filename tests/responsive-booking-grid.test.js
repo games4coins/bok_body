@@ -23,3 +23,4 @@ assert(css.includes('@media(max-height:800px) and (min-width:701px)'));
 for(const name of ['bok-public-grid.bok-boutique-grid','bok-admin-grid.bok-boutique-grid'])
  assert(css.includes(name),'shared grid CSS '+name);
 console.log('Responsive grid layouts (63 = 7×9), notebook sizing and mobile CSS: PASS');
+require('./order-layout.cjs');

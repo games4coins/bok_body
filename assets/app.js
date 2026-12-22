@@ -450,8 +450,11 @@
     const pick=h('select',{class:'select',style:{width:'100%'},onchange:update},
       h('option',null,'Выберите тело или услуги'),models.map(([name,price])=>h('option',null,name===svc?name:name+' · '+rub(price))));
     const parts=window.BokParts(data.pricing,null,update);
-    const detail=h('textarea',{class:'input',rows:3,maxlength:500,placeholder:'Молд, размер стоп, пожелания',style:{height:'auto'}});
-    const total=h('div',{'aria-live':'polite',style:{background:'#fff4e8',padding:'10px',borderRadius:'10px',position:'sticky',bottom:'0',zIndex:2}});
+    const detail=h('textarea',{class:'input',rows:2,maxlength:500,placeholder:'Размер, молд или другие пожелания'});
+    const total=h('div',{class:'bp-total','aria-live':'polite'});
+    const groupBox=h('div',{class:'bp-list'},parts.groups);
+    const selected=h('div',{class:'bp-selection'});
+    const line=(name,value)=>h('div',{class:'bp-sum'},h('span',null,name+' '),h('b',null,value));
     const submit=h('button',{class:'btn btn-primary btn-block',type:'button',onclick:send},'Подтвердить обмен');
     const request=crypto.randomUUID();
     let busy=false,manual=false,last=false;
@@ -464,12 +467,17 @@
       const n=Number(tickets.value),discount=Math.round(n*data.rate);
       const issue=!item?'Выберите тело или услуги':!o.valid?'Проверьте количество и единицы измерения':only&&!quote?'Укажите количество услуг':only&&quote<data.rate?'Цена меньше скидки за один номерок. Добавьте услуги.':!Number.isInteger(n)||n<min||n>data.balance?'Выберите от '+min+' до '+data.balance+' номерков':discount>quote?'Уменьшите число номерков. Скидка превышает стоимость.':'';
       submit.disabled=!!issue||busy;
-      fill(total,issue||[h('div',null,'Цена '+rub(quote)+' · скидка '+rub(discount)),h('strong',null,'Предварительная доплата '+(o.config.custom?'от ':'')+rub(quote-discount))]);
+      groupBox.hidden=!item;
+      selected.hidden=!item||only;
+      selected.textContent=item&&!only?item[0]+' · '+rub(item[1]):'';
+      total.hidden=!item;
+      fill(total,issue?h('div',{class:'bp-message'},issue):[
+        line('Стоимость',rub(quote)),line('Скидка','−'+rub(discount)),line('К доплате',(o.config.custom?'от ':'')+rub(quote-discount))]);
       if(!issue)return {request,tickets:n,rate:data.rate,balance:data.balance,model:item[0],config:o.config,quote,detail:detail.value.trim(),vkAccessToken};
     }
     async function send(){
       if(busy)return;
-      const b=update();if(!b||!confirm('Обменять '+b.tickets+' номерков на скидку '+rub(Math.round(b.tickets*b.rate))+'?\n'+b.model+' · '+total.textContent+'\nНомерки спишутся сразу. Итог утвердит мастерская.'))return;
+      const b=update();if(!b||!confirm('Обменять '+b.tickets+' номерков на скидку '+rub(Math.round(b.tickets*b.rate))+'?\n'+b.model+' · '+rub(b.quote)+' · доплата '+rub(b.quote-Math.round(b.tickets*b.rate))+'\nНомерки спишутся сразу. Итог утвердит мастерская.'))return;
       busy=true;submit.disabled=true;
       try{
         const r=await api.post('vkBodyExchange',b);
@@ -478,8 +486,14 @@
       }catch(_){toast('Проверьте мои заказы перед повтором','bad');}
       finally{busy=false;update();}
     }
-    openModal([h('h3',null,'Обмен на тело или услуги'),h('label',{class:'field'},'Списать номерков · доступно '+data.balance+' по '+rub(data.rate),tickets),
-      pick,h('p',{class:'hint'},'Для заказа без тела выберите «Услуги мастерской». Укажите количество, вес в граммах или часы. Проверьте число номерков перед обменом.'),parts.groups,detail,total,submit]);update();
+    openModal([h('h3',null,'Обмен на тело или услуги'),
+      h('div',{class:'bp-layout'},
+        h('div',{class:'bp-main'},h('label',{class:'bp-field'},'Что заказать',pick),selected,groupBox,
+          h('label',{class:'bp-field'},'Пожелания',detail)),
+        h('div',{class:'bp-bill'},h('h4',null,'Расчёт обмена'),
+          h('div',{class:'bp-balance'},'Доступно ',h('b',null,data.balance+' ном.'),' по ',h('b',null,rub(data.rate))),
+          h('label',{class:'bp-debit'},'Списать номерков',tickets),total,submit,
+          h('small',null,'Номерки спишутся при подтверждении. Итоговую цену утвердит мастерская.')))]);update();
   }
   function myOrdersPanel(token){
     const active=()=>window.BokVK?.token?.()===token;
