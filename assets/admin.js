@@ -838,7 +838,7 @@
     const rewardAction=h('select',{class:'input'},...[
       ['none','Без автоматического действия'],['early_booking','🔑 Автобронь до старта'],
       ['unlock_achievement','🏅 Разблокировать следующую ачивку'],
-      ['reset_misses','🔄 Обнулить пропуски'],['add_spins','🎡 Начислить вращения'],
+      ['reset_misses','🔄 Бонус на сброс пропусков'],['free_thaw','🌤 Бесплатная разморозка'],['favorite_number','💖 Любимый номерок'],['add_spins','🎡 Начислить вращения'],
       ['grant_gift','🎁 Выдать подарок каталога']
     ].map(([value,label])=>h('option',{value},label)));
     const rewardParam=h('input',{class:'input',placeholder:'Параметр: вращения 1–20 или ID подарка'});

@@ -801,17 +801,17 @@
           h('span',{class:'bok-cab-account-symbol','aria-hidden':'true'},privatePlayer.frozen?'🌤️':'❄️'),
           h('span',{class:'bok-cab-account-label'},
             h('strong',null,privatePlayer.frozen?'Разморозить накопления':'Заморозка накоплений'),
-            h('small',null,privatePlayer.frozen?'Досрочная разморозка · −1 номерок':
+            h('small',null,privatePlayer.frozen?(privatePlayer.freezeTo?'Досрочная разморозка · −1 номерок':'Без штрафа'):
               'Защита баланса на выбранный срок')),
           h('span',{class:'bok-cab-account-chevron','aria-hidden':'true'},'⌄')),
         h('div',{class:'bok-cab-account-content'},
           privatePlayer.frozen?
             h('button',{class:'btn bok-cab-account-confirm',onclick:async()=>{
-              if(!window.confirm('Досрочно разморозить баланс со списанием 1 накопленного номерка?'))return;
+              if(!window.confirm(privatePlayer.freezeTo?'Досрочно разморозить баланс со списанием 1 накопленного номерка?':'Снять бессрочную заморозку без штрафа?'))return;
               const result=await api.post('vkCabinetFreeze',{vkAccessToken:window.BokVK.token(),frozen:false,confirmPenalty:true});
               if(result.ok){api.invalidateBalances();toast('Баланс разморожен');closeModal();openCabinet();}
               else toast((result.error&&result.error.message)||'Ошибка разморозки','bad');
-            }},'🌤️ Разморозить · −1 номерок'):
+            }},privatePlayer.freezeTo?'🌤️ Разморозить · −1 номерок':'Разморозить без штрафа'):
           h('div',null,
             h('p',{class:'hint'},'Срок: '+privateData.rules.freezeMinDays+'–'+privateData.rules.freezeMaxDays+' дней.'),
             h('div',{class:'bok-cab-freeze-controls'},
@@ -1479,7 +1479,7 @@
               const shown=Object.assign({},real||{},outcome.prize||{});
               // Keep the final, correct sector visible behind the result popup.
               // Refresh the cabinet only when the participant dismisses it.
-              bokPrizeReveal(shown,()=>{loadWheel();if(String(shown.id)==='bok-favorite-number-v1')favoriteLoad();},outcome);
+              bokPrizeReveal(shown,()=>{loadWheel();reloadBonuses();},outcome);
               if(!animation.matched())toast('Приз получен. Каталог колеса изменился — обновите кабинет.',null,5000);
             }else{
               toast((outcome&&outcome.error&&outcome.error.message)||'Не удалось выполнить вращение','bad');
@@ -1597,7 +1597,7 @@
                   h('span',{class:'bok-wheel-history-icon','aria-hidden':'true'},prize?bokPrizeIcon(prize):bokPrizeIcon(w)),
                   h('span',{class:'bok-wheel-history-title'},(String(w.id).startsWith('gamePose_')?'🏆 Мастерская поз · ':String(w.id).startsWith('gameArk_')?'🏆 Арканоид · ':'')+String(w.title||'Приз')+(w.receivedByExchange?' · получен по обмену':'')),
                   h('span',{class:'bok-wheel-history-status'+(w.status==='ВЫДАН'?' is-issued':' is-pending')},
-                    w.status==='БОНУС'?'К ближайшей отправке':String(w.status||'ОЖИДАЕТ')));
+                    w.status==='БОНУС'?'Мои бонусы':String(w.status||'ОЖИДАЕТ')));
               };
               return h('details',{class:'bok-cab-gift-group',open:kind==='ОЖИДАЮТ'},
                 h('summary',null,(kind==='ВЫДАНЫ'?'✅ Выданы':kind==='ОБМЕНЯНЫ'?'🔁 Обменяны':'📦 Ожидают выдачи')+' · '+all.length),
@@ -1645,18 +1645,6 @@
         cabStat('❌','Пропуски',p.miss,'misses'),
         cabStat('🏆','Победы',p.wins||0,'wins'),
         cabStat(p.frozen?'❄️':'🌷','Статус',p.frozen?'Заморожен':'Активен',p.frozen?'frozen':'active'));
-      const earlyBookingBox=h('div',{class:'bok-early-booking-box'});
-      if(authenticated&&S.st&&S.st.paused&&token){
-        api.post('earlyBookingState',{vkAccessToken:token}).then(state=>{
-          if(!state||!state.ok||!state.eligible)return;
-          fill(earlyBookingBox,h('button',{type:'button',class:'btn bok-early-booking-activate',onclick:()=>{
-            S.early={active:true,url:p.url};S.sel.clear();
-            closeModal();renderGrid();renderAction();
-            document.querySelector('.gridwrap')?.scrollIntoView({behavior:'smooth',block:'center'});
-            toast('Ранняя бронь активирована: выберите один номерок');
-          }},'🔑 Активировать автобронь · '+state.availableGrants+' доступно'));
-        }).catch(()=>{});
-      }
       // A server-side preference list, private to the VK ID account.
       const favoriteInput=h('input',{class:'input',type:'text',placeholder:'7, 13, 28, 50, 62',
         maxlength:40,autocomplete:'off','aria-label':'Любимые номерки через запятую'});
@@ -1673,7 +1661,7 @@
         favoriteSaved=(data.numbers||[]).join(', ');
         if(updateInput)favoriteInput.value=favoriteSaved;
         const wins=Array.isArray(data.wins)?data.wins:[];
-        favoriteStatus.textContent='Доступно призов: '+wins.length+(data.paused?' · эфир на паузе':'');
+        favoriteStatus.textContent='Доступно попыток: '+wins.length+(data.paused?' · эфир на паузе':'');
         const bookButton=h('button',{class:'btn btn-primary btn-block',type:'button',
           disabled:!wins.length||!data.canBook,onclick:async()=>{
             if(favoriteBusy)return;
@@ -1696,17 +1684,6 @@
           wins.length&&!data.canBook?h('p',{class:'hint'},'Приз сохранён. Используйте его при открытом эфире или на паузе.'):null,
           !wins.length?h('p',{class:'hint'},'Приз можно выиграть на барабане удачи.'):null);
       }
-      async function favoriteLoad(){
-        if(!authenticated)return;
-        const seq=++favoriteSeq;
-        try{
-          const vk=await window.BokVK.ensureToken();
-          const data=await api.post('favoriteNumberState',{vkAccessToken:vk});
-          if(seq!==favoriteSeq)return;
-          if(data?.ok)favoriteRender(data,favoriteSaved===null||favoriteInput.value===favoriteSaved);
-          else favoriteStatus.textContent=data?.error?.message||'Любимые номерки пока недоступны.';
-        }catch(_){if(seq===favoriteSeq)favoriteStatus.textContent='Не удалось загрузить список. Повторите позже.';}
-      }
       async function favoriteSave(){
         if(favoriteBusy)return;
         favoriteBusy=true;++favoriteSeq;
@@ -1718,7 +1695,86 @@
         }catch(_){favoriteStatus.textContent='Не удалось сохранить список. Повторите.';}
         finally{favoriteBusy=false;}
       }
-      if(authenticated)favoriteLoad();
+      const bonusBox=h('section',{class:'bok-cab-panel'},'Загружаем бонусы…');
+      let bonusBusy=false,bonusSeq=0;
+      async function reloadBonuses(){
+        if(!verified)return;
+        const seq=++bonusSeq;
+        try{
+          const data=await api.post('vkBonuses',{account:privatePlayer.key,vkAccessToken:await window.BokVK.ensureToken()});
+          if(seq!==bonusSeq)return;
+          if(!data?.ok)throw Error();
+          showBonuses(data);
+          favoriteRender(data,favoriteSaved===null||favoriteInput.value===favoriteSaved);
+        }catch(_){
+          if(seq!==bonusSeq)return;
+          fill(bonusBox,'Не удалось загрузить бонусы.',h('button',{class:'btn btn-soft',onclick:reloadBonuses},'Повторить'));
+          favoriteStatus.textContent='Обновите бонусы, чтобы увидеть попытки.';
+        }
+      }
+      function showBonuses(data){
+        const by=k=>data.items.filter(x=>x.kind===k),thaws=by('thaw'),resets=by('reset'),rush=by('rush');
+        const date=v=>v.split('-').reverse().join('.');
+        const hint=t=>h('div',{class:'hint',style:{margin:'5px 0'}},t);
+        const button=(title,fn)=>h('button',{type:'button',class:'btn btn-primary btn-block',onclick:fn},title);
+        const card=(label,count,...kids)=>h('div',{style:{padding:'12px 0',borderTop:'1px solid #e7dacf'}},
+          h('strong',{style:{display:'flex',justifyContent:'space-between',gap:'8px',fontSize:'16px'}},label,
+          h('span',{style:{color:'#77350f',whiteSpace:'nowrap'}},String(count))),...kids);
+        async function spend(item,question,order){
+          if(bonusBusy||!confirm(question))return;
+          bonusBusy=true;
+          const msg=h('p',{role:'status'},'Применяем бонус…');bonusBox.prepend(msg);
+          try{
+            const res=await api.post('vkUseBonus',{account:privatePlayer.key,vkAccessToken:await window.BokVK.ensureToken(),
+              kind:item.kind,id:item.id,until:data.until,misses:data.misses,order:order?.id,ship:order?.ship,
+              left:item.left,rev:order?.rev,today:data.today});
+            if(!res?.ok){toast(res?.error?.message||'Проверьте остаток бонусов','bad');await reloadBonuses();return;}
+            api.clearPrivateCabinet?.();api.invalidateBalances();closeModal();openCabinet();toast(res.message,null,7000);
+          }catch(_){toast('Связь прервалась. Сверяем остаток бонусов…','bad');await reloadBonuses();}
+          finally{msg.remove();bonusBusy=false;}
+        }
+        const shipping=h('div');
+        if(rush.length&&data.orders.length){
+          const choice=h('select',{class:'input','aria-label':'Выберите заказ'},...data.orders.map((w,i)=>
+            h('option',{value:String(i)},(i+1)+'. '+w.label+' · '+date(w.ship))));
+          const options=h('div');
+          function update(){
+            const w=data.orders[choice.selectedIndex];
+            fill(options,...[...new Set(rush.map(t=>t.left))].sort((a,b)=>a-b).map(n=>{
+              const count=rush.filter(t=>t.left===n).length,days=Math.min(n,w.limit);
+              const next=date(new Date(Date.parse(w.ship)-days*86400000).toISOString().slice(0,10));
+              const summary=date(w.ship)+' → '+next+(n>days?' · останется '+(n-days)+' дн.':'');
+              return h('div',null,hint('Бонус на '+n+' дн. × '+count+' · '+summary),
+                button('Отправить раньше на '+days+' дн.',()=>spend(rush.find(t=>t.left===n),'Изменить плановую дату отправки?\n'+w.label+'\n'+summary,w)));
+            }));
+          }
+          shipping.append(hint('Заказ и плановая дата отправки'),choice,options);choice.onchange=update;update();
+        }else if(rush.length)fill(shipping,hint('Бонусы по дням — '+rush.map(t=>t.left).join(', ')+'. Сохранятся до появления заказа с будущей датой отправки.'));
+        const early=data.availableGrants;
+        const activate=()=>{
+          if(!S.st?.paused){refresh();return toast('Обновляем статус эфира. Повторите выбор.');}
+          S.early={active:true,url:privatePlayer.url,grant:data.grant,event:data.event};S.sel.clear();
+          closeModal();renderGrid();renderAction();document.querySelector('.gridwrap')?.scrollIntoView({behavior:'smooth',block:'center'});
+          toast('Выберите один свободный номерок');
+        };
+        fill(bonusBox,h('h4',null,'🎁 Мои бонусы'),
+          card('🌤 Бесплатные разморозки',thaws.length,thaws.length?(data.until?
+            button('Разморозить без штрафа',()=>spend(thaws[0],'Потратить одну бесплатную разморозку? Все накопленные номерки сохранятся.')):
+            hint('При досрочной разморозке вы сохраните все номерки.')):null),
+          card('🔄 Сбросы пропусков',resets.length,hint('Пропусков подряд — '+data.misses),
+            resets.length&&data.misses?button('Обнулить пропуски',()=>spend(resets[0],'Использовать один бонус? Пропуски подряд изменятся с '+data.misses+' до 0.')):null),
+          card('🚀 Ускорение отправки',rush.reduce((s,t)=>s+t.left,0)+' дн.',shipping),
+          card('🔑 Автобронь',early,early?(data.paused&&data.earlyEnabled&&data.event?
+            button('Выбрать номерок до старта',activate):hint(data.earlyEnabled?'Доступна на паузе до старта.':'Ранняя бронь временно отключена. Попытки сохранены.')):null),
+          card('💖 Любимый номерок',data.wins.length,data.wins.length?button('Перейти к любимым номеркам',()=>favoritePanel.scrollIntoView({behavior:'smooth',block:'center'})):null),
+          hint('Одна успешная бронь расходует одну попытку. Оплата отдельно.'),
+          h('button',{class:'btn btn-soft btn-block',onclick:reloadBonuses},'Обновить бонусы'));
+        if(privatePlayer.frozen&&freezeUI){
+          freezeUI.hidden=!!(thaws.length&&data.until);
+          freezeUI.style.display=freezeUI.hidden?'none':'';
+        }
+      }
+      if(verified)reloadBonuses();
       const myGifts=Nomerok.sortedGifts(p.gifts||[]);
       const liveGifts=myGifts.filter(g=>g.category!=='CABINET');
       const cabinetGifts=myGifts.filter(g=>g.category==='CABINET');
@@ -1782,11 +1838,12 @@
         authenticated&&privatePlayer?friendBookingPanel(players,privatePlayer):null,
         p.frozen?h('p',{class:'msg bok-cab-freeze-note'},left===null?
           '❄ Бессрочная заморозка по старым правилам':
-          '❄ До бесплатной разморозки осталось '+left+' дн.'):null,
+          '❄ До автоматической разморозки осталось '+left+' дн.'):null,
+        verified?bonusBox:null,
         (authenticated&&freezeUI&&exchangeUI)?
           h('div',{class:'bok-cab-actions-row'},freezeUI,exchangeUI):
           (authenticated?freezeUI:null),(!authenticated||!freezeUI)?exchangeUI:null,
-        earlyBookingBox,authenticated?favoritePanel:null,depositUI,achBox,authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
+        authenticated?favoritePanel:null,depositUI,achBox,authenticated?wheelDetails:null,gifts,authenticated?exchangeHost:null,
         h('p',{class:'hint bok-cab-footer-note'},authenticated?
           'Действия с балансом подтверждены VK ID.':
           'Публичная карточка. Накопления и статус доступны для просмотра, но тестовый депозит, обмен и управление заморозкой требуют VK ID.'));
@@ -1909,6 +1966,7 @@
       if(st&&st.ok){
         startupFailures=0;
         S.st=st;
+        if(S.early&&!st.paused){S.early=null;S.sel.clear();}
         if(api.setPausedCache)api.setPausedCache(st.paused);
         S.loaded=true;
         if(!background||!userEditingField())renderAll();
@@ -2014,11 +2072,11 @@
     if (!nums.length) return;
     if(S.st&&S.st.paused&&S.early&&S.early.active){
       if(nums.length!==1)return toast('Автобронь действует только на один номерок','bad');
-      const url=S.early.url;
+      const early=S.early,url=early.url;
       const token=window.BokVK&&window.BokVK.ensureToken?await window.BokVK.ensureToken():'';
       if(!token)return toast('Сессия VK ID истекла. Откройте кабинет и обновите вход.','bad');
       if(!confirm('Использовать одно право ранней брони для номерка №'+nums[0]+'?'))return;
-      api.post('book',{clientId:CLIENT,vkUrl:url,vkAccessToken:token,numbers:nums}).then(r=>{
+      api.post('book',{clientId:CLIENT,vkUrl:url,vkAccessToken:token,numbers:nums,earlyGrantId:early.grant,earlyEvent:early.event}).then(r=>{
         if(r&&r.ok){S.early=null;S.sel.clear();showSuccess(r);refresh();}
         else toast((r&&r.error&&r.error.message)||'Автобронь не выполнена','bad');
       }).catch(()=>toast('Сбой связи. Проверьте историю броней перед повтором','bad'));
