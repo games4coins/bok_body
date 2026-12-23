@@ -50,7 +50,7 @@ async function testForm(admin){
    await wait();
    if(innerWidth!==width)throw Error('viewport '+innerWidth+' / '+width);
    const rows=[...document.querySelectorAll('.bm-row')];
-   if(rows[0].offsetWidth<menu.offsetWidth-5||new Set(rows.slice(0,3).map(e=>getComputedStyle(e).backgroundColor)).size!==3)throw Error('row colors or width');
+   if(rows[0].offsetWidth<q('.bm-list').clientWidth-1||q('.bm-list').offsetWidth<menu.offsetWidth-5||new Set(rows.slice(0,3).map(e=>getComputedStyle(e).backgroundColor)).size!==3)throw Error('row colors or width '+[width,rows[0].offsetWidth,menu.offsetWidth,rows.slice(0,3).map(e=>getComputedStyle(e).backgroundColor)]);
    for(const e of document.querySelectorAll('.sheet,.sheet *')){
     if(!e.clientWidth||e.matches('input,textarea,select'))continue;
     if(e.scrollWidth>e.clientWidth+1)failures.push([index,width,e.tagName,e.className,e.scrollWidth,e.clientWidth]);
