@@ -6,7 +6,7 @@ if(!chrome){console.log('Order layout browser check skipped (no Chrome installed
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'bok-layout-'));
 const read=name=>fs.readFileSync('assets/'+name,'utf8');
 const fixture={ok:true,enabled:true,balance:55,rate:200,min:30,items:[],available:{},stages:['Новый заказ'],
- models:{items:[['Ольга Аленовна, 28,5 см',16500]]},pricing:{groups:[
+ models:{items:[['Ольга Аленовна, 28,5 см',16500],['Полина Paola Reina, рост 27 см',14000],['Алена, 27 см',15000]]},pricing:{groups:[
  {name:'Услуги мастерской',service:true,items:[
   {id:'restore',label:'Восстановление устойчивости',price:2500,unit:'тело'},
   {id:'scan',label:'Сканирование деталей',price:3000,unit:'сканирование'},
@@ -23,19 +23,30 @@ async function testForm(admin){
  const pick=[...document.querySelectorAll('.sheet select')].find(e=>e.textContent.includes('Услуги мастерской'));
  const failures=[];
  for(const index of [1,2]){
-  pick.selectedIndex=index;pick.dispatchEvent(new Event('change'));
+  const menu=q('.bm-menu');
+  menu.open=true;await wait();
+  if(!pick.hidden||!q('.bm-row.bm-service'))throw Error('catalog fallback');
+  const search=q('.bm-menu input');
+  search.value='28.5';search.dispatchEvent(new Event('input'));
+  if(document.querySelectorAll('.bm-row').length!==1)throw Error('model search');
+  search.value='';search.dispatchEvent(new Event('input'));
+  document.querySelectorAll('.bm-row')[index-1].click();
+  if(menu.open||!q('.bm-row[aria-pressed=true]'))throw Error('model choice');
   document.querySelectorAll('.bp-group').forEach(e=>e.open=true);
   q('.bp-step button:last-child').click();
   if(Number(q('.bp-number').value)!==index)throw Error('quantity step');
+  menu.open=true;await wait();
   for(const width of [320,360,375,390,428,640,768,900,1440]){
    frameElement.width=width;
    void frameElement.offsetWidth;
    await wait();
    if(innerWidth!==width)throw Error('viewport '+innerWidth+' / '+width);
+   const rows=[...document.querySelectorAll('.bm-row')];
+   if(rows[0].offsetWidth<menu.offsetWidth-5||new Set(rows.slice(0,3).map(e=>getComputedStyle(e).backgroundColor)).size!==3)throw Error('row colors or width');
    for(const e of document.querySelectorAll('.sheet,.sheet *')){
     if(!e.clientWidth||e.matches('input,textarea,select'))continue;
     if(e.scrollWidth>e.clientWidth+1)failures.push([index,width,e.tagName,e.className,e.scrollWidth,e.clientWidth]);
-    if(e.matches('.bp-rate')&&e.offsetHeight>32)failures.push([width,'price wrap']);
+    if(e.matches('.bp-rate,.bm-money,.bm-title')&&e.offsetHeight>32)failures.push([width,'price wrap']);
    }
    if(width<900&&getComputedStyle(q('.bp-bill')||q('.sheet')).position==='sticky')failures.push([width,'overlay']);
   }

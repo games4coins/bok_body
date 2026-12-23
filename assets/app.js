@@ -453,7 +453,7 @@
     const detail=h('textarea',{class:'input',rows:2,maxlength:500,placeholder:'Размер, молд или другие пожелания'});
     const total=h('div',{class:'bp-total','aria-live':'polite'});
     const groupBox=h('div',{class:'bp-list'},parts.groups);
-    const selected=h('div',{class:'bp-selection'});
+
     const line=(name,value)=>h('div',{class:'bp-sum'},h('span',null,name+' '),h('b',null,value));
     const submit=h('button',{class:'btn btn-primary btn-block',type:'button',onclick:send},'Подтвердить обмен');
     const request=crypto.randomUUID();
@@ -468,8 +468,7 @@
       const issue=!item?'Выберите тело или услуги':!o.valid?'Проверьте количество и единицы измерения':only&&!quote?'Укажите количество услуг':only&&quote<data.rate?'Цена меньше скидки за один номерок. Добавьте услуги.':!Number.isInteger(n)||n<min||n>data.balance?'Выберите от '+min+' до '+data.balance+' номерков':discount>quote?'Уменьшите число номерков. Скидка превышает стоимость.':'';
       submit.disabled=!!issue||busy;
       groupBox.hidden=!item;
-      selected.hidden=!item||only;
-      selected.textContent=item&&!only?item[0]+' · '+rub(item[1]):'';
+
       total.hidden=!item;
       fill(total,issue?h('div',{class:'bp-message'},issue):[
         line('Стоимость',rub(quote)),line('Скидка','−'+rub(discount)),line('К доплате',(o.config.custom?'от ':'')+rub(quote-discount))]);
@@ -488,7 +487,7 @@
     }
     openModal([h('h3',null,'Обмен на тело или услуги'),
       h('div',{class:'bp-layout'},
-        h('div',{class:'bp-main'},h('label',{class:'bp-field'},'Что заказать',pick),selected,groupBox,
+        h('div',{class:'bp-main'},window.BokModelMenu(pick,models,'Что заказать'),groupBox,
           h('label',{class:'bp-field'},'Пожелания',detail)),
         h('div',{class:'bp-bill'},h('h4',null,'Расчёт обмена'),
           h('div',{class:'bp-balance'},'Доступно ',h('b',null,data.balance+' ном.'),' по ',h('b',null,rub(data.rate))),

@@ -34,7 +34,7 @@ window.BokParts=function(pricing,initial,onChange){
    controls.push({g,t,e,heading,row,price,minus,plus});
    return row;
   });
-  return h('details',{class:'bp-group'},heading,inputs);
+  return h('details',{class:'bp-group'+(g.service?' bp-service':'')},heading,inputs);
  });
  let only=false;
  function services(enabled){
@@ -66,4 +66,51 @@ window.BokParts=function(pricing,initial,onChange){
   return {sum,config,valid,text:parts.join('; ')};
  }
  read();return {groups,read,services};
+};
+
+/* The native picker on iOS controls its own popup width. Use an inline
+   disclosure with real buttons, keeping the select as the form's data source. */
+window.BokModelMenu=function(select,items,label,initial=''){
+ const {h,fill}=Nomerok;
+ const caption=h('summary',{'aria-label':label});
+ const search=h('input',{type:'search',class:'input',placeholder:'Поиск по названию или росту','aria-label':'Поиск модели',autocomplete:'off'});
+ const list=h('div',{class:'bm-list'});
+ const none=h('div',{class:'bm-none',role:'status'},'Совпадений нет. Измените запрос.');
+ const menu=h('details',{class:'bm-menu'},caption,search,list);
+ const norm=v=>v.toLowerCase().replace(/ё/g,'е').replace(/,/g,'.').replace(/\s+/g,'');
+ const text=(name,price)=>{
+  const short=name.replace(/, рост /i,', ').replace(/\s+\(стопа (\d+) мм\)/i,' · $1 мм');
+  return [h('span',{class:'bm-title',title:name},short),name==='Услуги мастерской'?null:h('b',{class:'bm-money'},price.toLocaleString('ru-RU')+'\u00a0₽')];
+ };
+ const rows=items.map(([name,price],i)=>{
+  const service=name==='Услуги мастерской';
+  return h('button',{type:'button',class:'bm-row'+(service?' bm-service':''),title:name,onclick:()=>{
+    select.selectedIndex=i+1;
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+    sync(name);menu.open=false;caption.focus({preventScroll:true});caption.scrollIntoView({block:'nearest'});
+  }},text(name,price));
+ });
+ function sync(name){
+  const n=items.findIndex(a=>a[0]===name);
+  fill(caption,n<0?'Выберите тело или услуги':text(...items[n]));
+  caption.classList.toggle('bm-service',name==='Услуги мастерской');
+  rows.forEach((row,i)=>row.setAttribute('aria-pressed',String(i===n)));
+ }
+ function filter(){
+  const q=norm(search.value);
+  const hits=rows.filter((row,i)=>norm(items[i][0]).includes(q));
+  fill(list,hits.length?hits:none);
+  list.scrollTop=0;
+ }
+ search.addEventListener('input',filter);
+ menu.addEventListener('toggle',()=>{
+  if(menu.open){search.value='';filter();caption.scrollIntoView({block:'nearest'});}
+ });
+ menu.addEventListener('keydown',e=>{
+  if(menu.open&&e.key==='Escape'){e.stopPropagation();menu.open=false;caption.focus();}
+  if(e.target===search&&e.key==='Enter'){e.preventDefault();list.querySelector('button')?.click();}
+ });
+ select.hidden=true;
+ sync(initial);filter();
+ return h('div',{class:'bm-field'},h('div',{class:'bm-label'},label),select,menu);
 };

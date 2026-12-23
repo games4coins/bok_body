@@ -1518,13 +1518,14 @@
     function prices(){
       if(!pricing)return null;
       const inputs=[];
-      const box=h('details',null,h('summary',{style:{fontWeight:700,cursor:'pointer'}},'Прайс услуг и опций'),
+      const box=h('details',{class:'bm-prices'},h('summary',null,'Цены услуг и опций'),
+        h('p',null,'Выберите категорию и измените цену в рублях. Новые цены применятся при следующем расчёте. Сохранённые заказы останутся без изменений.'),
         pricing.groups.map(g=>h('details',null,h('summary',null,g.name),g.items.map(t=>(t.choices||[t]).filter(a=>a.value!=='base').map(a=>{
           const input=h('input',{class:'input',type:'number',min:0,max:999999,value:String(a.price),style:{width:'108px'}});
           inputs.push([t.id+'_'+(a.value||'item'),input]);
           return h('label',{class:'bp-price-edit'},h('span',null,t.label+(a.name?' · '+a.name:''),h('small',null,'₽'+(t.unit?' / '+t.unit:''))),input);
         })))),
-        btn('Сохранить цены опций',async()=>{
+        btn('Сохранить цены услуг и опций',async()=>{
           if(inputs.some(([,e])=>!/^\d{1,6}$/.test(e.value)))return toast('Проверьте цены','bad');
           const r=await act('adminOptionPrices',{rev:pricing.rev,prices:Object.fromEntries(inputs.map(([k,e])=>[k,+e.value]))});
           if(r){pricing=r.pricing;box.open=false;toast('Прайс обновлён');}
@@ -1811,7 +1812,7 @@
         w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
         w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
         contact,h('div',{class:'bp-admin-pair'},field('Этап',status),field('Тел в заказе · 0 для услуг',qty)),
-        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,field('Модель тела или услуги',pick),optionPanel,
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,window.BokModelMenu?window.BokModelMenu(pick,choices,'Модель тела или услуги',w.model):field('Модель тела или услуги',pick),optionPanel,
         h('div',{class:'bp-admin-pair'},field('Тело или услуги',model),field('Стоимость, ₽',cost)),
         field(shop?'Сумма к оплате, ₽':'Доплата, ₽',amount),
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
@@ -1836,9 +1837,9 @@
       pricing=r.pricing;dashboard();
       fill(root,title,overview,
         h('div',{style:{display:'flex',gap:'6px',margin:'8px 0'}},btn('+ Новый заказ',()=>createOrder(false),true),shop?null:btn('+ Старый выигрыш',()=>createOrder(true))),
-        search,h('div',{style:{display:'grid',gap:'5px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))'}},
+        prices(),search,h('div',{style:{display:'grid',gap:'5px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))'}},
         field('Участник',people),shop?null:field('Вид заказа',kind),field('Оплата',payments),field('Показать',visibility),field('Этап',filter),field('Отгрузка',deadlineFilter),field('Сортировка',sort)),
-        h('details',null,h('summary',{style:{cursor:'pointer'}},'Модели и цены'),catalog(),prices()),count,list,btn('Обновить список',load));
+        h('details',null,h('summary',{style:{cursor:'pointer'}},'Модели и цены'),catalog()),count,list,btn('Обновить список',load));
       draw();
     }
     let day=Math.floor((nowMs()+10800000)/86400000);
