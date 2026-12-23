@@ -2215,3 +2215,8 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bm-prices>p{margin:12px;font-size:14px;color:#684e3c}
 .bm-prices .bp-price-edit{padding:8px 12px}
 .bm-prices .input{text-align:right;font-variant-numeric:tabular-nums}
+@container(max-width:334px){
+ .bm-menu>summary{padding-inline:6px;gap:4px;letter-spacing:-.03em}
+ .bm-menu>summary::after{margin-right:1px}
+ .bm-menu .bm-title{letter-spacing:-.028em}
+}

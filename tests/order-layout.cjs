@@ -6,7 +6,15 @@ if(!chrome){console.log('Order layout browser check skipped (no Chrome installed
 const temp=fs.mkdtempSync(path.join(os.tmpdir(),'bok-layout-'));
 const read=name=>fs.readFileSync('assets/'+name,'utf8');
 const fixture={ok:true,enabled:true,balance:55,rate:200,min:30,items:[],available:{},stages:['Новый заказ'],
- models:{items:[['Ольга Аленовна, 28,5 см',16500],['Полина Paola Reina, рост 27 см',14000],['Алена, 27 см',15000]]},pricing:{groups:[
+ models:{items:[['Ольга Аленовна, 28,5 см',16500],['Алена, 27 см',15000],['Алена, 28,5 см',16500],['Алена, 32 см',19000],
+ ['Алиса, 23 см',25000],['Алиса, 25 см',28000],['Анна фитоняшка, 27 см',12000],
+ ['Арина для GOTZ, 36 см',18000],['Арина, 25 см',12000],['Дюймовочка 15 см',12000],
+ ['Иден 33 (Morthingon)',12000],['Катя, стопа 45 мм',10000],['Настя, 17.5 см (Paola Mini)',6000],
+ ['Настя, 28 см (стопа 45 мм)',7000],['Ольга Аленовна, 27 см',15000],['Оля Paola Reina, 27 см',12000],
+ ['Полина Paola Reina, рост 25 см',10000],['Полина Paola Reina, рост 27 см',14000],
+ ['Сашуля, 19,5 см',10000],['Сашуля, 25 см',15000],['Mia булочка, мини',6000],['Mia булочка, стандарт',9000],
+ ['Подружка 34 см',18000],['Конструктор "Анна", 27 см',10000],
+ ['GOTZ Арина, 36 см',18000],['GOTZ Сашуля, 36 см',18000],['Ольга Аленовна, 19,5 см',10000]]},pricing:{groups:[
  {name:'Услуги мастерской',service:true,items:[
   {id:'restore',label:'Восстановление устойчивости',price:2500,unit:'тело'},
   {id:'scan',label:'Сканирование деталей',price:3000,unit:'сканирование'},
@@ -28,7 +36,7 @@ async function testForm(admin){
   if(!pick.hidden||!q('.bm-row.bm-service'))throw Error('catalog fallback');
   const search=q('.bm-menu input');
   search.value='28.5';search.dispatchEvent(new Event('input'));
-  if(document.querySelectorAll('.bm-row').length!==1)throw Error('model search');
+  if(document.querySelectorAll('.bm-row').length!==2)throw Error('model search');
   search.value='';search.dispatchEvent(new Event('input'));
   document.querySelectorAll('.bm-row')[index-1].click();
   if(menu.open||!q('.bm-row[aria-pressed=true]'))throw Error('model choice');
