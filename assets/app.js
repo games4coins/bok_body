@@ -500,7 +500,7 @@
     const rub=v=>Number(v).toLocaleString('ru-RU')+' ₽';
     const list=h('div');
     const toggle=h('button',{class:'btn btn-soft btn-block',type:'button',onclick:load},'📦 Мои победы, заказы и обмены');
-    function card(w){
+    function card(w,original){
       if(w.refunded)return h('p',null,date(w.won)+' · '+w.status+(w.refundPending?'':' · На баланс возвращено '+w.refunded+' ном.'));
       const closed=['Отправлен','Получен'].includes(w.status);
       const note=h('p',{role:'status',class:'hint'});
@@ -521,10 +521,11 @@
         Object.values(inputs).forEach(i=>i.disabled=true);
         note.textContent='Сохраняем…';
         try{
-          const r=await api.post('vkOrderDelivery',data);
+          const r=await Nomerok.saveOrder(original,w,data,true,()=>active()&&save.isConnected);
           if(!active()){fill(list,'Сессия изменилась. Откройте кабинет заново.');return;}
           if(!r.ok){note.textContent=r.error?.message||'Не удалось сохранить данные';return;}
-          w.rev=r.rev;note.textContent='Данные доставки сохранены';
+          for(const k in inputs)original[k]=w[k]=inputs[k].value=data[k];
+          original.rev=w.rev=r.rev;note.textContent='Данные доставки сохранены';
         }catch(e){note.textContent='Ошибка связи. Обновите список и проверьте данные.';}
         finally{save.disabled=false;toggle.disabled=false;Object.values(inputs).forEach(i=>i.disabled=false);}
       }},'Сохранить доставку');
@@ -548,7 +549,7 @@
         if(!active()){fill(list,'Откройте кабинет заново.');return;}
         if(!r.ok){fill(list,r.error?.message||'Не удалось загрузить заказы');return;}
         toggle.textContent='Обновить мои заказы и обмены';
-        fill(list,r.orders.length?r.orders.map(w=>card(Nomerok.deliveryDraft(w,r.orders,true))):'Побед и обменов пока нет.');
+        fill(list,r.orders.length?r.orders.map(w=>card({...Nomerok.deliveryDraft(w,r.orders,true)},{...w})):'Побед и обменов пока нет.');
       }catch(e){fill(list,'Ошибка связи. Попробуйте ещё раз.');}
       finally{toggle.disabled=false;}
     }

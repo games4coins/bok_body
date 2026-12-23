@@ -1643,7 +1643,8 @@
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
     }
     function edit(w){
-      w=Nomerok.deliveryDraft(w,historyRows);
+      const orderBase={...w};
+      w={...Nomerok.deliveryDraft(w,historyRows)};
       if(w.refunded)return openModal([h('h3',null,w.name),h('p',null,w.status+' · '+w.refunded+' ном.'),h('p',null,w.model+' · '+w.options)]);
       const svc='Услуги мастерской';
       const choices=models.items.filter(([n])=>n!=='3D печать');
@@ -1788,16 +1789,22 @@
           id:w.id,rev:w.rev,due:due?String(Number(due)):'',paidOn:paymentDate,
           ...(w.create?{create:true,key:w.key,name:w.name,orderVk:w.orderVk}:{}),recipient:recipient.value.trim(),address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
         save.disabled=true;
+        const sheet=save.closest('.sheet'),payload={...changes,password:A.pw};
+        sheet.inert=true;error.textContent='Сохраняем…';
         try{
-          const r=await act('adminWinnerSave',changes);
-          if(!r){error.textContent='Не сохранено. Проверьте сообщение сервера.';return;}
+          const r=await Nomerok.saveOrder(orderBase,w,payload,false,()=>save.isConnected&&A.pw===payload.password);
+          if(!r.ok){
+            if(r.error?.code==='AUTH')logout();
+            error.textContent=r.error?.message||'Не удалось сохранить заказ';return;
+          }
+          for(const k of ['recipient','phone','pvz','address'])changes[k]=payload[k];
           if(w.orderVk)A.players=null;
-          const released=(w.parcel||[]).some(g=>!changes.giftIds.includes(g.id));
           Object.assign(w,changes,{rev:r.rev,notes:r.notes,parcel:r.parcel});
           available[w.key]=gifts.filter(x=>!changes.giftIds.includes(x.g.id)&&!(w.parcel||[]).some(y=>y.id===x.g.id)).map(x=>x.g);
           if(save.isConnected)closeModal();
-          draw();toast('Карточка сохранена');if(r.accelerated)toast('Проверены бонусы ускорения. Обновляем даты.');if(released||w.create||r.accelerated||pricing)await load();
-        }finally{save.disabled=false;}
+          draw();toast('Карточка сохранена');if(r.accelerated)toast('Проверены бонусы ускорения. Обновляем даты.');await load();
+        }catch(e){error.textContent='Не удалось подтвердить сохранение. Проверьте соединение и заказ.';}
+        finally{sheet.inert=false;save.disabled=false;}
       },true);
       const due=h('p',{'aria-live':'polite'});
       const updateDue=()=>{

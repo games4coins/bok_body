@@ -673,6 +673,59 @@
     });
   }
 
+  function chooseDelivery(label,local,remote){
+    return new Promise(resolve=>{
+      const dialog=document.createElement('dialog');
+      dialog.style.cssText='max-width:min(420px,86vw);border:0;border-radius:20px;padding:20px;color:#392519;overflow-wrap:anywhere';
+      const title=document.createElement('h3');
+      title.textContent='Изменилось поле «'+label+'». Выберите значение';
+      dialog.append(title);
+      for(const [text,choice] of [['Мой вариант · '+(local||'Пусто'),'local'],['Уже сохранено · '+(remote||'Пусто'),'remote'],['Вернуться к редактированию','cancel']]){
+        const b=document.createElement('button');
+        b.type='button';b.className='btn btn-soft btn-block';
+        b.style.cssText='margin-top:12px;white-space:normal;height:auto;overflow-wrap:anywhere;padding:14px';
+        b.textContent=text;b.onclick=()=>dialog.close(choice);dialog.append(b);
+      }
+      dialog.onclose=()=>{dialog.remove();resolve(dialog.returnValue);};
+      document.body.append(dialog);dialog.showModal();
+    });
+  }
+
+  async function saveOrder(base,shown,data,own,active,choose=chooseDelivery){
+    const labels={recipient:'ФИО',address:'Адрес доставки',pvz:'Способ доставки',phone:'Телефон'};
+    const auth=own?{vkAccessToken:data.vkAccessToken}:{password:data.password};
+    const send=body=>api.post(own?'vkOrderDelivery':'adminWinnerSave',body);
+    const stop=message=>({ok:false,error:{code:'STALE',message}});
+    const first=await send({...data});
+    if(first.ok||first.error?.code!=='STALE'||data.create||data.merge||!active())return first;
+    const list=await api.post(own?'vkMyOrders':'adminWinnerList',auth);
+    if(!list.ok)return list;
+    const matches=(own?list.orders:list.items)?.filter(x=>x.id===base.id);
+    const latest=matches?.[0];
+    if(!active()||matches?.length!==1||!Number.isInteger(latest.rev)||latest.rev<=base.rev||
+       latest.refunded||latest.refundPending||own&&['Отправлен','Получен'].includes(latest.status))
+      return stop('Заказ недоступен для повторного сохранения. Проверьте его статус.');
+    // Admin writes the entire card. Retry only when other persisted fields are unchanged.
+    if(!own && ['key','kind','status','won','ship','due','paidOn','model','mods','cost','options','qty','hidden','notes','parcel','spec','tickets','discount','event']
+      .some(k=>JSON.stringify(base[k])!==JSON.stringify(latest[k])))
+      return stop('Изменились и другие данные заказа. Скопируйте свои правки и обновите список.');
+    const merged={...data,rev:latest.rev};
+    for(const k of Object.keys(labels)){
+      const before=String(base[k]||'').trim(),remote=String(latest[k]||'').trim(),local=data[k];
+      if(remote===before||local===remote)continue;
+      if(local===String(shown[k]||'').trim()){merged[k]=remote;continue;}
+      if(!active())return first;
+      const choice=await choose(labels[k],local,remote);
+      if(choice==='remote')merged[k]=remote;
+      else if(choice!=='local')return stop('Сохранение отменено. Ваши правки остались в форме.');
+    }
+    if(!active())return first;
+    const result=await send(merged);
+    if(result.ok)Object.assign(data,merged);
+    else if(result.error?.code==='STALE')return stop('Запись снова изменилась. Ваши правки остались в форме. Нажмите «Сохранить» ещё раз.');
+    return result;
+  }
+
   // The cabinet endpoint already restricts its response to the authenticated owner.
   function deliveryDraft(w, history, own=false) {
     if ((!own && !String(w.key||'').trim()) || (!w.create && w.rev!==0) ||
@@ -693,5 +746,5 @@
     return draft;
   }
 
-  global.Nomerok = { deliveryDraft, sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
+  global.Nomerok = { saveOrder, deliveryDraft, sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
 })(window);
