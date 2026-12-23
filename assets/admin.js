@@ -1714,7 +1714,7 @@
       }
       function applyQuote(){
         if(!model.value.trim()&&pricing?.groups.some(g=>g.service&&g.items.some(t=>parts.read().config[t.id]))){
-          model.value=svc;qty.value='0';
+          model.value=svc;qty.value='0';model.dispatchEvent(new Event('change'));
         }
         const q=quote();recalculated=true;
         if(!q){quoteNote.textContent='Выберите модель или укажите количество услуг.';return;}
@@ -1812,7 +1812,7 @@
         w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
         w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
         contact,h('div',{class:'bp-admin-pair'},field('Этап',status),field('Тел в заказе · 0 для услуг',qty)),
-        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,window.BokModelMenu?window.BokModelMenu(pick,choices,'Модель тела или услуги',w.model):field('Модель тела или услуги',pick),optionPanel,
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,window.BokModelMenu?window.BokModelMenu(pick,choices,'Модель тела или услуги',model):field('Модель тела или услуги',pick),optionPanel,
         h('div',{class:'bp-admin-pair'},field('Тело или услуги',model),field('Стоимость, ₽',cost)),
         field(shop?'Сумма к оплате, ₽':'Доплата, ₽',amount),
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,

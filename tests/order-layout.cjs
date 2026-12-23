@@ -37,6 +37,8 @@ async function testForm(admin){
   const search=q('.bm-menu input');
   search.value='28.5';search.dispatchEvent(new Event('input'));
   if(document.querySelectorAll('.bm-row').length!==2)throw Error('model search');
+  search.value='27см Полина';search.dispatchEvent(new Event('input'));
+  if(document.querySelectorAll('.bm-row').length!==1||!q('.bm-row').textContent.includes('Полина'))throw Error('combined search');
   search.value='';search.dispatchEvent(new Event('input'));
   document.querySelectorAll('.bm-row')[index-1].click();
   if(menu.open||!q('.bm-row[aria-pressed=true]'))throw Error('model choice');
@@ -59,6 +61,16 @@ async function testForm(admin){
    if(width<900&&getComputedStyle(q('.bp-bill')||q('.sheet')).position==='sticky')failures.push([width,'overlay']);
   }
  }
+ const menu=q('.bm-menu');
+ const end=Array.from(document.querySelectorAll('.bm-row')).at(-1);
+ end.click();await wait();
+ const cost=q('[placeholder="В рублях"]');
+ if(admin){cost.value='12345';cost.dispatchEvent(new Event('input'));}
+ menu.open=true;await wait();
+ const viewport=q('.bm-list').getBoundingClientRect(),pos=end.getBoundingClientRect();
+ if(pos.bottom>viewport.bottom+1||pos.top<viewport.top-1)throw Error('lost current selection');
+ end.click();
+ if(admin&&cost.value!=='12345')throw Error('manual price overwritten');
  return JSON.stringify(failures.slice(0,8));
 }
 try{
