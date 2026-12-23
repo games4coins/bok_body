@@ -505,9 +505,9 @@
       const closed=['Отправлен','Получен'].includes(w.status);
       const note=h('p',{role:'status',class:'hint'});
       const inputs={};
-      const fields=[['recipient','ФИО получателя',180],['phone','Телефон получателя',48],['address','Адрес доставки или адрес ПВЗ',500],['pvz','Служба доставки и код ПВЗ',250]].map(([k,label,maxlength])=>{
+      const fields=[['recipient','ФИО получателя',180],['phone','Телефон получателя',48],['address','Адрес доставки',500],['pvz','Предпочитаемый способ доставки',250]].map(([k,label,maxlength])=>{
         if(closed)return h('div',null,label+' · '+(w[k]||'—'));
-        inputs[k]=h('input',{class:'input',type:k==='phone'?'tel':'text',maxlength,value:w[k]||'','aria-label':label,oninput:()=>{note.textContent='Изменения не сохранены';}});
+        inputs[k]=h('input',{class:'input',type:k==='phone'?'tel':'text',maxlength,placeholder:k==='pvz'?'ОЗОН, Яндекс, СДЭК, WB, Почта РФ':'',value:w[k]||'','aria-label':label,oninput:()=>{note.textContent='Изменения не сохранены';}});
         return h('label',{class:'field',style:{display:'block',marginTop:'8px'}},label,inputs[k]);
       });
       const save=h('button',{class:'btn btn-primary btn-block',type:'button',onclick:async()=>{
@@ -515,7 +515,7 @@
         const data={vkAccessToken:token,id:w.id,rev:w.rev};
         for(const k in inputs)data[k]=inputs[k].value.trim();
         if(!data.recipient||!(data.pvz||data.address)||!/^\d{7,15}$/.test(data.phone.replace(/[ ()+\-]/g,''))){
-          note.textContent='Укажите ФИО, телефон (7–15 цифр) и адрес или ПВЗ.';return;
+          note.textContent='Укажите ФИО, телефон (7–15 цифр) и адрес или способ доставки.';return;
         }
         save.disabled=true;toggle.disabled=true;
         Object.values(inputs).forEach(i=>i.disabled=true);
@@ -548,7 +548,7 @@
         if(!active()){fill(list,'Откройте кабинет заново.');return;}
         if(!r.ok){fill(list,r.error?.message||'Не удалось загрузить заказы');return;}
         toggle.textContent='Обновить мои заказы и обмены';
-        fill(list,r.orders.length?r.orders.map(card):'Побед и обменов пока нет.');
+        fill(list,r.orders.length?r.orders.map(w=>card(Nomerok.deliveryDraft(w,r.orders,true))):'Побед и обменов пока нет.');
       }catch(e){fill(list,'Ошибка связи. Попробуйте ещё раз.');}
       finally{toggle.disabled=false;}
     }

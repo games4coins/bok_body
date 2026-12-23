@@ -1596,7 +1596,7 @@
         rows,btn('+ Добавить модель',()=>add().focus()),save,btn('Отменить изменения',reset));
       return box;
     }
-    let items=[],stages=[],filter,available={};
+    let historyRows=[],items=[],stages=[],filter,available={};
     function draw(){
       const term=norm(search.value.trim().replace(/^№/,''));
       const rows=items.filter(w=>(!people.selectedIndex||people.value===(w.key||w.name))&&inPeriod(w,deadlineFilter.selectedIndex)&&(!payments.selectedIndex||payment(w)===payments.selectedIndex)&&(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
@@ -1643,6 +1643,7 @@
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
     }
     function edit(w){
+      w=Nomerok.deliveryDraft(w,historyRows);
       if(w.refunded)return openModal([h('h3',null,w.name),h('p',null,w.status+' · '+w.refunded+' ном.'),h('p',null,w.model+' · '+w.options)]);
       const svc='Услуги мастерской';
       const choices=models.items.filter(([n])=>n!=='3D печать');
@@ -1747,7 +1748,7 @@
       const originalSelection=chosenMods().join(', '),originalExtra=extra.value;
       const contact=/^[1-9]\d{0,14}$/.test(w.vkId)?h('a',{class:'btn btn-soft btn-block',target:'_blank',rel:'noopener noreferrer',
         href:'https://vk.ru/gim227093583/convo/'+w.vkId+'?entrypoint=list_all'},shop?'Связаться с клиентом в ВК':'Связаться с победителем в ВК'):h('p',{class:'hint'},'Для связи проверьте привязку VK ID участника.');
-      const address=input('address',500,'Город, улица, дом'),pvz=input('pvz',250,'Служба доставки и код ПВЗ'),phone=input('phone',48,'+7');
+      const address=input('address',500,'Город, улица, дом'),pvz=input('pvz',250,'ОЗОН, Яндекс, СДЭК, WB, Почта РФ'),phone=input('phone',48,'+7');
       phone.setAttribute('type','tel');
       const copyField=(label,el)=>h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'end',gap:'6px',marginBottom:'8px'}},
         field(label,el),h('button',{class:'btn btn-soft btn-sm',type:'button','aria-label':'Копировать · '+label,onclick:async()=>{
@@ -1818,7 +1819,7 @@
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
         h('p',{class:'hint'},'Укажите 0, если оплата не требуется. Пустое поле означает, что сумма пока неизвестна.'),
         paymentBox,approval&&!w.mods?null:menu,extra,field('Опции',options),h('h4',null,'Доставка'),
-        copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('ПВЗ',pvz),copyField('Телефон получателя',phone),
+        copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('Предпочитаемый способ доставки',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
         approval?h('label',{class:'sw'},approved,'Утвердить итоговую комплектацию и цену для клиента'):null,
         h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
@@ -1828,7 +1829,7 @@
       const r=await act('adminWinnerList');
       if(!r){fill(root,title,btn('Повторить загрузку',load));return;}
       if(!r.available){fill(root,title,h('p',null,'Обновите сервер до версии 6.7.76'),btn('Обновить',load));return;}
-      models=r.models||{rev:0,items:[]};available=r.available;items=r.items.filter(w=>!shop||w.kind==='ЗАКАЗ');stages=r.stages;
+      models=r.models||{rev:0,items:[]};available=r.available;historyRows=r.items;items=historyRows.filter(w=>!shop||w.kind==='ЗАКАЗ');stages=r.stages;
       const prev=filter?.selectedIndex||0,person=people?.value,period=deadlineFilter?.selectedIndex||0;
       filter=choice('Этап',['Все этапы',...stages]);filter.selectedIndex=prev;
       deadlineFilter=choice('Отгрузка',['Любой срок','Просрочено','Ближайшие 7 дней','Без даты']);deadlineFilter.selectedIndex=period;

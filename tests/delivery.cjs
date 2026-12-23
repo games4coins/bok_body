@@ -1,0 +1,16 @@
+const assert=require('node:assert/strict');
+const src=require('node:fs').readFileSync('assets/common.js','utf8');
+const draft=Function(src.slice(src.indexOf('  function deliveryDraft'),src.indexOf('  global.Nomerok ='))+';return deliveryDraft')();
+const w={id:'win',key:'a',rev:0,won:'2026-12-23'};
+const old={id:'shop',key:'a',recipient:'Иванова',phone:'1234567',address:'А',pvz:'WB',won:'2026-12-20'};
+const rows=[old,{...old,id:'2',won:'2026-12-22',address:'Б',pvz:'ОЗОН'},{...old,key:'b',won:w.won,recipient:'Другой'}];
+assert.equal(draft(w,rows).address,'Б');
+assert.equal(draft({...w,create:true},rows).pvz,'ОЗОН');
+assert.equal(draft({...w,key:''},rows).phone,undefined);
+assert.equal(draft({...w,rev:1},rows).address,undefined);
+assert.equal(draft({...w,recipient:'Другая'},rows).phone,undefined);
+assert.equal(draft(w,[{...old,refunded:1}]).phone,undefined);
+assert.equal(draft(w,[{...old,won:'2026-12-24'}]).phone,undefined);
+assert.equal(draft({...w,key:undefined},[{...old,key:undefined}],true).phone,old.phone);
+assert.equal(w.address,undefined);
+console.log('Delivery tests passed');

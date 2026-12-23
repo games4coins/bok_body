@@ -673,5 +673,25 @@
     });
   }
 
-  global.Nomerok = { sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
+  // The cabinet endpoint already restricts its response to the authenticated owner.
+  function deliveryDraft(w, history, own=false) {
+    if ((!own && !String(w.key||'').trim()) || (!w.create && w.rev!==0) ||
+        w.refunded || ['Отправлен','Получен'].includes(w.status)) return w;
+    const fields=['recipient','phone','address','pvz'];
+    const value=(row,k)=>String(row[k]||'').trim();
+    const draft={...w};
+    const candidates=history.filter(r=>r.id!==w.id && !r.refunded && !r.refundPending &&
+      (own || r.key===w.key) && (!w.won || !r.won || r.won<=w.won) &&
+      fields.some(k=>value(r,k))).sort((a,b)=>String(b.won||'').localeCompare(a.won||'') ||
+        (b.row||0)-(a.row||0));
+    for(const r of candidates){
+      // Never combine conflicting recipients or destinations.
+      if(fields.some(k=>value(draft,k)&&value(r,k)&&value(draft,k)!==value(r,k))) continue;
+      for(const k of fields) if(!value(draft,k)&&value(r,k)) draft[k]=value(r,k);
+      if(fields.every(k=>value(draft,k))) break;
+    }
+    return draft;
+  }
+
+  global.Nomerok = { deliveryDraft, sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
 })(window);
