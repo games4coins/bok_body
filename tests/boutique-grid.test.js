@@ -8,7 +8,7 @@ assert(start>0&&end>start,'boutique view code must be present');
 const fragment=text.slice(start,end);
 const make=(tag,attrs,...children)=>({tag,attrs:attrs||{},children:children.flat(Infinity).filter(Boolean)});
 const state={
- tab:'grid',sel:new Set(),gridHighlight:null,gridFacesUntil:0,gridFacesTimer:null,
+ tab:'grid',sel:new Set(),unlock:new Map(),gridHighlight:null,gridFacesUntil:0,gridFacesTimer:null,
  st:{event:{number:233},bookings:[
  {code:'A',name:'Участник А',photo:'avatar-a',numbers:[2,3]},
  {code:'B',name:'Участник Б',photo:'',numbers:[4]}
@@ -53,3 +53,4 @@ const buttons=findAll(view,x=>x.tag==='button'&&x.attrs.class&&x.attrs.class.inc
 for(const suffix of ['reset','block','manual','deposit'])assert(buttons.some(b=>b.attrs.class.includes('bok-admin-'+suffix)),suffix+' button missing');
 assert.equal(opened,1);
 console.log('Boutique Board: 5 legend statuses, highlight, 6s avatars, second tap, selection and 4 actions PASS');
+

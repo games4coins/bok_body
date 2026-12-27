@@ -1,7 +1,7 @@
 // Reuse the lightweight DOM before the registry scenarios.
 const harness=require('fs').readFileSync(__dirname+'/ui76.cjs','utf8').split("run('admin',")[0];
 eval(harness+`
-run('admin','  // ───── Запуск','window.ui={A,eventStart,mskMillis,gridView,startPicker};renderTab=()=>{};');
+run('admin','  // ───── Запуск','act=async(action,body)=>{window.saved={action,body};return true};window.ui={settingsView,A,eventStart,mskMillis,gridView,startPicker};renderTab=()=>{};');
 const {A,eventStart,mskMillis,gridView,startPicker}=ctx.ui;
 assert.equal(eventStart('27.12.2026 в 16:00 МСК'),'2026-12-27T16:00');
 assert.equal(eventStart('2 сентября 2027 в 9:05 МСК'),'2027-09-02T09:05');
@@ -18,6 +18,18 @@ assert.equal(A.unlock.size,2);
 assert(hasText(gridView(),'Разблокировать'));
 click(tile(3));assert.equal(A.unlock.size,1);
 A.st.tickets[0].code='new';gridView();assert.equal(A.unlock.size,0);
+click(tile(2));click(tile(3));click(buttonByText(gridView(),'Разблокировать'));
+const accept=buttonByText(body,'Разблокировать выбранные');
+await accept.listeners.click[0]({currentTarget:accept});
+assert.equal(ctx.saved.action,'adminUnblock');
+assert.equal(ctx.saved.body.codes[2],'new');assert.equal(ctx.saved.body.codes[3],'y');
+FEl.prototype.matches=function(sel){return sel===this.tag};
+A.st.form=[{key:'eventDate',type:'text',value:'01.01.2099 в 10:00'},{key:'bookingOpen',type:'yesno',value:'ДА'}];
+const view=ctx.ui.settingsView();
+const enable=findAll(view,e=>e.attrs.type==='checkbox')[0];enable.checked=true;enable.listeners.change.forEach(f=>f());
+await buttonByText(view,'Сохранить настройки').listeners.click[0]();
+assert.equal(ctx.saved.body.startAt,Date.UTC(2099,0,1,7));
+assert.equal(ctx.saved.body.startEvent,'251');
 console.log('MSK schedule and blocked selection PASS');
 process.exit(0);
 })();
