@@ -92,7 +92,8 @@
 
   function renderBanner() {
     const st = S.st;
-    if (st.paused) fill(bannerEl, h('div', { class: 'banner warn' }, h('span', null, '⏸'),
+    if(st.startAt) fill(bannerEl,h('div',{class:'banner info'},'Приём броней откроется '+fmtDT(st.startAt,180)+' МСК.'+(st.paused?' Таймеры на паузе.':'')));
+    else if (st.paused) fill(bannerEl, h('div', { class: 'banner warn' }, h('span', null, '⏸'),
       h('span', null, (st.pauseMessage || 'Технический перерыв.') + ' Уже оформленные брони не сгорят: их таймеры остановлены.')));
     else if (!st.open) fill(bannerEl, h('div', { class: 'banner info' }, h('span', null, 'ℹ️'), h('span', null, 'Приём броней закрыт. Список участников доступен ниже.')));
     else fill(bannerEl);
@@ -2298,7 +2299,7 @@
       if(document.hidden)return;
       await refresh(false,true);
       scheduleRefresh();
-    },Math.max(POLL_MIN_MS,pollDelay())+jitter);
+    },Math.min(Math.max(POLL_MIN_MS,pollDelay())+jitter,S.st?.startAt?Math.max(1500,S.st.startAt-nowMs()+150+jitter):Infinity));
   };
   refresh().finally(scheduleRefresh);
   setInterval(tickTimers,1000);

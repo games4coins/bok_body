@@ -2220,3 +2220,10 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
  .bm-menu>summary::after{margin-right:1px}
  .bm-menu .bm-title{letter-spacing:-.028em}
 }
+
+.bok-start{margin:12px 0 18px;padding:14px;border:1px solid #e8cdb8;border-radius:16px;background:#fff8f1;min-width:0}
+.bok-start .sw{display:flex;align-items:center;gap:10px;font-weight:700;color:#713516;cursor:pointer}
+.bok-start .input{display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:12px 0;font-size:16px}
+.bok-start .hint{margin-top:8px;line-height:1.45}
+.bok-unlock-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
+.bok-admin-selection .bok-admin-selection-numbers{max-height:4.5em;overflow:auto}

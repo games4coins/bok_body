@@ -6,7 +6,7 @@
   const POLL_MS = 10000;
   const root = document.getElementById('app');
   const A = {
-    pw: '', st: null, tab: 'queue', filter: 'attention', q: '', sel: new Set(),
+    pw: '', st: null, tab: 'queue', filter: 'attention', q: '', sel: new Set(), unlock: new Map(),
     players: null, rules: null, pq: '', known: null, draft: {}, sound: store('nomerok_sound') !== '0', poll: null,
     depositBalances: null, depositFetchedAt: 0, depositFlight: null,
     gridHighlight: null, gridFacesUntil: 0, gridFacesTimer: null
@@ -41,6 +41,7 @@
 
   function setState(st) {
     detectNew(st);
+    if(A.st?.event?.number!==st.event?.number){ A.sel.clear(); A.unlock.clear(); }
     A.st = st;
     renderTop();
     // Polling must never unmount a field while the user is entering text.
@@ -177,7 +178,7 @@
       label, badge ? h('span', { class: 'badge' }, badge) : null);
     fill(topEl,
       h('a', { class: 'tab', href: 'index.html', title: 'Страница бронирования для участников' }, '← К бронированию'),
-      h('span', { class: 'brand' }, 'Эфир №' + st.event.number),
+      h('span', { class: 'brand' }, 'Эфир №' + st.event.number + (st.startAt?' · Старт '+fmtDT(st.startAt,180)+' МСК':'')),
       h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', 'Реестр'), tab('orders','📦 Заказы'), tab('workload','Загрузка'), tab('congrats','🎉 Поздравление'), tab('games','🏅 Игры'), tab('settings', 'Настройки')),
       h('span', { class: 'grow' }),
       h('button', { class: 'tab', title: 'Заморозить / возобновить бронирование', onclick: () => setPause(!st.paused) }, st.paused ? '▶ Возобновить' : '⏸ Перерыв'),
@@ -1179,8 +1180,35 @@
     }, GRID_FACE_MS);
     renderTab();
   }
+  function unlockBar(st) {
+    const numbers = [...A.unlock.keys()].sort((a,b)=>a-b);
+    const payload = {numbers,event:String(st.event.number),codes:Object.fromEntries(A.unlock)};
+    return h('div',{class:'actionbar bok-admin-actionbar',role:'region','aria-label':'Разблокировка'},
+      h('div',{class:'bok-admin-selection'},h('strong',null,'Выбрано: '+numbers.length),
+        h('span',{class:'bok-admin-selection-numbers'},list(numbers))),
+      h('div',{class:'bok-unlock-buttons'},
+        h('button',{class:'btn btn-ghost btn-sm',onclick:()=>{A.unlock.clear();renderTab();}},'Сбросить'),
+        h('button',{class:'btn btn-primary btn-sm',onclick:()=>{
+          openModal([h('h3',null,'Разблокировать номерки?'),
+            h('p',{class:'lead'},'Эфир №'+payload.event+' · Всего: '+numbers.length),
+            h('p',null,list(numbers)),
+            h('button',{class:'btn btn-primary btn-block',onclick:async e=>{
+              const btn=e.currentTarget;
+              btn.disabled=true;
+              try {
+                const r=await act('adminUnblock',payload,'Разблокировано: '+numbers.length);
+                if(r){A.unlock.clear();closeModal();renderTab();}
+              } finally {btn.disabled=false;}
+            }},'Разблокировать выбранные'),
+            h('button',{class:'btn btn-ghost btn-block',onclick:closeModal},'Отмена')]);
+        }},'Разблокировать')));
+  }
+
   function gridView() {
     const st = A.st;
+    const current=new Map(st.tickets.map(t=>[t.n,t]));
+    for(const [n,code] of A.unlock) if(current.get(n)?.s!=='b'||current.get(n).code!==code) A.unlock.delete(n);
+    for(const n of A.sel) if(current.get(n)?.s!=='f') A.sel.delete(n);
     const counts = { f: 0, p: 0, a: 0, t: 0, b: 0 };
     const bookings = new Map(st.bookings.map(b => [String(b.code), b]));
     st.tickets.forEach(t => { if (Object.prototype.hasOwnProperty.call(counts, t.s)) counts[t.s]++; });
@@ -1188,22 +1216,28 @@
     const highlight = A.gridHighlight;
     const occupied = state => state === 'p' || state === 'a' || state === 't';
     const tiles = st.tickets.map(t => {
-      const on = A.sel.has(t.n), isFree = t.s === 'f';
+      const on = t.s==='b'?A.unlock.has(t.n):A.sel.has(t.n), isFree = t.s === 'f';
       const booked = occupied(t.s) && bookings.get(String(t.code));
       const showFace = !gridQuality.isLite() && facesOn && !!booked;
       const filtered = highlight !== null && t.s !== highlight;
       const label = GRID_STATUSES[t.s] ? GRID_STATUSES[t.s].label.toLowerCase() : 'неизвестен';
       const attrs = {
         type: 'button',
-        class: 'tile bok-admin-ticket ' + (isFree && on ? 't-sel' : GRID_STATUSES[t.s] ? GRID_STATUSES[t.s].tile : '') +
+        class: 'tile bok-admin-ticket ' + (on ? 't-sel' : GRID_STATUSES[t.s] ? GRID_STATUSES[t.s].tile : '') +
           (showFace ? ' bok-admin-ticket-face' : '') +
           (filtered ? ' bok-admin-ticket-dimmed' : '') +
           (highlight === t.s ? ' bok-admin-ticket-spotlight' : ''),
         'aria-label': 'Номерок ' + t.n + ' — ' + (on ? 'выбран' : label) +
           (showFace ? ', ' + String(booked.name || 'участник') + '. Нажмите снова, чтобы открыть бронь' : ''),
-        'aria-pressed': isFree ? String(on) : null,
+        'aria-pressed': isFree || t.s==='b' ? String(on) : null,
         title: '№' + t.n + ' · ' + (showFace ? String(booked.name || 'Участник') : label),
         onclick: () => {
+          if ((isFree && A.unlock.size)||(t.s==='b' && A.sel.size)) return toast('Сначала сбросьте текущий выбор');
+          if(t.s==='b'){
+            if(on) A.unlock.delete(t.n); else A.unlock.set(t.n,t.code);
+            renderTab();
+            return;
+          }
           if (isFree) {
             if (on) A.sel.delete(t.n); else A.sel.add(t.n);
             renderTab();
@@ -1234,7 +1268,7 @@
         h('span', { class: 'bok-admin-status-name' }, item.label),
         h('strong', { class: 'bok-admin-status-count num' }, String(counts[state])));
     });
-    const controls = nums.length ? h('div', {
+    const controls = A.unlock.size ? unlockBar(st) : nums.length ? h('div', {
       class: 'actionbar bok-admin-actionbar', role: 'region',
       'aria-label': 'Действия с выбранными номерками'
     },
@@ -1258,7 +1292,7 @@
             h('b', { class: 'num' }, String(all)),
             h('small', null, 'номерков'))),
         h('p', { class: 'bok-admin-grid-hint' },
-          gridQuality.isLite()?'Выберите свободные номерки. Нажмите на занятый, чтобы открыть бронь.':'Выберите свободные номерки. Нажмите на занятый, чтобы на 6 секунд показать аватарки; повторный тап откроет бронь.'),
+          'Для разблокировки отметьте один или несколько заблокированных номерков. ', gridQuality.isLite()?'Выберите свободные номерки. Нажмите на занятый, чтобы открыть бронь.':'Выберите свободные номерки. Нажмите на занятый, чтобы на 6 секунд показать аватарки; повторный тап откроет бронь.'),
         h('section', { class: 'bok-admin-legend bok-boutique-legend', 'aria-label': 'Интерактивная легенда статусов' },
           h('div', { class: 'bok-admin-legend-heading' },
             h('h3', null, 'Статусы бронирования'),
@@ -1906,7 +1940,7 @@
 
   // Release diagnostics are read-only: never call prize/booking mutations.
   function systemDiagnosticsView() {
-    const EXPECTED='6.7.26';
+    const EXPECTED='6.7.92';
     const REQUIRED=['vkCabinetState','achSpin','adminRewardRule',
       'adminUnlockBackfill','adminDepositConfirm','adminDepositCancel','adminDepositAdjust'];
     const result=h('div',{class:'meta',role:'status'},'Проверка ещё не запускалась.');
@@ -1941,19 +1975,83 @@
       h('p',{class:'hint'},'Отметка версии сообщает, какой код отвечает на /exec; не подтверждает фактическую работу отдельных операций или права VK.'));
   }
 
+  function mskInput(ms) {
+    return new Date(ms+10800000).toISOString().slice(0,16);
+  }
+  function mskMillis(value) {
+    const ms=Date.parse(value+':00+03:00');
+    return Number.isFinite(ms)&&mskInput(ms)===value?ms:-1;
+  }
+  function eventStart(text) {
+    const raw=text.toLowerCase().trim();
+    const clock=raw.match(/(?:^|[^0-9])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/);
+    if(!clock||raw.match(/\d{1,2}:\d{2}/g)?.length!==1)return '';
+    const today=mskInput(nowMs()).slice(0,10);
+    const pad=n=>String(n).padStart(2,'0');
+    const iso=raw.match(/\d{4}-\d\d-\d\d/);
+    const ru=raw.match(/\b(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}|\d{2}))?\b/);
+    const months='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+    const named=raw.replace(/\d{1,2}:\d{2}/,'').match(/\b(\d{1,2})\s+([а-яё]+)(?:\s+(\d{4}))?/);
+    let date=today;
+    if(iso)date=iso[0];
+    else if(ru||named){
+      const [,day,month,year]=ru||named;
+      date=(year?year.padStart(4,'20'):today.slice(0,4))+'-'+pad(ru?month:months.indexOf(month)+1)+'-'+pad(day);
+    }else if(!/^(?:в\s*)?\d{1,2}:\d\d(?:\s*мск)?$/.test(raw))return '';
+    const value=date+'T'+pad(clock[1])+':'+clock[2];
+    return mskMillis(value)>0?value:'';
+  }
+
+  function startPicker(source,initial=0,changed=()=>{}) {
+    const enabled=h('input',{type:'checkbox',checked:!!initial});
+    const time=h('input',{type:'datetime-local',class:'input','aria-label':'Начало бронирования по Москве'});
+    let custom=!!initial && mskInput(initial)!==eventStart(source.value);
+    const sync=()=>{custom=false;time.value=eventStart(source.value);changed();};
+    time.value=initial?mskInput(initial):eventStart(source.value);
+    source.addEventListener('input',()=>{if(!custom)sync();});
+    time.addEventListener('input',()=>{custom=true;changed();});
+    const details=h('div',null,time,
+      h('button',{type:'button',class:'btn btn-soft btn-sm',onclick:sync},'Из даты эфира'),
+      h('div',{class:'hint'},'До старта общая бронь закрыта. В указанное время бронь откроется, пауза снимется автоматически.'));
+    details.hidden=!enabled.checked;
+    enabled.addEventListener('change',()=>{details.hidden=!enabled.checked;changed();});
+    return {node:h('div',{class:'bok-start'},h('label',{class:'sw'},enabled,'Автостарт брони · МСК'),details),
+      value:()=>enabled.checked?mskMillis(time.value):0,enabled};
+  }
+
   function settingsView() {
     const byKey = {};
     A.st.form.forEach((f) => { byKey[f.key] = f; });
     A.draft = {};
+    const fields=A.st.form.map(f=>control(f));
+    const field=key=>fields[A.st.form.findIndex(f=>f.key===key)].querySelector('input');
+    const initial=A.st.startAt||0, startEvent=String(A.st.event.number);
+    const manual=field('bookingOpen');
+    const plan=startPicker(field('eventDate'),initial);
+    plan.enabled.addEventListener('change',()=>{
+      if(plan.enabled.checked){manual.checked=false;delete A.draft.bookingOpen;}
+      else {manual.checked=byKey.bookingOpen.value.trim().toUpperCase()==='ДА';delete A.draft.bookingOpen;}
+    });
+    manual.addEventListener('change',()=>{
+      if(manual.checked&&plan.enabled.checked){
+        plan.enabled.checked=false;
+        plan.enabled.dispatchEvent(new Event('change'));
+        manual.checked=true;A.draft.bookingOpen='ДА';
+      }
+    });
+    fields.splice(A.st.form.findIndex(f=>f.key==='eventDate')+1,0,plan.node);
     const saveBtn = h('button', { class: 'btn btn-primary btn-block', onclick: async () => {
-      if (!Object.keys(A.draft).length) { toast('Нет изменений'); return; }
+      const startAt=plan.value();
+      const schedule=startAt!==initial || (startAt&&A.draft.eventNumber!==undefined);
+      if(schedule&&startAt&&startAt<=nowMs())return toast('Укажите будущие дату и время по Москве');
+      if(!schedule && !Object.keys(A.draft).length) { toast('Нет изменений'); return; }
       saveBtn.disabled = true;
-      const r = await act('adminSettings', { updates: A.draft }, 'Настройки сохранены');
+      const r = await act('adminSettings', { updates: A.draft, ...(schedule?{startAt,startEvent,previousStart:initial}:{}) }, 'Настройки сохранены');
       saveBtn.disabled = false;
       if (r) renderTab();
     } }, 'Сохранить настройки');
     return h('div', null, systemDiagnosticsView(), h('section', { class: 'card' },
-      h('div', { class: 'set-group' }, h('h3', null, 'Параметры эфира и бронирования'), A.st.form.map((f) => control(f))),
+      h('div', { class: 'set-group' }, h('h3', null, 'Параметры эфира и бронирования'), fields),
       saveBtn,
       h('p', { class: 'note-foot' }, 'Время тихих часов и дедлайны считаются в часовом поясе организатора. Изменения часов на подтверждение действуют на новые брони.')),
       h('section', { class: 'card', style: { marginTop: '20px' } },
@@ -2067,7 +2165,8 @@
     });
     let checked = false;
 
-    const body = () => ({ password: A.pw, winners: noWinner ? [] : Array.from(win), newNumber: numInput.value, newDate: dateInput.value, force: force.checked });
+    const nextStart=startPicker(dateInput,0,()=>reset());
+    const body = () => ({ password: A.pw, newStartAt:nextStart.value(), winners: noWinner ? [] : Array.from(win), newNumber: numInput.value, newDate: dateInput.value, force: force.checked });
     const reset = () => { checked = false; btn.textContent = 'Проверить итоги'; btn.className = 'btn btn-primary btn-block'; fill(previewEl); err.textContent = ''; };
     const ready = () => (noWinner || win.size > 0) && (open === 0 || force.checked);
     const refreshBtn = () => { btn.disabled = !ready(); };
@@ -2178,7 +2277,7 @@
         h('label', { class: 'sw', style: { marginTop: '8px' } }, noBox, 'Без победителя')),
       h('div', { class: 'field' }, h('label', null, 'Номер следующего эфира'), numInput),
       h('div', { class: 'field' }, h('label', null, 'Дата и время следующего эфира'), dateInput),
-      achCheck, achInfo, achApply, previewEl, err, btn]);
+      nextStart.node, achCheck, achInfo, achApply, previewEl, err, btn]);
   }
 
   // ───── Игроки ─────
