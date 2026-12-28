@@ -76,6 +76,7 @@
   // ───── Вход ─────
   function savedPw() { return store('nomerok_admin_pw') || ''; }
   function logout() {
+    A.debits=null; A.depositFetchedAt=0; A.depositBalances=null;
     A.pw = ''; A.known = null; A.st = null;
     store('nomerok_admin_pw', null);
     try { sessionStorage.removeItem('nomerok_admin_pw'); } catch (e) { /* ignore */ }
@@ -227,6 +228,12 @@
         A.depositFetchedAt=Date.now();
         A.depositFlight=act('adminDepositList').then(r=>{
           if(r){
+            A.debits=new Map();
+            for(const player of r.players||[])for(const op of player.history||[]){
+              if(op.type!=='СПИСАНИЕ'||!op.booking||!(Number(op.amount)<0))continue;
+              const key=JSON.stringify([String(op.event),String(op.booking)]);
+              if(!A.debits.has(key))A.debits.set(key,-Number(op.amount));
+            }
             A.depositBalances=new Map((r.players||[]).filter(p=>Number(p.balance)>0)
               .map(p=>[String(p.key),Number(p.balance)]));
             // Async deposit refresh must not steal focus from a search or
@@ -948,6 +955,57 @@
     ['all', 'Все', () => true]
   ];
 
+  // Only confirmed bookings of the live grid. Never load archive sheets.
+  const giftPrefix='[Подарок]';
+  function bookingMoney(st, ledger) {
+    const match=String(st.event.priceText||'').trim().match(/^(\d[\d\s]*)\s*(?:₽|р\.?|руб\.?|рублей)?$/i);
+    const unit=match?Number(match[1].replace(/\s/g,'')):0;
+    const price=Number.isSafeInteger(unit)&&unit>0?unit:null;
+    const groups=['Депозит','Донаты','Подарочные'].map(title=>({title,items:[],places:0,sum:0}));
+    const total={places:0,count:0,sum:0,groups,price};
+    for(const b of st.bookings){
+      if(b.status!=='ПОДТВЕРЖДЕНА')continue;
+      const note=String(b.note||''),n=b.numbers.length;
+      const paid=note.match(/ОПЛАЧЕНО ИЗ ДЕПОЗИТА\s*([\d\s]+)\s*₽/i);
+      const debit=ledger?.get(JSON.stringify([String(b.event||st.event.number),String(b.code)]));
+      const deposit=debit>0||/ОПЛАЧЕНО ИЗ ДЕПОЗИТА|^Тестовый баланс:/i.test(note);
+      const gift=!deposit&&b.source==='админ'&&note.startsWith(giftPrefix);
+      const group=groups[deposit?0:gift?2:1];
+      const amount=gift?0:deposit?(debit>0?debit:paid?Number(paid[1].replace(/\s/g,'')):null):price===null?null:price*n;
+      group.items.push({b,amount});
+      group.places+=n;total.places+=n;total.count++;
+      for(const row of [group,total])row.sum=row.sum===null||!Number.isSafeInteger(amount)?null:row.sum+amount;
+    }
+    total.incomplete=Number.isInteger(st.counts?.taken)&&st.counts.taken!==total.places;
+    return total;
+  }
+
+  function bookingMoneyView(st){
+    const data=bookingMoney(st,A.debits);
+    const rub=value=>value===null?'—':value.toLocaleString('ru-RU')+' ₽';
+    const stats=(count,n)=>'Брони '+count+' · Номерки '+n;
+    const more=group=>openModal([
+      h('h3',null,group.title+' · '+rub(group.sum)),
+      h('p',{class:'meta'},'Эфир №'+st.event.number+' · '+stats(group.items.length,group.places)),
+      ...group.items.map(({b,amount})=>h('div',{class:'cash-detail'},
+        h('div',null,h('strong',null,b.name),h('div',{class:'meta'},b.code+' · '+list(b.numbers))),
+        h('b',null,rub(amount))))]);
+    if(data.incomplete)return h('section',{class:'card cash-box'},'Сводка недоступна. Загружены не все подтверждённые брони.');
+    const body=h('div',null,
+      h('div',{class:'cash-grid'},data.groups.map((group,i)=>h('button',{
+        class:'cash-item cash-'+i,type:'button',disabled:!group.items.length,onclick:()=>more(group)},
+        h('span',null,group.title),h('strong',null,rub(group.sum)),
+        h('small',null,stats(group.items.length,group.places))))),
+      data.sum===null?h('div',{class:'hint'},data.groups[1].sum===null?'Уточните цену номерка в настройках.':'Сумма списания не подтверждена журналом депозитов.'):null);
+    body.hidden=!!A.moneyFold;
+    const toggle=h('button',{class:'cash-head',type:'button','aria-expanded':String(!body.hidden),
+      onclick:()=>{A.moneyFold=body.hidden=!body.hidden;toggle.setAttribute('aria-expanded',String(!body.hidden));}},
+      h('span',null,h('b',null,'Финансы эфира №'+st.event.number),
+        h('small',null,stats(data.count,data.places))),
+      h('span',null,h('strong',null,rub(data.sum)),h('small',null,'Итого оплачено')));
+    return h('section',{class:'card cash-box'},toggle,body);
+  }
+
   function queueView() {
     const st = A.st;
     // Keep the input mounted while users type. Rebuilding renderTab() on each
@@ -988,7 +1046,7 @@
         h('b',null,'Свободно '+st.counts.free+' · ждут '+st.counts.pending+
         ' · оплата заявлена '+st.counts.paid+' · подтверждено '+st.counts.taken+
         (st.counts.blocked?' · блок '+st.counts.blocked:''))),
-      chips,search,results);
+      bookingMoneyView(st),chips,search,results);
   }
 
   function timerLine(b) {
@@ -1344,12 +1402,12 @@
     const submit=h('button',{class:'btn btn-primary btn-block',disabled:true,onclick:async()=>{
       const account=accounts.get(picker.value),cost=price*nums.length;
       if(!account||Number(account.balance)<cost)return toast('Недостаточно средств','bad');
-      if(!confirm('Назначить '+list(nums)+' участнику '+account.name+' и списать '+cost+' ₽ с ТЕСТОВОГО баланса?'))return;
+      if(!confirm('Назначить '+list(nums)+' участнику '+account.name+' и списать '+cost+' ₽ с депозита?'))return;
       submit.disabled=true;
       const requestId='grid-'+Date.now()+'-'+Math.random().toString(36).slice(2);
       const r=await act('adminDepositBook',{key:picker.value,numbers:nums,requestId:requestId,note:'Назначено из сетки админки'});
       if(r){
-        A.sel.clear();closeModal();toast('Тестовая бронь назначена');pollOnce();
+        A.depositFetchedAt=0;A.sel.clear();closeModal();toast('Бронь оплачена из депозита');pollOnce();
         await showDepositReceipt({key:picker.value,name:account.name,photo:account.photo,
           numbers:nums,booking:r.booking,players:r.players});
       }else submit.disabled=false;
@@ -1397,7 +1455,12 @@
     const note = h('input', { class: 'input', type: 'text', maxlength: '40', placeholder: 'Заметка (необязательно)' });
     const mode = h('select', { class: 'select' },
       h('option', { value: 'timer' }, 'Ожидает оплаты · с таймером'),
-      h('option', { value: 'confirmed' }, 'Уже оплачена · сразу подтвердить'));
+      h('option', { value: 'confirmed' }, 'Донат · сразу подтвердить'),
+      h('option', { value: 'gift' }, 'Подарочный · 0 ₽'));
+    mode.addEventListener('change',()=>{
+      note.maxLength=mode.value==='gift'?40-giftPrefix.length-1:40;
+      note.placeholder=mode.value==='gift'?'Например, за репост':'Заметка (необязательно)';
+    });
     const err = h('div', { class: 'msg err' });
     let seq = 0, chosen = null;
 
@@ -1480,7 +1543,11 @@
       clearTimeout(timer);
       if (pending) await pending;   // дожидаемся определения имени по ссылке
       if(mode.value==='timer'&&!chosen&&!vk.value.trim()&&!window.confirm('По одному имени бронь не появится в кабинете VK ID. Создать её без привязки?')){btn.disabled=false;return;}
-      const r = await api.post('adminBook', { password: A.pw, name: name.value, vkUrl: vk.value, playerKey: chosen ? chosen.key : '', numbers: nums, mode: mode.value, note: note.value });
+      const gift=mode.value==='gift';
+      if(note.value.trim().startsWith(giftPrefix)||note.value.length>note.maxLength){
+        btn.disabled=false;err.textContent='Уберите метку подарка из заметки или сократите её до '+note.maxLength+' символов.';return;
+      }
+      const r = await api.post('adminBook', { password: A.pw, name: name.value, vkUrl: vk.value, playerKey: chosen ? chosen.key : '', numbers: nums, mode: gift?'confirmed':mode.value, note: gift?giftPrefix+' '+note.value:note.value });
       btn.disabled = false;
       if (!r.ok) { err.textContent = r.error.message; return; }
       setState(r); A.sel.clear(); closeModal(); renderTab(); toast('Забронировано: ' + list(nums));
@@ -1961,7 +2028,7 @@
       const current=String(res.apiVersion||'не указана');
       const versionOk=current===EXPECTED&&missing.length===0;
       fill(result,
-        h('p',null,'Сайт: ',h('b',null,EXPECTED),' · Опубликованный GAS: ',h('b',null,current)),
+        h('p',null,'Админка: ',h('b',null,'6.7.93'),' · Опубликованный GAS: ',h('b',null,current)),
         h('p',null,'Ответ сервера: ',h('b',null,duration+' мс'),' · Отметка релиза: ',String(res.release||'нет')),
         h('div',{class:versionOk?'msg':'msg err'},versionOk?
           '✅ Заявленные серверные функции соответствуют релизу. Это проверка маршрутов по метаданным, а не тест операций.':

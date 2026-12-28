@@ -2227,3 +2227,36 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .bok-start .hint{margin-top:8px;line-height:1.45}
 .bok-unlock-buttons{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}
 .bok-admin-selection .bok-admin-selection-numbers{max-height:4.5em;overflow:auto}
+
+/* Сводка текущего эфира в очереди администратора */
+.card.cash-box{padding:14px;margin-bottom:14px;font-variant-numeric:tabular-nums}
+.cash-box button{font:inherit;border:0;text-align:left;cursor:pointer}
+.cash-box .cash-head{display:flex;width:100%;align-items:center;gap:12px;background:none;color:#40281c;padding:0 3px}
+.cash-head span:nth-child(2){margin-left:auto;text-align:right}
+.cash-head strong{font-size:23px;letter-spacing:-.7px;white-space:nowrap;color:#a34114}
+.cash-head:after{content:"";width:8px;height:8px;border:solid #a34114;border-width:2px 2px 0 0;transform:rotate(-45deg);flex:none;margin:0 3px}
+.cash-head[aria-expanded=false]:after{transform:rotate(135deg)}
+.cash-box small{display:block;font-size:12px;margin-top:3px;line-height:1.45}
+.cash-head small{color:#765f51}
+.cash-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:13px}
+.cash-grid .cash-item{padding:12px;border-radius:13px;font-size:14px;font-weight:600;min-width:0}
+.cash-item:disabled{opacity:1;cursor:default}
+.cash-item:hover:enabled{box-shadow:inset 0 0 0 1px currentColor}
+.cash-item span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:100%;margin-right:7px;background:currentColor}
+.cash-item strong{display:block;font-size:21px;letter-spacing:-.6px;margin-top:4px;white-space:nowrap}
+.cash-item small{font-weight:500}
+.cash-0{background:#edf4ff;color:#2d5687}
+.cash-1{background:#e8f7ef;color:#226347}
+.cash-2{background:#f5eefc;color:#71488e}
+.cash-detail{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-radius:10px;overflow-wrap:anywhere}
+.cash-detail:nth-child(even){background:#faf5ef}
+.cash-detail>b{white-space:nowrap}
+@media(max-width:640px){
+ .card.cash-box{padding:12px}
+ .cash-box .cash-head{font-size:14px;gap:6px;flex-wrap:wrap}
+ .cash-head strong{font-size:19px}
+ .cash-grid{grid-template-columns:1fr;gap:5px}
+ .cash-grid .cash-item{display:grid;grid-template-columns:1fr auto;align-items:center;padding:8px 11px;gap:1px 6px}
+ .cash-item strong{grid-column:2;grid-row:1/3;font-size:18px;margin:0}
+ .cash-item small{margin:0}
+}
