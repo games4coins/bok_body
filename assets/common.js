@@ -318,6 +318,7 @@
     return res;
   }
   const api = {
+    numberStats: () => call('GET','numberStats',{action:'numberStats'}),
     state: () => call('GET', 'state', { action: 'state' }),
     version: () => call('GET', 'version', { action: 'version' }),
     mine: (client) => call('GET', 'mine', { action: 'mine', client }),

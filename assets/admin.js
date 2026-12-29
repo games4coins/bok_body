@@ -182,7 +182,7 @@
       h('span', { class: 'brand' }, 'Эфир №' + st.event.number + (st.startAt?' · Старт '+fmtDT(st.startAt,180)+' МСК':'')),
       h('div', { class: 'tabs' }, tab('queue', 'Брони', attention || ''), tab('grid', 'Сетка'), tab('players', 'Игроки'), tab('gifts', '🎁 Подарки'), tab('deposits', '💳 Балансы'), tab('achievements', '🏆 Ачивки'), tab('winner', 'Реестр'), tab('orders','📦 Заказы'), tab('workload','Загрузка'), tab('congrats','🎉 Поздравление'), tab('games','🏅 Игры'), tab('settings', 'Настройки')),
       h('span', { class: 'grow' }),
-      h('button', { class: 'tab', title: 'Заморозить / возобновить бронирование', onclick: () => setPause(!st.paused) }, st.paused ? '▶ Возобновить' : '⏸ Перерыв'),
+      st.startAt?null:h('button', { class: 'tab', title: 'Заморозить / возобновить бронирование', onclick: () => setPause(!st.paused) }, st.paused ? '▶ Возобновить' : '⏸ Перерыв'),
       h('button', { class: 'tab', title: 'Звуковой сигнал', onclick: toggleSound }, A.sound ? '🔔 Звук' : '🔕 Звук'),
       h('button', {class:'tab bok-grid-mode-top', type:'button',onclick:()=>{gridQuality.set(gridQuality.isLite()?'premium':'lite');stopGridFaces(false);renderTop();if(A.tab==='grid')renderTab();}},gridQuality.isLite()?'◈ Упрощённый':'✦ Премиум'),
       h('button', { class: 'tab', onclick: logout }, 'Выйти'));
@@ -200,7 +200,7 @@
       ? h('div', { class: 'banner warn', style: { margin: '12px 14px 0', flexDirection: 'column', gap: '6px' }, role: 'alert' },
         h('b', null, '⚠ Проверьте настройки'), warns.map((w) => h('div', null, w)))
       : null);
-    fill(pauseEl, st.paused
+    fill(pauseEl, st.startAt?h('div',{class:'pause-on'},'До старта доступны автобронь и любимые номерки. Таймеры оплаты на паузе.'):st.paused
       ? h('div', { class: 'pause-on' }, '⏸ Бронирование заморожено, таймеры стоят. ',
         h('button', { class: 'btn btn-sm btn-primary', style: { marginLeft: '8px' }, onclick: () => setPause(false) }, 'Возобновить'))
       : null);
@@ -2007,7 +2007,7 @@
 
   // Release diagnostics are read-only: never call prize/booking mutations.
   function systemDiagnosticsView() {
-    const EXPECTED='6.7.92';
+    const EXPECTED='6.7.94';
     const REQUIRED=['vkCabinetState','achSpin','adminRewardRule',
       'adminUnlockBackfill','adminDepositConfirm','adminDepositCancel','adminDepositAdjust'];
     const result=h('div',{class:'meta',role:'status'},'Проверка ещё не запускалась.');
@@ -2028,7 +2028,7 @@
       const current=String(res.apiVersion||'не указана');
       const versionOk=current===EXPECTED&&missing.length===0;
       fill(result,
-        h('p',null,'Админка: ',h('b',null,'6.7.93'),' · Опубликованный GAS: ',h('b',null,current)),
+        h('p',null,'Админка: ',h('b',null,'6.7.94'),' · Опубликованный GAS: ',h('b',null,current)),
         h('p',null,'Ответ сервера: ',h('b',null,duration+' мс'),' · Отметка релиза: ',String(res.release||'нет')),
         h('div',{class:versionOk?'msg':'msg err'},versionOk?
           '✅ Заявленные серверные функции соответствуют релизу. Это проверка маршрутов по метаданным, а не тест операций.':
@@ -2161,7 +2161,7 @@
       if(!ticketsByKey.has(b.key))ticketsByKey.set(b.key,[]);
       (Array.isArray(b.numbers)?b.numbers:[]).forEach(n=>ticketsByKey.get(b.key).push(String(n)));
     });
-    const win = new Set();
+    const win = new Set(), winning=new Map();
     let noWinner = false;
     const numInput = h('input', { class: 'input', type: 'text', maxlength: '40', placeholder: 'Номер следующего эфира', value: nextNum });
     const dateInput = h('input', { class: 'input', type: 'text', maxlength: '100', placeholder: 'Например: в 20:00 1 декабря (можно задать позже)' });
@@ -2233,7 +2233,8 @@
     let checked = false;
 
     const nextStart=startPicker(dateInput,0,()=>reset());
-    const body = () => ({ password: A.pw, newStartAt:nextStart.value(), winners: noWinner ? [] : Array.from(win), newNumber: numInput.value, newDate: dateInput.value, force: force.checked });
+    const body = () => ({ password: A.pw, newStartAt:nextStart.value(), drawEvent:cur,
+      winningNumbers:Object.fromEntries([...win].map(k=>[k,Number(winning.get(k).value)])), winners: noWinner ? [] : Array.from(win), newNumber: numInput.value, newDate: dateInput.value, force: force.checked });
     const reset = () => { checked = false; btn.textContent = 'Проверить итоги'; btn.className = 'btn btn-primary btn-block'; fill(previewEl); err.textContent = ''; };
     const ready = () => (noWinner || win.size > 0) && (open === 0 || force.checked);
     const refreshBtn = () => { btn.disabled = !ready(); };
@@ -2248,10 +2249,16 @@
         reset(); refreshBtn();if(typeof filterWinnerRows==='function')filterWinnerRows();
       } });
       boxes.push(cb);
-      return h('label', { class: 'prow', style: { cursor: 'pointer' } }, cb, avatar(pp.name, pp.photo, 32),
+      const opts=ticketsByKey.get(pp.key)||[];
+      const select=h('select',{class:'select','aria-label':'Номерок победителя · '+pp.name,onchange:reset},
+        opts.length>1?h('option',{value:''},'Номерок неизвестен'):null,
+        opts.map(n=>h('option',{value:n},'Выпал №'+n)));
+      winning.set(pp.key,select);
+      return h('div',null,h('label', { class: 'prow', style: { cursor: 'pointer' } }, cb, avatar(pp.name, pp.photo, 32),
         h('div', { class: 'pname' }, h('b', null, pp.name),
           h('div', { class: 'meta' }, pp.tickets + ' номерк. · '+
-            (ticketsByKey.get(pp.key)||[]).map(n=>'№'+n).join(', '))));
+            opts.map(n=>'№'+n).join(', ')))),
+        h('div',{hidden:true,class:'draw-choice'},h('b',null,'Выигравший номерок'),select));
     });
     const winnerSearch=h('input',{class:'input bok-winner-search',type:'search',
       placeholder:'🔎 Поиск по фамилии или номерку (например, 27)',
@@ -2268,6 +2275,7 @@
           norm(String(pp.key)).includes(input)||
           (ticketsByKey.get(pp.key)||[]).some(n=>isTicket?n===input:norm('№'+n).includes(input));
         rows[i].hidden=!match;
+        rows[i].lastElementChild.hidden=!win.has(pp.key);
         if(match)visible++;
       });
       winnerCount.textContent='Найдено: '+visible+' из '+people.length+
@@ -2289,6 +2297,8 @@
 
     btn.addEventListener('click', async () => {
       err.textContent = ''; btn.disabled = true;
+      if(!checked&&[...win].some(k=>!winning.get(k).value)&&
+          !confirm('Выигравший номерок не указан. Пропустить этот результат в рейтинге?')){refreshBtn();return;}
       if (!checked) {
         const r = await api.post('adminArchive', Object.assign(body(), { dryRun: true }));
         if (!r.ok) { err.textContent = r.error.message; refreshBtn(); return; }

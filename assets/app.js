@@ -37,7 +37,64 @@
     h('div', { class: 'players-head' }, h('h2', null, 'Участники'), countChip), searchEl, plistEl,
     h('div', { class: 'note-foot' }, h('span', { class: 'chip' }, '№'), ' подтверждено  ', h('span', { class: 'chip pend' }, '№'), ' ждёт подтверждения'));
 
-  const layout = h('div', { class: 'layout' }, h('div', null, mineEl, gridCard), playersCard);
+  // ЭФИРЫ, row 4 of номерки.xlsx, indexed by event number minus one.
+  const workbookDraws=[17, 7, 12, 24, 25, 10, 29, 2, 26, 4, 36, 25, 42, 7, 28, 23, 17, 8, 23, 5, 13, 33, 9, 45, 45, 3, 3, 36, 18, 21, 21, 3, 43, 36, 46, 28, 22, 7, 39, 16, 5, 42, 33, 35, 42, 26, 48, 24, 4, 13, 47, 12, 1, 48, 12, 4, 42, 27, 31, 31, 40, 26, 12, 18, 30, 40, 37, 12, 1, 2, 18, 9, 50, 22, 12, 42, 36, 25, 5, 42, 52, 48, 44, 14, 14, 54, 14, 47, 53, 7, 18, 3, 59, 7, 58, 9, 48, 1, 46, 40, 50, 40, 16, 26, 20, 39, 13, 7, 19, 50, 46, 47, 5, 43, 47, 37, 47, 28, 32, 1, 46, 3, 28, 29, 9, 42, 7, 41, 22, 35, 11, 6, 19, 1, 15, 48, 19, 12, 22, 40, 56, 54, 54, 17, 14, 34, 59, 59, 53, 3, 48, 13, 29, 63, 17, 62, 59, 54, 23, 76, 30, 22, 49, 4, 61, 41, 58, 59, 23, 66, 2, 4, 34, 9, 43, 31, 5, 41, 14, 14, 18, 65, 21, 40, 52, 43, 27, 19, 28, 26, 35, 9, 29, 50, 41, 63, 42, 17, 5, 57, 13, 9, 59, 25, 19, 8, 22, 8, 30, 43, 18, 12, 27, 12, 8, 33, 35, 58, 15, 67, 43, 17];
+  function drawRanking(extra){
+    const map=new Map();
+    function add(event,n){
+      if(!Number.isInteger(n)||n<1||n>500||!Number.isSafeInteger(event))return;
+      if(!map.has(n))map.set(n,new Set());
+      map.get(n).add(event);
+    }
+    workbookDraws.forEach((n,i)=>add(i+1,n));
+    for(const [event,n] of extra)if(event>workbookDraws.length)add(event,n);
+    const rows=[...map].map(([n,set])=>({n,events:[...set].sort((a,b)=>b-a),count:set.size}))
+      .sort((a,b)=>b.count-a.count||a.n-b.n);
+    rows.forEach((row,i)=>row.rank=i&&rows[i-1].count===row.count?rows[i-1].rank:i+1);
+    return rows;
+  }
+  const drawCard=h('section',{id:'number-rating',class:'card draw-card','aria-label':'Рейтинг номерков'});
+  let drawEvent=null,drawOpen=false,drawRequest=0;
+  function renderDraws(source,pending){
+    const rows=drawRanking(source?.draws||[]);
+    const count=new Set(rows.flatMap(r=>r.events)).size;
+    const max=rows[0].count;
+    const tile=r=>{
+      const size=17+Math.round(20*r.count/max);
+      return h('button',{type:'button',class:'draw-tile'+(r.rank===1?' draw-leader':''),
+        'aria-label':'Номерок '+r.n+', выпадений '+r.count+', показать эфиры',
+        onclick:()=>openModal([h('h3',null,'Номерок №'+r.n),h('p',{class:'lead'},'Место в рейтинге — '+r.rank+' · Выпадений — '+r.count),
+          h('b',null,'Эфиры с этим номерком'),h('div',{class:'chips'},r.events.map(e=>h('span',{class:'chip'},'№'+e))),
+          h('button',{class:'btn btn-soft btn-block',onclick:closeModal},'Вернуться к рейтингу')])},
+        h('small',null,r.rank+' место'),
+        h('b',{style:{fontSize:size+'px'}},String(r.n)),
+        h('span',null,r.count+' '+(r.count%10>=2&&r.count%10<=4&&!(r.count%100>=12&&r.count%100<=14)?'раза':'раз')),
+        h('i',{'aria-hidden':'true'},h('em',{style:{width:(100*r.count/max)+'%'}})));
+    };
+    const grid=h('div',{class:'draw-rank'});
+    const expand=h('button',{type:'button',class:'btn btn-soft btn-block',onclick:()=>{drawOpen=!drawOpen;draw();}});
+    function draw(){
+      fill(grid,(drawOpen?rows:rows.slice(0,4)).map(tile));
+      expand.textContent=drawOpen?'Свернуть рейтинг':'Все номерки с выигрышами · '+rows.length;
+      expand.setAttribute('aria-expanded',String(drawOpen));
+    }
+    draw();
+    fill(drawCard,h('div',{class:'draw-title'},h('h2',null,'Рейтинг номерков'),h('span',null,'Эфиров · '+count)),
+      h('p',{class:'meta'},'Нажмите на номерок, чтобы увидеть его выигрыши.'),grid,expand,
+      h('div',{class:'draw-note'},pending?'Загружаем результаты из базы…':source?
+        (source.skipped?'Без точного номерка пропущено результатов — '+source.skipped+'. ':'')+'Частота прошлых выпадений не влияет на следующий розыгрыш.':
+        ['Показаны эфиры №1–222. ',h('button',{class:'btn btn-ghost btn-sm',onclick:()=>loadDraws(true)},'Повторить загрузку')]));
+  }
+  async function loadDraws(force=false){
+    const event=String(S.st.event.number);
+    if(!force&&drawEvent===event)return;
+    const id=++drawRequest;drawEvent=event;
+    renderDraws(null,true);
+    let response;
+    try{response=await api.numberStats();}catch(e){}
+    if(id===drawRequest)renderDraws(response?.ok&&Array.isArray(response.draws)?response:null,false);
+  }
+  const layout = h('div', { class: 'layout' }, h('div', null, mineEl, gridCard,drawCard), playersCard);
   const app = document.getElementById('app');
   fill(app, heroEl, bannerEl, stepsEl, layout,
     h('div', { class: 'footer' }, 'Время указано по часовому поясу организатора.'));
@@ -74,7 +131,7 @@
     const total = st.counts.total, free = st.counts.free, used = total - free;
     const pct = total ? Math.round((used / total) * 100) : 0;
     document.title = 'Эфир №' + st.event.number + ' — бронирование номерков';
-    const status = st.paused ? '⏸ Технический перерыв' : st.open ? '● Бронь открыта' : 'Бронь закрыта';
+    const status = st.startAt?'Старт '+fmtDT(st.startAt,180)+' МСК':st.paused ? '⏸ Технический перерыв' : st.open ? '● Бронь открыта' : 'Бронь закрыта';
     fill(heroEl, 
       h('div', { class: 'hero-top' }, h('div', { class: 'hero-status' }, h('span', { class: 'pill solid' }, 'Эфир №' + st.event.number), h('span', { class: 'pill' }, status)), h('nav', { class: 'hero-actions', 'aria-label': 'Разделы сервиса' },
         h('button', { class: 'pill admin-link', type: 'button', onclick: openBalances, title: 'Накопленные номерки и пропуски участников' }, '🎟 Балансы'),
@@ -92,7 +149,7 @@
 
   function renderBanner() {
     const st = S.st;
-    if(st.startAt) fill(bannerEl,h('div',{class:'banner info'},'Приём броней откроется '+fmtDT(st.startAt,180)+' МСК.'+(st.paused?' Таймеры на паузе.':'')));
+    if(st.startAt) fill(bannerEl,h('div',{class:'banner info'},'Приём броней откроется '+fmtDT(st.startAt,180)+' МСК.'+' До старта доступны автобронь и любимые номерки в личном кабинете.'));
     else if (st.paused) fill(bannerEl, h('div', { class: 'banner warn' }, h('span', null, '⏸'),
       h('span', null, (st.pauseMessage || 'Технический перерыв.') + ' Уже оформленные брони не сгорят: их таймеры остановлены.')));
     else if (!st.open) fill(bannerEl, h('div', { class: 'banner info' }, h('span', null, 'ℹ️'), h('span', null, 'Приём броней закрыт. Список участников доступен ниже.')));
@@ -1986,7 +2043,7 @@
   function toggle(n) {
     if (S.sel.has(n)) { S.sel.delete(n); }
     else {
-      if (!canBook()) { toast(S.st.paused ? (S.st.pauseMessage || 'Технический перерыв') : 'Приём броней закрыт', 'bad'); return; }
+      if (!canBook()) { toast(S.st.startAt?'До старта выберите бонус в личном кабинете':S.st.paused ? (S.st.pauseMessage || 'Технический перерыв') : 'Приём броней закрыт', 'bad'); return; }
       const allowed = S.st.limits.pending - myPendingCount();
       if (allowed <= 0) { toast('У вас уже есть неподтверждённые номерки — дождитесь подтверждения, тогда можно будет взять ещё.', 'bad', 6500); return; }
       const effectiveLimit=S.st.paused&&S.early?Math.min(1,allowed):allowed;
@@ -2027,11 +2084,12 @@
       if(st&&st.ok){
         startupFailures=0;
         S.st=st;
-        if(S.early&&!st.paused){S.early=null;S.sel.clear();}
+        if(S.early&&(!st.paused||String(st.event.number)!==String(S.early.event))){S.early=null;S.sel.clear();}
         if(api.setPausedCache)api.setPausedCache(st.paused);
         S.loaded=true;
         if(!background||!userEditingField())renderAll();
         refreshMineLater();
+        loadDraws();
       }else if(!S.loaded){
         startupFailures++;
         fill(app,h('section',{class:'card',style:{marginTop:'32px',textAlign:'center'}},

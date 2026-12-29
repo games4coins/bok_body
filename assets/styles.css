@@ -2260,3 +2260,25 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
  .cash-item strong{grid-column:2;grid-row:1/3;font-size:18px;margin:0}
  .cash-item small{margin:0}
 }
+
+/* Рейтинг номерков */
+.card.draw-card{margin-top:16px;padding:clamp(12px,2.4vw,24px);background:linear-gradient(160deg,#fffaf2,#fff 60%);font-variant-numeric:tabular-nums}
+.draw-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.draw-title h2{margin:0;font-size:clamp(18px,3vw,23px);letter-spacing:-.4px}
+.draw-title span{border-radius:20px;padding:6px 11px;background:#f7e7d6;font-size:13px;font-weight:650;color:#874321}
+.draw-card p.meta{margin:7px 0 15px}
+.draw-rank{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:12px}
+.draw-tile{display:grid;justify-items:center;align-items:center;grid-template-rows:auto 46px auto auto;gap:3px;min-width:0;font:inherit;color:#65341d;padding:12px 5px;background:linear-gradient(150deg,#fff,#fff1df);border:1px solid #efdbc5;border-radius:16px;cursor:pointer}
+.draw-tile small{font-size:12px;opacity:.88}
+.draw-tile b{line-height:1;letter-spacing:-.04em}
+.draw-tile span{font-size:14px;font-weight:650}
+.draw-tile i{width:75%;background:#c78d5a30;height:4px;border-radius:9px;margin-top:6px}
+.draw-tile em{display:block;background:#c2682c;height:100%;border-radius:9px}
+.draw-leader{background:linear-gradient(140deg,#88411f,#3c1b10);border-color:#874321;color:#ffdd9b;box-shadow:0 4px 10px #7138141c}
+.draw-leader em{background:#ffcb77}
+.draw-tile:hover,.draw-tile:focus-visible{outline:2px solid #d48748;outline-offset:1px}
+.draw-note{margin-top:12px;color:#806856;font-size:13px;line-height:1.45}
+.draw-choice{padding:10px 12px;background:#fff3e4;border-radius:12px;font-size:14px}
+.draw-choice .select{margin-top:6px}
+@media(max-width:540px){.draw-rank{gap:5px}.draw-tile{border-radius:12px;padding:9px 1px}.draw-tile small{font-size:11px}.draw-tile span{font-size:12px}}
+@media(max-width:359px){.draw-rank{grid-template-columns:repeat(2,minmax(0,1fr))}}

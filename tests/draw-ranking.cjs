@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict');
+const src=require('node:fs').readFileSync('assets/app.js','utf8');
+const ranking=new Function(src.slice(src.indexOf('  const workbookDraws='),src.indexOf('  const drawCard='))+'return drawRanking;')();
+const base=ranking([]);
+assert.equal(base.reduce((n,r)=>n+r.count,0),222);
+assert.equal(base[0].n,12);assert.equal(base[0].count,9);
+assert.equal(base[2].rank,base[3].rank);
+const rows=ranking([[222,7],[223,42],[223,42],[224,0]]);
+assert.equal(rows.reduce((n,r)=>n+r.count,0),223);
+assert.equal(rows[1].rank,1);
+console.log('Draw leaderboard PASS');
