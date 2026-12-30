@@ -1946,11 +1946,11 @@
         stats,
         verified?myOrdersPanel(token):null,
         verified?cabinetOrders(privateData):null,
-        h('a',{href:'play.html',class:'bok-play-entry'},
+        h('a',{href:'play.html?v=6.7.96',class:'bok-play-entry'},
           h('span',{class:'bok-play-entry-gem','aria-hidden':'true'},'🔮'),
           h('span',{class:'bok-play-entry-info'},
             h('strong',null,'BOK PLAY · Выбрать игру'),
-            h('small',null,'Играть бесплатно · недельный рейтинг · приз чемпионке')),
+            h('small',null,'Новинка · Ёлка для Варежки · 4 игры')),
           h('span',{class:'bok-play-entry-arrow','aria-hidden':'true'},'→')),
         authenticated&&privatePlayer?friendBookingPanel(players,privatePlayer):null,
         p.frozen?h('p',{class:'msg bok-cab-freeze-note'},left===null?
@@ -2033,6 +2033,7 @@
 
   function renderAll() {
     renderHero(); renderBanner(); renderSteps(); renderMine(); renderGrid(); renderOverlay(); renderAction(); renderPlayers();
+    boardSnapshot=boardKey(S.st);
   }
 
   function tickTimers() {
@@ -2056,6 +2057,12 @@
   // Single in-flight refresh prevents a slow GAS response from stacking
   // multiple identical requests during the booking rush.
   let refreshFlight=null,mineFlight=null,startupFailures=0;
+  let boardSnapshot='',mineSnapshot='';
+  // Compare only rendered data. A skipped refresh while typing must still paint on blur.
+  function boardKey(st){
+    const {now,...state}=st;
+    return JSON.stringify([state,S.early,gridQuality.isLite()]);
+  }
   // Do not remount focused fields while mobile keyboards are open.
   const userEditingField=()=>{
     const el=document.activeElement;
@@ -2069,7 +2076,10 @@
     mineFlight=api.mine(CLIENT).then(mine=>{
       if(mine&&mine.ok&&S.loaded){
         S.mine=mine.bookings||[];S.quiet=mine.quiet||null;
-        if(!userEditingField()){renderMine();renderAction();}
+        const key=JSON.stringify([S.mine,S.quiet]);
+        if(!userEditingField()&&key!==mineSnapshot){
+          renderMine();renderAction();renderGrid();mineSnapshot=key;
+        }
       }
     }).catch(()=>{}).finally(()=>{mineFlight=null;});
     return mineFlight;
@@ -2087,7 +2097,10 @@
         if(S.early&&(!st.paused||String(st.event.number)!==String(S.early.event))){S.early=null;S.sel.clear();}
         if(api.setPausedCache)api.setPausedCache(st.paused);
         S.loaded=true;
-        if(!background||!userEditingField())renderAll();
+        const key=boardKey(st);
+        if(!background||boardSnapshot!==key){
+          if(!background||!userEditingField())renderAll();
+        }
         refreshMineLater();
         loadDraws();
       }else if(!S.loaded){
@@ -2101,7 +2114,7 @@
             refresh(true);
           }},'Повторить подключение'),
           h('p',{class:'meta',style:{marginTop:'12px'}},'Можно оставить страницу открытой — данные обновятся, когда сервер ответит.'),
-          h('a',{href:'play.html',style:{display:'inline-block',marginTop:'10px'}},'Открыть BOK PLAY')));
+          h('a',{href:'play.html?v=6.7.96',style:{display:'inline-block',marginTop:'10px'}},'Открыть BOK PLAY')));
       }else if(showErr){
         toast('Ответ GAS задерживается. Текущие данные могут устареть; бронирование повторно проверяется сервером.','bad');
       }
@@ -2360,7 +2373,7 @@
     },Math.min(Math.max(POLL_MIN_MS,pollDelay())+jitter,S.st?.startAt?Math.max(1500,S.st.startAt-nowMs()+150+jitter):Infinity));
   };
   refresh().finally(scheduleRefresh);
-  setInterval(tickTimers,1000);
+  setInterval(()=>{if(!document.hidden)tickTimers();},1000);
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){
       if(refreshTimer!==null)clearTimeout(refreshTimer);
@@ -2372,5 +2385,6 @@
       visibilityRefreshAt=now;
       refresh(false,true).finally(scheduleRefresh);
     }else scheduleRefresh();
+    tickTimers();
   });
 })();

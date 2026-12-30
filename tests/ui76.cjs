@@ -30,6 +30,9 @@ class FEl extends FNode {
   remove() { if (this.parent) { this.parent.children = this.parent.children.filter((x) => x !== this); this.parent = null; } }
   addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); }
   removeEventListener() {}
+  get isConnected() {return this.tag==='body'||!!this.parent?.isConnected;}
+  closest(sel) {return this.matches(sel)?this:this.parent?.closest(sel)||null;}
+  get childElementCount(){return this.children.filter(n=>n instanceof FEl).length;}
   get classList() {
     const self = this;
     const set = () => new Set(self.className.split(/\s+/).filter(Boolean));
@@ -44,6 +47,7 @@ class FEl extends FNode {
   set textContent(v) { this.children = [new FText(v)]; }
   focus() {} select() {} setSelectionRange() {}
   matches(sel) {
+    if(sel.startsWith('.'))return this.classList.contains(sel.slice(1));
     if (sel === '[data-act]') return 'data-act' in this.attrs;
     if (sel === 'input[type=search]') return this.tag === 'input' && this.attrs.type === 'search';
     return false;
@@ -121,7 +125,7 @@ assert.equal(ctx.info('Сборка','',midnight).text,'Нет даты');
 assert.equal(ctx.info('Получен','2026-12-10',midnight).text,'Получен');
 assert.equal(ctx.info('Отправлен','2026-12-10',midnight).text,'Отправлен');
 let saved;
-ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,models:{rev:0,items:[['Полина',15000]]},available:{100:[{id:'g1',title:'Кисти',event:'242'}]},items:['Анна','Ольга'].map((name,i)=>({name,vkId:'132292598',mods:'27 см, Грудь №2',key:'100',event:String(i+1),status:'Новый',hidden:false,won:'2026-12-16',ship:'',notes:''})),stages:['Новый','Сборка']}:{ok:true,rev:1,notes:(saved=x).notes,parcel:x.giftIds.map(id=>({id,title:'Кисти'}))};
+ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,models:{rev:0,items:[['Полина',15000]]},available:{100:[{id:'g1',title:'Кисти',event:'242'}]},items:['Анна','Ольга'].map((name,i)=>({name,vkId:'132292598',mods:'27 см, Грудь №2',key:'100',event:String(i+1),status:'Новый',hidden:false,won:'2026-12-16',ship:'',notes:'',...(i===1&&saved&&!saved.create?{...saved,parcel:saved.giftIds.map(id=>({id,title:'Кисти'}))}:{})})),stages:['Новый','Сборка']}:{ok:true,rev:1,notes:(saved=x).notes,parcel:x.giftIds.map(id=>({id,title:'Кисти'}))};
 FEl.prototype.selectedIndex=0;
 app.append(ctx.registry());await sleep(5);
 const q=app.querySelector('input[type=search]');q.value='Ольга';q.listeners.input[0]();
@@ -135,7 +139,7 @@ assert.equal(findAll(body,e=>e.attrs.type==='checkbox'&&e.attrs['aria-label']).l
 assert(labelled('Грудь №2').checked);
 labelled('Шарнирная стопа').checked=true;
 labelled('Шарнирная стопа').listeners.change[0]();
-for(const [placeholder,label,value] of [['+7','Телефон получателя','+7 000 000'],['Город, улица, дом','Адрес доставки','Тестовый адрес'],['Служба доставки и код ПВЗ','ПВЗ','Код 008']]){
+for(const [placeholder,label,value] of [['+7','Телефон получателя','+7 000 000'],['Город, улица, дом','Адрес доставки','Тестовый адрес'],['ОЗОН, Яндекс, СДЭК, WB, Почта РФ','Предпочитаемый способ доставки','Код 008']]){
  findAll(body,e=>e.attrs.placeholder===placeholder)[0].value=value;
  click(labelled('Копировать · '+label));await sleep(1);assert.equal(clip.at(-1),value);
 }

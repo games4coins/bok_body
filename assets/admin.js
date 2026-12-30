@@ -42,14 +42,22 @@
   function setState(st) {
     detectNew(st);
     if(A.st?.event?.number!==st.event?.number){ A.sel.clear(); A.unlock.clear(); }
+    const previous=A.st;
     A.st = st;
-    renderTop();
+    const headerKey=x=>JSON.stringify([x.event.number,x.startAt,x.paused,x.version,x.warnings,
+      x.bookings.filter(b=>NEEDS_CHECK.includes(b.status)).length]);
+    if(!previous||headerKey(previous)!==headerKey(st))renderTop();
     // Polling must never unmount a field while the user is entering text.
     // It is especially disruptive on iPhone: the caret jumps and the keyboard
     // dismisses. The next poll after editing ends refreshes the screen.
     if (!adminInputInProgress() && A.tab !== 'settings' && A.tab !== 'players' &&
         A.tab !== 'winner' && A.tab !== 'workload' && A.tab !== 'congrats' && A.tab !== 'orders' && A.tab !== 'games' && A.tab !== 'gifts' &&
-        A.tab !== 'deposits' && A.tab !== 'achievements') renderTab();
+        A.tab !== 'deposits' && A.tab !== 'achievements') {
+      // Do not recreate hundreds of identical grid buttons on every server tick.
+      const snapshot=A.tab==='grid'?JSON.stringify([st.event,st.tickets,st.paused,st.startAt,st.open,st.counts,st.bookings,A.gridHighlight,[...A.sel],[...A.unlock],gridQuality.isLite()]):'';
+      if(!snapshot||paintedGrid!==snapshot)renderTab();
+      paintedGrid=snapshot;
+    }
     const n = st.bookings.filter((b) => NEEDS_CHECK.indexOf(b.status) >= 0).length;
     document.title = (n ? '(' + n + ') ' : '') + 'Номерок — админка';
   }
@@ -76,6 +84,7 @@
   // ───── Вход ─────
   function savedPw() { return store('nomerok_admin_pw') || ''; }
   function logout() {
+    paintedGrid='';
     A.debits=null; A.depositFetchedAt=0; A.depositBalances=null;
     A.pw = ''; A.known = null; A.st = null;
     store('nomerok_admin_pw', null);
@@ -124,7 +133,7 @@
 
   // No stacked adminState requests during slow GAS executions.
   // Keep 10s in an active booking period; reduce background work when closed.
-  let adminPollFlight=null;
+  let adminPollFlight=null,paintedGrid='';
   function adminPollDelay(){
     const st=A.st;
     if(st&&st.paused)return 30000;
@@ -2528,13 +2537,13 @@
     const host=h('div',{class:'bok-x-admin-inner'});
     const panel=h('details',{class:'bok-friend-admin bok-x-admin'},
       h('summary',null,'🔁 BOK Exchange · Биржа, торг и лоты мастерской'),host);
-    let opened=false,busy=false;
+    let busy=false,scope='all',search='';
     const refresh=async()=>{
       if(busy)return;
       busy=true;fill(host,h('p',{class:'hint'},'Загружаем настройки и предложения…'));
       const data=await act('adminBokXState');
       busy=false;
-      if(!data){fill(host,h('p',{class:'msg err'},'Серверная часть биржи не активирована. Проверьте развёртывание GAS.'));return;}
+      if(!data){fill(host,h('button',{class:'btn btn-soft',onclick:refresh},'Повторить загрузку'),h('p',{class:'msg err'},'Серверная часть биржи не активирована. Проверьте развёртывание GAS.'));return;}
       if(data.needsSetup){
         fill(host,h('h4',null,'📁 Отдельная таблица BOK Exchange'),
           h('p',{class:'hint'},'Все курсы, лоты, предложения и права на подарки — в отдельной Google Таблице. Балансы накопительных номерков не затрагиваются.'),
@@ -2550,7 +2559,7 @@
           if(!confirm((data.enabled?'Отключить':'Включить')+' биржу BOK Exchange?'))return;
           if(await act('adminBokXEnable',{enabled:!data.enabled}))refresh();
         }},data.enabled?'⛔ Приостановить биржу':'✅ Включить биржу');
-      const rates=(data.rates||[]).map(item=>{
+      const renderRate=item=>{
         const bc=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.bc||0),'aria-label':'Номинальная стоимость BC'});
         const buy=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.buyBc==null?item.bc:item.buyBc),'aria-label':'Принимаем за BC'});
         const sell=h('input',{class:'input',type:'number',min:'0',max:'10000',step:'1',value:String(item.sellBc==null?item.bc:item.sellBc),'aria-label':'Выдаём за BC'});
@@ -2574,7 +2583,7 @@
           h('label',{class:'sw'},studioOnly,' 🔒 Только с мастерской'),
           special?h('small',{class:'hint'},'P2P запрещён независимо от переключателя. По умолчанию выдача мастерской выключена.'):null,
           save);
-      });
+      };
       const shopItems=(data.rates||[]).filter(r=>r.active&&r.issue&&r.stock>0&&Number(r.sellBc)>0);
       const studioCreate=shopItems.length?(function(){
         const product=h('select',{class:'input'},...shopItems.map(x=>h('option',{value:x.id},x.title)));
@@ -2612,17 +2621,21 @@
               if(await act('adminBokXCloseStudioLot',{id:l.id}))refresh();
             }
           }},'Закрыть лот'):null));
-      const offers=(data.offers||[]).map(o=>{
+      const rateById=new Map((data.rates||[]).map(x=>[x.id,x]));
+      const states={PENDING:'Ждёт ответа',APPROVED:'К проведению',COUNTERED:'Встречное предложение',FINALIZING:'Нужна сверка'};
+      const renderOffer=o=>{
         const q=o.quote||{},shortage=Number(q.missing)||0;
         const label=o.type==='SHOP'?'🏪 Торг / обмен с мастерской':'🔁 Между участницами';
-        const target=o.type==='SHOP'?(data.rates||[]).find(r=>r.id===o.target):null;
+        const target=o.type==='SHOP'?rateById.get(o.target):{title:o.lotTitle||'Подарок'};
         const msg=h('textarea',{class:'input',rows:2,maxlength:300,
           placeholder:'Например: добавьте ещё одного котёнка или замените один подарок'});
-        const canSettle=o.status!=='FINALIZING'&&o.status!=='COUNTERED';
+        const waiting=o.type==='P2P'&&o.status==='PENDING';
+        const canSettle=o.status==='APPROVED'||(o.status==='PENDING'&&o.type==='SHOP');
         return h('div',{class:'bok-x-admin-offer'},
-          h('b',null,label+' · '+o.actorName),
+          h('b',null,label+' · '+o.actorName+(o.ownerName?' → '+o.ownerName:'')),
           h('p',{class:'hint'},'Отдаёт: '+o.titles.join(', ')+
-            (target?' · Получает: '+target.title:'')+' · '+o.status),
+            (target?' · Получает: '+target.title:'')+' · '+(states[o.status]||o.status)),
+          waiting?h('small',{class:'hint'},'Владелица лота ещё не ответила.'):null,
           o.type==='SHOP'?h('p',{class:'bok-x-quote'},'Зачёт '+(q.given||0)+' BC · нужно '+(q.required||0)+
             ' BC · '+(shortage?'Недостача '+shortage+' BC, требуется согласие администратора':
             'Остаток '+(q.unused||0)+' BC не переносится')):null,
@@ -2640,28 +2653,62 @@
               const result=await act('adminBokXSettle',{id:o.id,acceptShortfall:shortage>0});
               if(result){toast('Обмен завершён');refresh();}
             }},shortage?'Принять торг и провести':'Подтвердить и провести'):null,
-            o.status!=='FINALIZING'?h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
+            waiting?null:o.status!=='FINALIZING'?h('button',{class:'btn btn-soft btn-sm',onclick:async()=>{
               if(confirm('Отклонить заявку?')&&await act('adminBokXReject',{id:o.id}))refresh();
             }},'Отклонить'):h('p',{class:'msg err'},'Частичная операция. Требуется ручная сверка журнала.')));
+      };
+      const catalog=h('details',{class:'bok-x-group'},h('summary',null,'Каталог и обменные курсы'));
+      catalog.addEventListener('toggle',()=>{
+        if(catalog.open&&catalog.childElementCount===1)catalog.append(...data.rates.map(renderRate));
       });
-      fill(host,h('p',{class:'hint'},'BC — условная стоимость подарков. Кошелька и накопления остатка нет. В таблице отдельно задаются номинал, приём и выдача.'),
-        String(data.version||'1.0').indexOf('2.')!==0?
-         h('p',{class:'msg err'},'⚠ GAS ещё использует старую версию биржи. Встречные предложения, лоты и два отдельных курса BC заработают после обновления рабочего /exec.'):null,
-        dbLink,toggle,
-        h('h4',null,'Каталог и обменные курсы'),...rates,
-        h('h4',null,'✨ Лоты мастерской'),studioCreate,
-        ...studioLots,
-        h('h4',null,'🤝 Предложения и торг · '+offers.length),
-        ...(offers.length?offers:[h('p',{class:'hint'},'Активных заявок нет')]),
-        h('button',{class:'btn btn-soft btn-block',onclick:refresh},'↻ Обновить биржу'));
+      const offers=data.offers||[],lots=data.market||[];
+      const items=offers.map(o=>({
+        kind:o.type,audit:o.status==='FINALIZING',ready:o.status==='APPROVED'||(o.type==='SHOP'&&o.status==='PENDING'),
+        text:[o.actorName,o.ownerName,o.lotTitle,rateById.get(o.target)?.title,...o.titles,o.note,o.counter].join(' ').toLowerCase().replace(/ё/g,'е'),
+        render:()=>renderOffer(o)
+      })).concat(lots.map(l=>({
+        kind:'LOT',text:[l.ownerName,l.title,l.wish].join(' ').toLowerCase().replace(/ё/g,'е'),
+        render:()=>h('div',{class:'bok-x-card'},h('b',null,l.title+' · '+l.bc+' BC'),
+          h('p',{class:'hint'},l.ownerName+' · '+(l.category==='CABINET'?'Кабинет':'Эфир')+' · Открытый лот'),
+          l.wish?h('p',{class:'hint'},'В обмен хочет '+l.wish):null)
+      })));
+      const filters=[
+        ['all','Все активные',()=>true],
+        ['people','От участников',x=>x.kind!=='SHOP'],
+        ['lots','Лоты участников',x=>x.kind==='LOT'],
+        ['peer','Между участниками',x=>x.kind==='P2P'],
+        ['shop','Мастерской',x=>x.kind==='SHOP'],
+        ['ready','К проведению',x=>x.ready],
+        ['audit','Сверка',x=>x.audit]
+      ];
+      const toolbar=h('div',{class:'x96-filters'}),result=h('div'),count=h('p',{class:'hint',role:'status'});
+      const query=h('input',{class:'input',type:'search',placeholder:'Имя, подарок или пожелание',
+        'aria-label':'Поиск предложений',value:search,oninput:()=>{search=query.value;show();}});
+      function show(){
+        const match=filters.find(f=>f[0]===scope)[2],q=norm(search.trim());
+        const visible=items.filter(x=>match(x)&&x.text.includes(q));
+        count.textContent='Найдено '+visible.length+' из '+items.length;
+        fill(result,visible.length?visible.map(x=>x.node||(x.node=x.render())):
+          h('p',{class:'msg'},items.length?'По этому фильтру ничего не найдено.':'Сейчас нет действующих предложений.'));
+        fill(toolbar,filters.map(([id,title,fn])=>h('button',{type:'button',class:'btn btn-sm '+(id===scope?'btn-primary':'btn-soft'),
+          'aria-pressed':String(id===scope),onclick:()=>{scope=id;show();}},title+' · '+items.filter(fn).length)));
+      }
+      show();
+      fill(host,h('div',{class:'x96-head'},h('h4',null,'Действующие предложения'),
+        h('button',{class:'btn btn-soft btn-sm',onclick:refresh},'↻ Обновить')),
+        !data.enabled?h('p',{class:'msg'},'Биржа приостановлена'):null,
+        toolbar,query,count,result,catalog,
+        h('details',{class:'bok-x-group'},h('summary',null,'Лоты мастерской'),studioCreate,...studioLots),
+        h('details',{class:'bok-x-group'},h('summary',null,'Настройки биржи'),
+          h('p',{class:'hint'},'BC — условная стоимость подарков. В таблице отдельно задаются номинал, приём и выдача.'),dbLink,toggle));
     };
-    panel.addEventListener('toggle',()=>{if(panel.open&&!opened){opened=true;refresh();}});
+    panel.addEventListener('toggle',()=>{if(panel.open)refresh();});
     return panel;
   }
 
   function gameHistory(){
     const root=h('section',{class:'card'}),list=h('div',{style:{maxHeight:'60vh',overflowY:'auto'}});
-    const games=h('select',{class:'select','aria-label':'Игра',onchange:draw},['Все игры','Жемчужный бабл','Арканоид','Мастерская поз'].map(x=>h('option',{value:x},x)));
+    const games=h('select',{class:'select','aria-label':'Игра',onchange:draw},['Все игры','Ёлка для Варежки','Жемчужный бабл','Арканоид','Мастерская поз'].map(x=>h('option',{value:x},x)));
     const query=h('input',{class:'input',placeholder:'Поиск по имени',oninput:draw});
     const status=h('p',{class:'hint'}),totals=h('p');
     let items=[],catalog=[];
@@ -2725,8 +2772,9 @@
       h('summary',null,'🔮 BOK PLAY · Игры, рейтинги и награды'),host);
     const load=async()=>{
       fill(host,h('p',{class:'hint'},'Проверяем игровую базу…'));
-      const info=await act('adminBubbleState');
-      const ark=await act('adminArkState');
+      const [info,ark,winter]=await Promise.all([
+        act('adminBubbleState'),act('adminArkState'),api.post('winterPublic',{})
+      ]);
       if(!info){fill(host,h('p',{class:'msg err'},'Игровой модуль ещё не опубликован в GAS. Обновите серверный /exec.'));return;}
       if(!info.enabled){
         fill(host,h('p',{class:'hint'},'Создайте отдельную Google Таблицу BOK PLAY. Она будет хранить партии, игроков и историю призов независимо от базы бронирования.'),
@@ -2738,9 +2786,14 @@
         return;
       }
       fill(host,
-        h('p',{class:'hint'},'Бабл — вращение на эфире за неделю. Арканоид — розыгрыш в кабинете за три дня. Мастерская поз — еженедельное ускорение отправки.'),
+        h('p',{class:'hint'},'«Ёлка для Варежки» и «Жемчужный бабл» — по одному вращению в эфире за победу недели. Арканоид — розыгрыш в кабинете за три дня. Мастерская поз — еженедельное ускорение отправки.'),
         h('a',{href:info.url,target:'_blank',rel:'noopener noreferrer'},'📊 Открыть таблицу BOK PLAY'),
-        h('a',{href:'play.html',target:'_blank',rel:'noopener noreferrer'},'🎮 Игровой клуб BOK PLAY'),
+        h('a',{href:'play.html?v=6.7.96',target:'_blank',rel:'noopener noreferrer'},'🎮 Игровой клуб BOK PLAY'),
+        h('h4',null,'Ёлка для Варежки · текущая неделя'),
+        winter?.ok&&winter.enabled?(winter.leaders.length?winter.leaders.slice(0,20).map(p=>h('div',{class:'bok-play-admin-rank'},
+          h('b',null,p.rank+'. '+p.name),h('span',null,Number(p.score).toLocaleString('ru-RU')+' очков'))):
+          h('p',{class:'hint'},'Пока нет завершённых партий.')):h('p',{class:'hint'},'Рейтинг пока недоступен.'),
+        h('a',{href:'winter.html',target:'_blank',rel:'noopener noreferrer'},'Открыть «Ёлку для Варежки»'),
         info.pendingSessions?h('p',null,'Ожидаем завершения партий бабла — '+info.pendingSessions):null,
         h('h4',null,'Жемчужный бабл · прошедшая неделя'),
         ...(info.leaders||[]).map((p,i)=>h('div',{class:'bok-play-admin-rank'},
@@ -2854,9 +2907,10 @@
     player.addEventListener('input',()=>{chosen=null;lookup();});
     const add=h('button',{class:'btn btn-primary btn-block',onclick:async()=>{if(!chosen)return toast('Выберите участника из подсказок','bad');if(!catalogSelect.value)return toast('Выберите подарок','bad');const r=await act('adminGiftAdd',{key:chosen.key,catalogId:catalogSelect.value,event:event.value});if(r){focusedKey=chosen.key;expanded.add(chosen.key);refresh();toast('Подарок назначен');}}},'Назначить подарок');
     refresh();return h('section',{class:'card'},h('h2',null,'🎁 Подарки участников'),h('p',{class:'hint'},'Нажмите на имя, чтобы увидеть все подарки участника. Получение подтверждается вручную.'),
+      bokExchangeAdminPanel(),
       h('details',{class:'gift-catalog-panel'},h('summary',null,'⚙ Управление каталогом подарков'),catalogBox),
       h('div',{class:'gift-assignment'},h('h3',null,'Назначить подарок'),player,suggestions,catalogSelect,event,add),h('h3',null,'Участники с подарками'),body,
-      bokExchangeAdminPanel(),bokPlayAdminPanel());
+      bokPlayAdminPanel());
   }
 
   function playersView() {
@@ -3027,7 +3081,7 @@
   }
 
   // ───── Запуск ─────
-  setInterval(tickTimers, 1000);
+  setInterval(()=>{if(!document.hidden)tickTimers();}, 1000);
   document.addEventListener('click', unlockAudio, { once: true });
   let saved = savedPw();
   try { saved = saved || sessionStorage.getItem('nomerok_admin_pw') || ''; } catch (e) { /* ignore */ }

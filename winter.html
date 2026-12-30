@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d2432">
+<title>Ёлка для Варежки · BOK PLAY</title>
+<link rel="stylesheet" href="assets/winter.css?v=6.7.96">
+<script defer src="config.js"></script>
+<script defer src="assets/common.js?v=6.7.94-draws"></script>
+<script defer src="assets/vk-auth.js?v=6.7.57-auth"></script>
+<script defer src="assets/winter-engine.js?v=6.7.96"></script>
+<script defer src="assets/winter.js?v=6.7.96"></script>
+</head>
+<body>
+<header><a href="play.html?v=6.7.96">‹ Все игры</a><strong>BOK <em>✦</em> PLAY</strong><a href="#league">Рейтинг</a></header>
+<main>
+<section class="story panel">
+ <img src="assets/winter-scene.svg" width="560" height="330" alt="Рыжий котёнок Варежка у нарядной ёлки">
+ <div class="copy">
+  <small id="mode">Новогодняя игра</small>
+  <h1>Ёлка для Варежки</h1>
+  <p id="intro">Нажимайте на группы из двух и более одинаковых игрушек рядом по горизонтали или вертикали. У вас 24 хода.</p>
+  <p id="prize">Победителю недели — вращение барабана в эфире.</p>
+  <div id="actions"><button id="rank" class="gold">Играть в рейтинге</button><button id="practice">Тренировка</button></div>
+  <div id="login" hidden></div>
+  <div id="notice" role="status"></div>
+  <button id="retry" hidden>Повторить отправку</button>
+ </div>
+</section>
+<section class="game panel" aria-label="Игровое поле">
+ <div class="stats">
+  <div>Очки<b id="score">0</b></div>
+  <div id="wish"><div id="target"></div><div>Желание<b>+30 за шар</b></div></div>
+  <div>Ходов<b id="left">24</b></div>
+ </div>
+ <div class="lights" aria-hidden="true"></div>
+ <div id="board" role="group" aria-label="Игрушки, 6 рядов по 6"></div>
+ <div class="tools"><span id="feedback" aria-live="polite">Соберите первую группу</span><button id="hint">✧ Подсказка</button></div>
+</section>
+<section id="league" class="panel info">
+ <div class="tools"><h2>Рейтинг недели</h2><button id="reload" aria-label="Обновить рейтинг">↻ Обновить</button></div>
+ <p id="period" role="status">Загружаем рейтинг…</p>
+ <div id="previous"></div><ol id="leaders"></ol>
+</section>
+<section class="panel info rules">
+ <h2>Как набрать больше очков</h2>
+ <p>Чем больше группа, тем выгоднее ход. Два шара приносят 40 очков, три — 90, четыре — 160. Одинокий шар не заберёт ход.</p>
+ <p>Варежка каждый ход загадывает новую игрушку. За каждый шар с таким знаком получите ещё 30 очков. «Подсказка» покажет самый выгодный ход прямо сейчас.</p>
+ <p>Тренировка доступна без входа. Для рейтинга войдите через VK ID и завершите партию до понедельника, 00:00 по Москве. В зачёт идёт ваш лучший результат. При равенстве очков побеждает тот, кто набрал их раньше.</p>
+</section>
+</main>
+<noscript>Включите JavaScript для игры.</noscript>
+</body></html>

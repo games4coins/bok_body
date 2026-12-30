@@ -1,7 +1,7 @@
 <!doctype html><html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#201536"><title>Выбор игры · BOK PLAY</title>
-<meta name="description" content="BOK PLAY — выбирайте аркаду: Жемчужный бабл, Кристальный Арканоид или Мастерская поз">
+<meta name="description" content="BOK PLAY — Ёлка для Варежки, Жемчужный бабл, Кристальный Арканоид и Мастерская поз">
 <style>
 *{box-sizing:border-box}html{background:#15112a}body{margin:0;min-height:100vh;color:#fbecff;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;
 background:radial-gradient(ellipse at 20% 5%,#693775 0,transparent 42%),radial-gradient(ellipse at 85% 58%,#204c7d 0,transparent 45%),linear-gradient(160deg,#221331,#10162c 82%);}
@@ -12,7 +12,7 @@ a{text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
 .hero h1{font-size:clamp(34px,8vw,56px);font-weight:950;line-height:1.04;margin:14px 0;
  background:linear-gradient(100deg,#ffe4b4,#f8a6e2 65%,#a7dfff);color:transparent;background-clip:text}
 .hero p{font-size:13px;color:#d9c7e4;line-height:1.7;max-width:500px;margin:12px auto}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .card{position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:23px;border:1px solid #ffe4ff58;
 background:linear-gradient(140deg,#563463bf,#1d1b3e);box-shadow:0 12px 32px #0005;transition:transform .2s,box-shadow .2s}
 .card:hover{transform:translateY(-4px);box-shadow:0 17px 35px #ae78ee31}.card:focus-visible{outline:2px solid #ffe1ab;outline-offset:4px}
@@ -56,11 +56,23 @@ animation:float 3s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:no-preference){.cards .card,button{transition:transform .18s ease,box-shadow .18s ease}button:active{transform:scale(.98)}}
 @media(prefers-reduced-motion:reduce){.cards *,.ar-board-wrap *,.bp-canvas-wrap *,.boardwrap *{animation:none!important;transition:none!important}}
 </style>
-</head><body>
+<style>
+.card.winter .art{background:#1b3e50}
+.card.winter img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 44%}
+.card.winter .art::after{height:18%;background:linear-gradient(transparent,#16243480)}
+.card.winter .card-copy{background:linear-gradient(145deg,#244957,#142739)}
+.card.winter .tag{color:#ffe49e}
+@media(min-width:601px){.card.winter .art{height:clamp(205px,25vw,268px)}.card .art{height:clamp(205px,25vw,268px)}}
+@media(max-width:600px){.card.winter img{position:absolute;object-position:38% center}.card.winter .art{width:37%}.card-copy{min-width:0}.cards .card-copy p{font-size:14px}.cards .go{display:grid;place-items:center}}
+</style></head><body>
 <main class="shell"><div class="head"><a class="back" href="index.html">‹ В кабинет</a><div class="brand">✦ BOK <strong>PLAY</strong></div><div style="width:60px"></div></div>
 <header class="hero"><small>ИГРОВОЙ КЛУБ МАСТЕРСКОЙ ВОК</small>
-<h1>ВЫБИРАЙ СВОЮ ИГРУ</h1><p>Три красивые игры, отдельные таблицы рекордов и новые впечатления. Играйте бесплатно с телефона или компьютера.</p></header>
+<h1>ВЫБИРАЙ СВОЮ ИГРУ</h1><p>Четыре игры, отдельные таблицы рекордов и новые впечатления. Играйте бесплатно с телефона или компьютера.</p></header>
 <section class="cards" aria-label="Выбор игры">
+<a href="winter.html" class="card winter">
+<div class="art"><img src="assets/winter-scene.svg" alt="Рыжий Варежка у новогодней ёлки"></div>
+<div class="card-copy"><span class="tag">НОВИНКА · НЕДЕЛЬНАЯ ЛИГА</span><h2>Ёлка для Варежки</h2>
+<p>Собирайте игрушки и исполняйте желания котёнка. 24 хода без спешки. Победителю недели — вращение барабана в эфире.</p><div class="go">✦ УКРАСИТЬ ЁЛКУ</div></div></a>
 <a href="bubble.html" class="card"><div class="art"><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i><i class="orb"></i></div>
 <div class="card-copy"><span class="tag">АРКАДА №01 · ЖЕМЧУЖНАЯ ЛИГА</span><h2>🔮 Жемчужный бабл</h2>
 <p>Уберите пять жемчужин за раз и увидите результат трёх следующих выстрелов ещё при прицеливании.</p><div class="go">✦ ИГРАТЬ В БАБЛ</div></div></a>
@@ -72,6 +84,6 @@ animation:float 3s ease-in-out infinite alternate}
 <a href="poses.html" class="card pose"><div class="art"><div class="pose-art"><img src="assets/pose-cover.webp" alt="Шарнирная кукла BOK"><img src="assets/pose-cover-side.webp" alt=""></div></div>
 <div class="card-copy"><span class="tag">АРКАДА №03 · НЕДЕЛЬНАЯ ЛИГА</span><h2>🎀 Мастерская поз</h2><p>Замыкайте ряды по золотой нити и собирайте кукол BOK. Чемпион недели ускоряет отправку на 1, 3, 5 или 7 дней.</p><div class="go">✦ ИГРАТЬ В МАСТЕРСКУЮ</div></div></a>
 </section>
-<p class="foot">🏆 Рейтинг игр ведётся отдельно. Бабл — колесо фортуны на эфире за победу недели. Арканоид — автоматическое вращение каждые три дня. Мастерская поз — розыгрыш ускорения отправки каждую неделю. Время московское.<br>Мастерская ВОК · BOK PLAY 2.0 · #bok_body</p>
+<p class="foot">🏆 Рейтинг игр ведётся отдельно. За победу недели в «Ёлке для Варежки» и «Жемчужном бабле» полагается по одному вращению в эфире. Арканоид — автоматическое вращение каждые три дня. Мастерская поз — розыгрыш ускорения отправки каждую неделю. Время московское.<br>Мастерская ВОК · BOK PLAY 2.0 · #bok_body</p>
 </main></body></html>
 

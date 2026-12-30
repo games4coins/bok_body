@@ -42,7 +42,7 @@ for(let kind=0;kind<6;kind++){
  assert(s.score>=before+75,'Power capsule must count and be collectible');
 }
 assert(home.includes('href="bubble.html"')&&home.includes('href="arkanoid.html"'),'Both games should be selectable at launch');
-assert(cabinet.includes("href:'play.html'"),'Cabinet must open the game picker');
+assert(/href:'play\.html(?:\?v=[0-9.]+)?'/.test(cabinet),'Cabinet must open the game picker');
 assert(admin.includes("adminArkState"),'Arkanoid league must appear in admin');
 assert(html.includes('ark-engine.js')&&html.includes('ark-game.js'),'Real canvas and engine assets are required');
 assert(html.includes('ar-leaders')&&html.includes('ar-canvas'));

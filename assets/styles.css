@@ -2282,3 +2282,16 @@ button.pill { border: 0; font: inherit; cursor: pointer; }
 .draw-choice .select{margin-top:6px}
 @media(max-width:540px){.draw-rank{gap:5px}.draw-tile{border-radius:12px;padding:9px 1px}.draw-tile small{font-size:11px}.draw-tile span{font-size:12px}}
 @media(max-width:359px){.draw-rank{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* BOK Exchange • active listings and proposals */
+.x96-head,.x96-filters{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:10px 0}
+.x96-head{justify-content:space-between}
+.x96-head h4,.x96-head .hint{margin:0}
+.x96-filters .btn,.x96-head .btn,.bok-x-tabs .btn{min-height:40px;font-size:14px;line-height:1.25;white-space:normal}
+.x96-filters .btn{flex:1 0 auto;max-width:100%;padding:9px 13px}
+.bok-x-admin-inner input[type=search],.bok-x-content input[type=search]{box-sizing:border-box;width:100%;min-width:0;font-size:16px}
+.bok-x-admin-offer:nth-child(even),.bok-x-card:nth-child(even){background:#fff}
+.bok-x-offer summary{padding:10px 0 2px;color:#a74112;font-weight:650;cursor:pointer}
+.bok-x-admin-inner .bok-x-group>summary{padding:10px 0;font-weight:700;cursor:pointer}
+@media(max-width:540px){.bok-x-admin-inner .x96-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.bok-x-admin-inner .x96-filters .btn{min-width:0;padding:9px 4px;font-size:13px}}

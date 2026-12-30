@@ -9,7 +9,13 @@
  function currency(n){return (Number(n)||0)+' BC';}
  function mount(host,options){
    const api=options.api, getToken=options.getToken;
-   let active='mine',state=null,loading=false,acting=false;
+   let active='market',state=null,loading=false,acting=false;
+   let scope='ALL',search='',dealTab='active';
+   function current(o){
+     if(o.status==='APPROVED'||o.status==='FINALIZING')return true;
+     return ['PENDING','COUNTERED'].includes(o.status)&&o.bokXActive!==false&&
+       (!o.expiresAt||new Date(o.expiresAt).getTime()>Date.now());
+   }
    const main=el('div',{class:'bok-x-content'});
    const status=el('p',{class:'hint'},'Откройте биржу для загрузки.');
    const tabs=el('div',{class:'bok-x-tabs'});
@@ -27,7 +33,7 @@
      finally{loading=false;}
    };
    const action=async(name,payload,confirmText)=>{
-     if(acting||confirmText&&!confirm(confirmText))return;
+     if(acting||loading||confirmText&&!confirm(confirmText))return;
      acting=true;
      try{await request(name,payload);toast('Изменения сохранены');await update();}
      catch(e){toast(e.message||String(e),'bad',8000);}
@@ -46,8 +52,10 @@
    function draw(){
      if(!state)return;
      const enabled=!!state.capabilities.enabled;
-     const links=[['mine','Мои'],['market','Биржа'],['shop','Мастерская'],['deals','Сделки']];
-     fill(tabs,...links.map(([id,label])=>btn(label,()=>{active=id;draw();},
+     const count=(state.market||[]).filter(l=>!l.own).length;
+     const incoming=(state.incoming||[]).filter(current).length;
+     const links=[['market','Лоты · '+count],['deals','Входящие · '+incoming],['mine','Мои подарки'],['shop','Мастерская']];
+     fill(tabs,...links.map(([id,label])=>btn(label,()=>{active=id;if(id==='deals')dealTab='active';draw();},
        active===id?'btn-primary':'btn-soft')));
      if(!enabled){fill(main,el('p',{class:'msg'},'BOK Exchange пока настраивается. Организатор задаёт курс BC и остатки подарков. Ваши выигрыши остаются без изменений.'));return;}
      if(String(state.capabilities.version||'1.0').indexOf('2.')!==0)
@@ -141,7 +149,7 @@
          pendingView(pending.filter(g=>category(g)===cat)),receivedView(received.filter(g=>category(g)===cat)))),give,create,
        el('h4',null,'Мои объявления'),
        ...lines(myOpen.map(l=>el('div',{class:'bok-x-line'},
-          el('span',{class:'bok-x-item'},l.wish||'Обмен подарком · '+l.giftId.slice(0,8)),
+          el('span',{class:'bok-x-item'},(gifts.find(g=>g.id===l.giftId)?.title||'Подарок')+(l.wish?' · '+l.wish:'')),
           l.status==='OPEN'?btn('Снять',()=>action('bokXCancelLot',{id:l.id})) :
           el('span',{class:'bok-x-muted'},'Предложение принято'))),'Активных лотов нет'));
    }
@@ -161,20 +169,39 @@
    }
    function drawMarket(){
      const lots=(state.market||[]).filter(l=>!l.own);
-     const entries=lots.map(l=>{
-       const pick=pickGifts(()=>{},'P2P',l.category);
-       const form=el('details',{class:'bok-x-offer'},
-         el('summary',null,'Предложить обмен'),
-         el('p',{class:'hint'},'Выберите свои подарки. Подруга подтвердит предложение, затем администратор завершит сделку.'),
-         pick.node,
-         btn('Отправить предложение',()=>action('bokXOffer',{type:'P2P',lotId:l.id,giftIds:pick.ids()},
-           'Отправить предложение об обмене?'),'btn-primary'));
-       return el('div',{class:'bok-x-card'},el('b',null,l.title),
-         el('p',{class:'hint'},'Владелица: '+l.ownerName+' · ориентир '+currency(l.bc)),
-         l.wish?el('p',{class:'hint'},'Хочет: '+l.wish):null,form);
-     });
-     fill(main,el('p',{class:'hint'},'Обменивайте подарки только внутри одной категории: кабинет или эфир. BC — справочный курс, не деньги.'),
-       ...lines(entries,'Пока нет объявлений других участниц.'));
+     const list=el('div'),groups=el('div',{class:'x96-filters'}),counter=el('p',{class:'hint',role:'status'});
+     const input=el('input',{type:'search',class:'input',placeholder:'Имя, подарок или пожелание',
+       'aria-label':'Поиск лотов',value:search,oninput:()=>{search=input.value;render();}});
+     const cache=new Map();
+     function card(l){
+       if(cache.has(l.id))return cache.get(l.id);
+       const form=el('details',{class:'bok-x-offer'},el('summary',null,'Предложить обмен'));
+       // Each gift picker is built only when that lot is opened.
+       form.addEventListener('toggle',()=>{
+         if(!form.open||form.childElementCount>1)return;
+         const pick=pickGifts(()=>{},'P2P',l.category);
+         form.append(el('p',{class:'hint'},'Выберите свои подарки той же категории. Владелица лота подтвердит предложение, затем мастерская завершит сделку.'),
+           pick.node,btn('Отправить предложение',()=>action('bokXOffer',{type:'P2P',lotId:l.id,giftIds:pick.ids()},
+             'Отправить предложение об обмене?'),'btn-primary'));
+       });
+       const node=el('div',{class:'bok-x-card'},el('b',null,l.title),
+         el('p',{class:'hint'},l.ownerName+' · '+categoryLabel(l)+' · '+currency(l.bc)),
+         l.wish?el('p',{class:'hint'},'В обмен хочет '+l.wish):null,form);
+       cache.set(l.id,node);return node;
+     }
+     function render(){
+       const q=search.toLowerCase().trim().replace(/ё/g,'е');
+       const found=lots.filter(l=>(scope==='ALL'||category(l)===scope)&&
+         [l.title,l.ownerName,l.wish].join(' ').toLowerCase().replace(/ё/g,'е').includes(q));
+       counter.textContent='Открытых лотов от участников · '+found.length+' из '+lots.length;
+       fill(groups,...[['ALL','Все'],['LIVE','Эфир'],['CABINET','Кабинет']].map(([key,title])=>
+         btn(title+' · '+lots.filter(l=>key==='ALL'||category(l)===key).length,()=>{scope=key;render();},key===scope?'btn-primary':'btn-soft')));
+       fill(list,...lines(found.map(card),lots.length?'Измените запрос или выберите «Все».':'Пока нет открытых лотов других участников.'));
+     }
+     render();
+     const inbox=(state.incoming||[]).filter(current).length;
+     fill(main,inbox?btn('Новые предложения · '+inbox,()=>{active='deals';dealTab='active';draw();},'btn-primary'):null,
+       groups,input,counter,list,el('p',{class:'hint'},'Свои объявления вы найдёте в разделе «Мои подарки».'));
    }
    function drawShop(){
      const available=(state.shop||[]).filter(p=>p.enabled);
@@ -231,14 +258,16 @@
      const statusText={PENDING:'Ожидает решения',COUNTERED:'Встречное предложение мастерской',
        APPROVED:'Ожидает проверки мастерской',REJECTED:'Отклонено',DONE:'Обмен завершён',
        FINALIZING:'Нужна сверка администратора',CANCELLED:'Отменено'};
-     const outgoing=(state.myOffers||[]).slice().reverse().slice(0,30).map(o=>{
-       const q=o.quote||{},counter=o.status==='COUNTERED',pick=counter?pickGifts(()=>{},'SHOP'):null;
+     const history=(state.myOffers||[]).slice().reverse();
+     const open=history.filter(current),archive=history.filter(o=>!current(o));
+     const outgoing=(dealTab==='active'?open:archive).map(o=>{
+       const q=o.quote||{},counter=current(o)&&o.status==='COUNTERED',pick=counter?pickGifts(()=>{},'SHOP'):null;
        const note=counter?el('textarea',{class:'input',rows:'2',maxlength:'250',placeholder:'Ответ на встречное предложение'}):null;
        const haggle=counter?el('input',{type:'checkbox',checked:true}):null;
        return el('div',{class:'bok-x-card'},
          el('b',null,o.type==='SHOP'?'🏪 Заявка мастерской':'🔁 Обмен с участницей'),
-         el('p',{class:'hint'},o.status==='PENDING'&&o.bokXActive===false?
-           'Срок предложения истёк — подарки снова доступны':statusText[o.status]||o.status),
+         el('p',{class:'hint'},['PENDING','COUNTERED'].includes(o.status)&&!current(o)?
+           'Предложение больше не действует':statusText[o.status]||o.status),
          o.type==='SHOP'&&q.required?el('p',{class:'hint'},'Зачёт '+currency(q.given)+
            ' · запрошено '+currency(q.required)+(q.missing?' · недостаёт '+currency(q.missing):
            ' · остаток '+currency(q.unused)+' не переносится')):null,
@@ -250,24 +279,26 @@
            btn('Отправить встречное предложение',()=>action('bokXRevise',
              {id:o.id,giftIds:pick.ids(),haggle:haggle.checked,note:note.value},
              'Отправить обновлённый набор подарков?'),'btn-primary')):null,
-         (o.status==='PENDING'||o.status==='COUNTERED')?btn('Отменить заявку',
+         current(o)&&(o.status==='PENDING'||o.status==='COUNTERED')?btn('Отменить заявку',
            ()=>action('bokXCancelOffer',{id:o.id})):null);
      });
-     const incoming=(state.incoming||[]).filter(x=>x.status==='PENDING').map(o=>
+     const incoming=(state.incoming||[]).filter(x=>x.status==='PENDING'&&current(x)).map(o=>
        el('div',{class:'bok-x-card'},el('b',null,o.actorName+' предлагает:'),
-         el('p',{class:'hint'},o.titles.join(', ')),
+         el('p',{class:'hint'},o.titles.join(', ')+(o.lotTitle?' за «'+o.lotTitle+'»':'')),
          el('div',{class:'bok-x-actions'},
            btn('Принять',()=>action('bokXDecision',{id:o.id,accept:true},
              'Подтвердить обмен? После подтверждения администратор завершит сделку.'),'btn-primary'),
            btn('Отклонить',()=>action('bokXDecision',{id:o.id,accept:false})))));
      fill(main,el('h4',null,'Входящие предложения · '+incoming.length),
        ...lines(incoming,'Нет новых предложений'),el('h4',null,'Мои сделки'),
-       ...lines(outgoing,'История обменов пока пуста.'));
+       el('div',{class:'x96-filters'},...[[open,'active','Активные'],[archive,'archive','Архив']].map(([rows,key,title])=>
+         btn(title+' · '+rows.length,()=>{dealTab=key;drawDeals();},key===dealTab?'btn-primary':'btn-soft'))),
+       ...lines(outgoing,dealTab==='active'?'Нет активных сделок':'Архив пока пуст'));
    }
    const details=el('details',{class:'bok-x-root'},
      el('summary',null,'🎁 BOK Gift Club · Биржа подарков'),
-     el('div',{class:'bok-x-layout'},tabs,status,main));
-   details.addEventListener('toggle',()=>{if(details.open&&!state)update();});
+     el('div',{class:'bok-x-layout'},tabs,el('div',{class:'x96-head'},status,btn('↻ Обновить',()=>{if(!acting)update();})),main));
+   details.addEventListener('toggle',()=>{if(details.open&&!acting)update();});
    fill(host,details);
    return {refresh:update};
  }

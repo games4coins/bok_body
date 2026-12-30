@@ -18,7 +18,8 @@ for(const marker of ["adminBokXRate","adminBokXEnable","adminBokXSettle","adminB
  "bokExchangeAdminPanel()"])
  assert(admin.includes(marker),'Missing exchange administration marker '+marker);
 assert(css.includes('.bok-x-root')&&css.includes('.bok-cab-gift-row'));
-assert(index.includes('assets/exchange.js?v=6.7.67-gift-recipient'));
+const version=index.match(/сайт (6\.7\.\d+)/)[1];
+assert(index.includes('assets/exchange.js?v='+version+'-'));
 assert(index.indexOf('assets/exchange.js')<index.indexOf('assets/app.js'));
 assert(index.includes('6.7.44')&&adminHtml.includes('6.7.44'));
 assert(admin.includes("adminBokXSetup"),'Admin must offer creation of separate DB');
@@ -69,7 +70,25 @@ const host=h('section',{});
 const mounted=global.BokExchange.mount(host,{players,actorUrl:players[2].url,getToken:async()=> 'token',
   api:{post:async(action,payload)=>{posts.push({action,payload});return response;}}});
 (async()=>{
+  response.market=[{id:'one',ownerName:'Вера',title:'Кисти',category:'LIVE',wish:'Стопы'},
+    {id:'two',ownerName:'Оля',title:'Котик',category:'CABINET'},
+    {id:'own',ownerName:'Владелица',own:true,title:'Свой лот'}];
+  response.incoming=[{actorName:'Вера',status:'PENDING',titles:['Стопы']},
+    {actorName:'Просрочено',status:'PENDING',titles:['Сюрприз'],expiresAt:1}];
+  response.myOffers=[{type:'P2P',status:'PENDING',bokXActive:true,note:'Активный отклик'},
+    ...Array(31).fill({type:'P2P',status:'DONE',note:'Архивный отклик'})];
   await mounted.refresh();
+  const tap=title=>find(host,e=>e.tag==='button'&&e.textContent===title).fire('click');
+  assert(host.textContent.includes('Кисти')&&host.textContent.includes('Котик')&&!host.textContent.includes('Свой лот'));
+  tap('Кабинет · 1');assert(!host.textContent.includes('Кисти'));
+  tap('Все · 2');
+  const search=find(host,e=>e.attrs['aria-label']==='Поиск лотов');
+  search.value='стопы';search.fire('input');
+  assert(host.textContent.includes('Кисти')&&!host.textContent.includes('Котик'));
+  tap('Входящие · 1');assert(!host.textContent.includes('Просрочено')&&host.textContent.includes('Активный отклик'));
+  assert(!host.textContent.includes('Архивный отклик'));
+  tap('Архив · 31');assert(host.textContent.includes('Архивный отклик'));
+  tap('Мои подарки');
   const getInput=()=>find(host,e=>e.attrs['aria-label']==='Поиск подруги для подарка');
   const getSend=()=>find(host,e=>e.tag==='button'&&e.textContent==='Подарить');
   const input=getInput(),send=getSend();
