@@ -482,7 +482,7 @@
   // Filtering/sorting never modifies Google Sheets or participant balances.
   function bokWinJournal(wins,playerNames,onIssued){
     const rows=Array.isArray(wins)?wins.slice():[];
-    const state={search:'',status:'all',prize:'all',sort:'recent',hideIssued:false,page:0,pageSize:25};
+    const state={search:'',status:'all',prize:'all',sort:'recent',issuedDay:'',hideIssued:false,page:0,pageSize:25};
     const chosen=new Set();
     let saving=false;
     const idOf=w=>String(w.id||'');
@@ -499,11 +499,15 @@
       }
       return String(value);
     };
+    const issueMs=w=>{const v=w.issuedAt;if(!v)return NaN;return typeof v==='number'?(v<1e12?v*1000:v):Date.parse(v);};
+    const mskDay=ms=>Number.isFinite(ms)?new Date(ms+10800000).toISOString().slice(0,10):'';
+    const issueLabel=w=>Number.isFinite(issueMs(w))?new Date(issueMs(w)).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}):'не записана';
+    const today=()=>mskDay(Date.now());
     const search=h('input',{class:'input',type:'search',placeholder:'Участник, VK ID, приз, номер записи…',
       'aria-label':'Поиск по журналу',oninput:e=>{state.search=norm(e.target.value.trim());state.page=0;chosen.clear();draw();}});
     const statusOptions=[...new Set(['ВЫДАН','ОЖИДАЕТ',...rows.map(statusOf)])].sort((a,b)=>a.localeCompare(b,'ru'));
     const status=h('select',{class:'input','aria-label':'Статус выигрыша',onchange:e=>{
-      state.status=e.target.value;
+      state.status=e.target.value;if(state.status!=='ВЫДАН'){state.issuedDay='';issueDay.value='';}
       if(state.status==='ВЫДАН'){state.hideIssued=false;hideIssued.checked=false;}state.page=0;chosen.clear();draw();
     }},h('option',{value:'all'},'Все статусы'),...statusOptions.map(v=>h('option',{value:v},v)));
     const prizeOptions=[...new Set(rows.map(w=>String(w.title||'Приз без названия')))].sort((a,b)=>a.localeCompare(b,'ru'));
@@ -513,19 +517,24 @@
     const sort=h('select',{class:'input','aria-label':'Сортировка выигрышей',onchange:e=>{
       state.sort=e.target.value;state.page=0;chosen.clear();draw();
     }},...[
-      ['recent','Сначала новые'],['old','Сначала старые'],['nameAsc','Участники А–Я'],
+      ['recent','По выигрышу: новые'],['old','По выигрышу: старые'],['issuedNew','По выдаче: новые'],['issuedOld','По выдаче: старые'],['nameAsc','Участники А–Я'],
       ['nameDesc','Участники Я–А'],['prizeAsc','По названию приза'],['statusAsc','По статусу']
     ].map(([v,label])=>h('option',{value:v},label)));
     const pageSize=h('select',{class:'input','aria-label':'Количество записей на странице',onchange:e=>{
       state.pageSize=Number(e.target.value)||25;state.page=0;chosen.clear();draw();
     }},...[10,25,50,100].map(n=>h('option',{value:String(n),selected:n===25},n+' записей')));
     const hideIssued=h('input',{type:'checkbox',onchange:e=>{
-      state.hideIssued=e.target.checked;if(state.hideIssued&&state.status==='ВЫДАН')state.status=status.value='all';state.page=0;chosen.clear();draw();
+      state.hideIssued=e.target.checked;if(state.hideIssued){state.issuedDay='';issueDay.value='';}if(state.hideIssued&&state.status==='ВЫДАН')state.status=status.value='all';state.page=0;chosen.clear();draw();
     }});
+    const issueDay=h('input',{class:'input',type:'date','aria-label':'Дата выдачи по Москве',onchange:e=>{state.issuedDay=e.target.value;if(state.issuedDay){state.status=status.value='ВЫДАН';state.hideIssued=hideIssued.checked=false;}state.page=0;chosen.clear();draw();}});
+    const todayButton=h('button',{class:'btn btn-sm',style:{background:'#963747',color:'#fff',minHeight:'44px'},onclick:()=>{
+      if(saving)return;state.issuedDay=issueDay.value=today();state.status=status.value='ВЫДАН';state.hideIssued=hideIssued.checked=false;state.prize=prize.value='all';state.search=search.value='';state.sort=sort.value='issuedNew';state.page=0;chosen.clear();draw();
+    }},'↶ Найти выданные сегодня (МСК)');
+    const resetDay=h('button',{class:'btn btn-soft btn-sm',onclick:()=>{state.issuedDay=issueDay.value='';state.page=0;chosen.clear();draw();}},'Сбросить дату');
     const heading=h('h3',null,'📦 Журнал выигрышей');
-    const caption=h('p',{class:'hint'},'Фильтрация и сортировка загруженных последних 300 записей. Скрытие выданных влияет только на отображение. Для массовой отмены выберите статус «ВЫДАН». Записи сохраняются.');
+    const caption=h('p',{class:'hint'},'Фильтрация и сортировка загруженных последних 300 записей. Скрытие выданных влияет только на отображение. Для отмены ошибочной выдачи нажмите «Найти выданные сегодня», проверьте список и выберите записи. Записи сохраняются.');
     const controls=h('div',{class:'bok-win-controls'},
-      search,status,prize,sort,pageSize,
+      search,status,prize,sort,pageSize,h('label',{class:'field'},'Дата выдачи (МСК)',issueDay),resetDay,
       h('label',{class:'bok-win-hide-label'},hideIssued,h('span',null,'Скрывать выданные')));
     const meta=h('div',{class:'bok-win-meta','aria-live':'polite'});
     const list=h('div',{class:'bok-win-list'});
@@ -569,16 +578,25 @@
     }
     const applyBatch=h('button',{class:'btn btn-sm',style:styleFor(false),onclick:()=>change(selected(),false)},'✓ Отметить выданными');
     const undoBatch=h('button',{class:'btn btn-sm',style:styleFor(true),onclick:()=>change(selected(),true)},'↶ Отменить выдачу выбранных');
-    const batchBar=h('div',{class:'bok-win-batchbar'},selectionInfo,selectPage,clearSelection,applyBatch,undoBatch);
+    let filteredRows=[];
+    const selectIssued=h('button',{class:'btn btn-sm',style:styleFor(true),onclick:()=>{
+      if(saving)return;chosen.clear();for(const w of filteredRows)if(isIssued(w)&&eligible(w)&&chosen.size<100)chosen.add(idOf(w));draw();
+    }},'Выбрать выданные по фильтру (до 100)');
+    const batchBar=h('div',{class:'bok-win-batchbar'},selectionInfo,selectPage,selectIssued,clearSelection,applyBatch,undoBatch);
     const compare=(a,b)=>String(a).localeCompare(String(b),'ru',{numeric:true,sensitivity:'base'});
     const draw=()=>{
       const q=state.search;
       const filtered=rows.map((w,i)=>({w,i})).filter(({w})=>
         (!state.hideIssued||!isIssued(w))&&
+        (!state.issuedDay||(isIssued(w)&&mskDay(issueMs(w))===state.issuedDay))&&
         (state.status==='all'||statusOf(w)===state.status)&&
         (state.prize==='all'||String(w.title||'Приз без названия')===state.prize)&&
         (!q||norm([nameOf(w),w.key,w.title,w.id,statusOf(w),dateOf(w)].join(' ')).includes(q)));
       filtered.sort((a,b)=>{
+        if(state.sort==='issuedNew'||state.sort==='issuedOld'){
+          const x=issueMs(a.w),y=issueMs(b.w);if(!Number.isFinite(x)||!Number.isFinite(y))return Number.isFinite(x)?-1:Number.isFinite(y)?1:b.i-a.i;
+          return (state.sort==='issuedNew'?y-x:x-y)||b.i-a.i;
+        }
         if(state.sort==='old')return a.i-b.i;
         if(state.sort==='nameAsc')return compare(nameOf(a.w),nameOf(b.w))||a.i-b.i;
         if(state.sort==='nameDesc')return compare(nameOf(b.w),nameOf(a.w))||a.i-b.i;
@@ -586,6 +604,7 @@
         if(state.sort==='statusAsc')return compare(statusOf(a.w),statusOf(b.w))||a.i-b.i;
         return b.i-a.i;
       });
+      filteredRows=filtered.map(o=>o.w);
       const totalPages=Math.max(1,Math.ceil(filtered.length/state.pageSize));
       state.page=Math.min(state.page,totalPages-1);
       meta.textContent='Показано '+filtered.length+' из '+rows.length+
@@ -595,8 +614,10 @@
       selectionInfo.textContent='Выбрано · '+chosen.size+' / 100';
       selectPage.textContent=undo?'Выбрать выданные на странице':'Выбрать ожидающие на странице';
       applyBatch.style.display=undo?'none':'';
-      undoBatch.style.display=undo?'':'none';
-      applyBatch.disabled=undoBatch.disabled=saving||!chosen.size;
+      undoBatch.style.display='';
+      selectIssued.disabled=saving||!filteredRows.some(w=>isIssued(w)&&eligible(w));
+      applyBatch.disabled=saving||!chosen.size||undo;
+      undoBatch.disabled=saving||!chosen.size||!undo;
       selectPage.disabled=saving||chosen.size>=100;
       clearSelection.disabled=saving||chosen.size===0;
       const visible=filtered.slice(state.page*state.pageSize,(state.page+1)*state.pageSize);
@@ -613,7 +634,8 @@
             h('div',{class:'bok-win-row-prize'},String(w.title||'Приз без названия')),
             h('div',{class:'bok-win-row-meta'},
               h('span',{class:'bok-win-pill'+(isIssued(w)?' is-issued':' is-pending')},statusOf(w)),
-              dateOf(w)?h('span',null,dateOf(w)):null,
+              dateOf(w)?h('span',null,'Выигрыш: '+dateOf(w)):null,
+              isIssued(w)?h('span',{style:{fontWeight:'700'}},'Выдан: '+issueLabel(w)+' (МСК)'):null,
               w.id!=null?h('span',null,'№ '+w.id):null)),
           eligible(w)?h('button',{class:'btn btn-sm',style:styleFor(isIssued(w)),disabled:saving,
             onclick:()=>change([w],isIssued(w))},isIssued(w)?'↶ Отменить выдачу':'✓ Отметить выданным'):
@@ -628,7 +650,7 @@
           state.page++;draw();
         }},'Вперёд →'));
     };
-    const box=h('section',{class:'bok-win-journal'},heading,caption,controls,meta,batchBar,batchMessage,list,pages);
+    const box=h('section',{class:'bok-win-journal'},heading,caption,todayButton,controls,meta,batchBar,batchMessage,list,pages);
     draw();return box;
   }
 
