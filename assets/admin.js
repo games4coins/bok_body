@@ -500,29 +500,30 @@
       return String(value);
     };
     const search=h('input',{class:'input',type:'search',placeholder:'Участник, VK ID, приз, номер записи…',
-      'aria-label':'Поиск по журналу',oninput:e=>{state.search=norm(e.target.value.trim());state.page=0;draw();}});
-    const statusOptions=[...new Set(rows.map(statusOf))].sort((a,b)=>a.localeCompare(b,'ru'));
+      'aria-label':'Поиск по журналу',oninput:e=>{state.search=norm(e.target.value.trim());state.page=0;chosen.clear();draw();}});
+    const statusOptions=[...new Set(['ВЫДАН','ОЖИДАЕТ',...rows.map(statusOf)])].sort((a,b)=>a.localeCompare(b,'ru'));
     const status=h('select',{class:'input','aria-label':'Статус выигрыша',onchange:e=>{
-      state.status=e.target.value;state.page=0;draw();
+      state.status=e.target.value;
+      if(state.status==='ВЫДАН'){state.hideIssued=false;hideIssued.checked=false;}state.page=0;chosen.clear();draw();
     }},h('option',{value:'all'},'Все статусы'),...statusOptions.map(v=>h('option',{value:v},v)));
     const prizeOptions=[...new Set(rows.map(w=>String(w.title||'Приз без названия')))].sort((a,b)=>a.localeCompare(b,'ru'));
     const prize=h('select',{class:'input','aria-label':'Название приза',onchange:e=>{
-      state.prize=e.target.value;state.page=0;draw();
+      state.prize=e.target.value;state.page=0;chosen.clear();draw();
     }},h('option',{value:'all'},'Все призы'),...prizeOptions.map(v=>h('option',{value:v},v)));
     const sort=h('select',{class:'input','aria-label':'Сортировка выигрышей',onchange:e=>{
-      state.sort=e.target.value;state.page=0;draw();
+      state.sort=e.target.value;state.page=0;chosen.clear();draw();
     }},...[
       ['recent','Сначала новые'],['old','Сначала старые'],['nameAsc','Участники А–Я'],
       ['nameDesc','Участники Я–А'],['prizeAsc','По названию приза'],['statusAsc','По статусу']
     ].map(([v,label])=>h('option',{value:v},label)));
     const pageSize=h('select',{class:'input','aria-label':'Количество записей на странице',onchange:e=>{
-      state.pageSize=Number(e.target.value)||25;state.page=0;draw();
+      state.pageSize=Number(e.target.value)||25;state.page=0;chosen.clear();draw();
     }},...[10,25,50,100].map(n=>h('option',{value:String(n),selected:n===25},n+' записей')));
     const hideIssued=h('input',{type:'checkbox',onchange:e=>{
-      state.hideIssued=e.target.checked;state.page=0;draw();
+      state.hideIssued=e.target.checked;if(state.hideIssued&&state.status==='ВЫДАН')state.status=status.value='all';state.page=0;chosen.clear();draw();
     }});
     const heading=h('h3',null,'📦 Журнал выигрышей');
-    const caption=h('p',{class:'hint'},'Фильтрация и сортировка загруженных последних 300 записей. Скрытие выданных влияет только на отображение. Ничего из журнала не удаляется.');
+    const caption=h('p',{class:'hint'},'Фильтрация и сортировка загруженных последних 300 записей. Скрытие выданных влияет только на отображение. Для массовой отмены выберите статус «ВЫДАН». Записи сохраняются.');
     const controls=h('div',{class:'bok-win-controls'},
       search,status,prize,sort,pageSize,
       h('label',{class:'bok-win-hide-label'},hideIssued,h('span',null,'Скрывать выданные')));
@@ -531,65 +532,44 @@
     const pages=h('div',{class:'bok-win-pagination'});
     const selectionInfo=h('span',{class:'bok-win-selected-count','aria-live':'polite'},'Выбрано: 0');
     const batchMessage=h('p',{class:'hint bok-win-batch-message','aria-live':'polite'},
-      'Выберите чекбоксами несколько ожидающих призов и нажмите «Отметить выданными».');
+      'Выберите подарки одного статуса. Автоматические бонусы учитываются в кабинете.');
+    const eligible=w=>!!idOf(w)&&!w.blocked&&(pending(w)||isIssued(w));
+    const selected=()=>rows.filter(w=>eligible(w)&&chosen.has(idOf(w)));
     const selectPage=h('button',{class:'btn btn-soft btn-sm',onclick:()=>{
       if(saving)return;
-      list.querySelectorAll('input[data-bok-win-id]').forEach(input=>{
-        if(!input.disabled)chosen.add(input.getAttribute('data-bok-win-id'));
-      });
+      const undo=selected().length?isIssued(selected()[0]):state.status==='ВЫДАН';
+      for(const w of pageRows)if(eligible(w)&&isIssued(w)===undo&&chosen.size<100)chosen.add(idOf(w));
       draw();
-    }},'☑ Выбрать на странице');
+    }});
     const clearSelection=h('button',{class:'btn btn-soft btn-sm',onclick:()=>{
       if(saving)return;chosen.clear();draw();
     }},'Снять выделение');
-    const applyBatch=h('button',{class:'btn btn-primary btn-sm',disabled:true,onclick:async()=>{
-      if(saving)return;
-      const targets=rows.filter(w=>pending(w)&&chosen.has(idOf(w)));
-      if(!targets.length)return;
-      const summary=targets.slice(0,3).map(w=>nameOf(w)+' — '+String(w.title||'')).join('\\n');
-      if(!window.confirm('Отметить выданными '+targets.length+' призов?\\n'+
-        summary+(targets.length>3?'\\n… и ещё '+(targets.length-3):'')+
-        '\\n\\nОперация изменит статусы призов в Google-таблице.'))return;
-      saving=true;draw();let updated=0,errors=0;
-      batchMessage.textContent='Сохраняем '+targets.length+' призов одним запросом…';
-      let bulkResult=null;
+    const styleFor=undo=>({background:undo?'#963747':'#17644e',color:'#fff',whiteSpace:'normal',minHeight:'40px'});
+    let pageRows=[];
+    async function change(targets,undo){
+      if(saving||!targets.length||targets.length>100||!targets.every(w=>eligible(w)&&isIssued(w)===undo))return;
+      const summary=targets.slice(0,5).map(w=>nameOf(w)+' — '+w.title).join('\n');
+      if(!window.confirm((undo?'Отменить выдачу':'Отметить выданными')+' · '+targets.length+'?\n'+summary+
+        (targets.length>5?'\nЕщё '+(targets.length-5):'')+(undo?'\nПодарки вернутся в «ОЖИДАЕТ». Дата выдачи будет очищена.':'')))return;
+      saving=true;draw();batchMessage.textContent='Сохраняем изменения…';
       try{
-        bulkResult=await api.post('adminAchWinBatch',{
-          password:A.pw,ids:targets.map(w=>idOf(w))});
-      }catch(error){
-        console.error('BOK bulk prize issue: network error',error);
-      }
-      if(bulkResult&&bulkResult.ok){
-        const success=new Set([...(bulkResult.updatedIds||[]),
-          ...(bulkResult.alreadyIds||[])].map(String));
-        targets.forEach(w=>{
-          if(success.has(idOf(w))){w.status='ВЫДАН';chosen.delete(idOf(w));}
-        });
-        updated=Number(bulkResult.updated)||0;
-        errors=(bulkResult.missingIds||[]).length;
-      }else if(bulkResult&&bulkResult.error&&bulkResult.error.code==='BAD_ACTION'){
-        // Backwards compatible with a GAS deployment that has not yet been
-        // upgraded. Existing single-prize action is safe and authenticated.
+        const r=await api.post(undo?'adminAchWinUndo':'adminAchWinBatch',{
+          password:A.pw,ids:targets.map(idOf),expected:targets.map(w=>({id:idOf(w),key:String(w.key),issuedAt:w.issuedAt}))});
+        if(!r?.ok)throw Error(r?.error?.message||'Проверьте соединение и обновите журнал.');
+        const success=new Set(r.updatedIds);
         for(const w of targets){
-          batchMessage.textContent='Выдача призов: '+(updated+errors+1)+' из '+targets.length+'…';
-          try{
-            const result=await act('adminAchWin',{id:w.id,status:'ВЫДАН'});
-            if(result){w.status='ВЫДАН';chosen.delete(idOf(w));updated++;}
-            else errors++;
-          }catch(error){errors++;console.error('BOK prize issue failed',error);}
+          chosen.delete(idOf(w));
+          if(success.has(idOf(w))){w.status=undo?'ОЖИДАЕТ':'ВЫДАН';w.issuedAt=r.issuedAt;}
         }
-      }else{
-        errors=targets.length;
-        toast('Не удалось подтвердить пакетную выдачу. Обновите журнал и проверьте статусы.','bad',7000);
-      }
-      saving=false;
-      batchMessage.textContent='Отмечено выданными: '+updated+
-        (errors?' · Не подтверждено: '+errors+' — проверьте статус.':
-          ' · готово, без перезагрузки.');
-      draw();
-    }},'✓ Отметить выданными');
-    const batchBar=h('div',{class:'bok-win-batchbar'},
-      selectionInfo,selectPage,clearSelection,applyBatch);
+        const skipped=targets.length-success.size;
+        batchMessage.textContent=(undo?'Выдача отменена · ':'Выдано · ')+success.size+
+          (skipped?' · Пропущено '+skipped+'. '+(r.reason||'Обновите журнал.'):'');
+      }catch(e){batchMessage.textContent='Статусы не подтверждены. '+e.message;}
+      finally{saving=false;draw();}
+    }
+    const applyBatch=h('button',{class:'btn btn-sm',style:styleFor(false),onclick:()=>change(selected(),false)},'✓ Отметить выданными');
+    const undoBatch=h('button',{class:'btn btn-sm',style:styleFor(true),onclick:()=>change(selected(),true)},'↶ Отменить выдачу выбранных');
+    const batchBar=h('div',{class:'bok-win-batchbar'},selectionInfo,selectPage,clearSelection,applyBatch,undoBatch);
     const compare=(a,b)=>String(a).localeCompare(String(b),'ru',{numeric:true,sensitivity:'base'});
     const draw=()=>{
       const q=state.search;
@@ -609,20 +589,23 @@
       const totalPages=Math.max(1,Math.ceil(filtered.length/state.pageSize));
       state.page=Math.min(state.page,totalPages-1);
       meta.textContent='Показано '+filtered.length+' из '+rows.length+
-        ' · Ожидают '+rows.filter(w=>!isIssued(w)).length+
+        ' · Ожидают '+rows.filter(pending).length+
         ' · Выданы '+rows.filter(isIssued).length;
-      // Discard stale selections when a win has already been issued.
-      rows.forEach(w=>{if(!pending(w))chosen.delete(idOf(w));});
-      selectionInfo.textContent='Выбрано: '+chosen.size;
-      applyBatch.disabled=saving||chosen.size===0;
-      selectPage.disabled=saving;
+      const undo=chosen.size?isIssued(selected()[0]):state.status==='ВЫДАН';
+      selectionInfo.textContent='Выбрано · '+chosen.size+' / 100';
+      selectPage.textContent=undo?'Выбрать выданные на странице':'Выбрать ожидающие на странице';
+      applyBatch.style.display=undo?'none':'';
+      undoBatch.style.display=undo?'':'none';
+      applyBatch.disabled=undoBatch.disabled=saving||!chosen.size;
+      selectPage.disabled=saving||chosen.size>=100;
       clearSelection.disabled=saving||chosen.size===0;
       const visible=filtered.slice(state.page*state.pageSize,(state.page+1)*state.pageSize);
+      pageRows=visible.map(o=>o.w);
       fill(list,visible.length?visible.map(({w})=>
         h('article',{class:'bok-win-row'},
-          pending(w)?h('input',{type:'checkbox',class:'bok-win-check',
+          eligible(w)?h('input',{type:'checkbox',class:'bok-win-check',
             'data-bok-win-id':idOf(w),'aria-label':'Выбрать приз '+String(w.title||'')+' для '+nameOf(w),
-            checked:chosen.has(idOf(w)),disabled:saving,
+            checked:chosen.has(idOf(w)),disabled:saving||!!(chosen.size&&isIssued(w)!==undo)||chosen.size>=100&&!chosen.has(idOf(w)),
             onchange:e=>{if(e.target.checked)chosen.add(idOf(w));else chosen.delete(idOf(w));draw();}
           }):null,
           h('div',{class:'bok-win-row-main'},
@@ -632,11 +615,9 @@
               h('span',{class:'bok-win-pill'+(isIssued(w)?' is-issued':' is-pending')},statusOf(w)),
               dateOf(w)?h('span',null,dateOf(w)):null,
               w.id!=null?h('span',null,'№ '+w.id):null)),
-          pending(w)?h('button',{class:'btn btn-soft btn-sm',disabled:saving,onclick:async()=>{
-            if(!confirm('Подтвердить выдачу приза «'+String(w.title||'')+'» участнику '+nameOf(w)+'?'))return;
-            const result=await act('adminAchWin',{id:w.id,status:'ВЫДАН'});
-            if(result){w.status='ВЫДАН';chosen.delete(idOf(w));draw();}
-          }},'✓ Отметить выданным'):null
+          eligible(w)?h('button',{class:'btn btn-sm',style:styleFor(isIssued(w)),disabled:saving,
+            onclick:()=>change([w],isIssued(w))},isIssued(w)?'↶ Отменить выдачу':'✓ Отметить выданным'):
+            h('small',{class:'hint'},w.blocked||'')
         )):h('p',{class:'hint'},'По выбранным фильтрам ничего не найдено.'));
       fill(pages,
         h('button',{class:'btn btn-soft btn-sm',disabled:state.page===0,onclick:()=>{

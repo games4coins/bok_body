@@ -1,0 +1,21 @@
+const harness=require('fs').readFileSync(__dirname+'/ui76.cjs','utf8').split("run('admin',")[0];
+eval(harness+`
+run('admin','  // ───── Запуск','window.journal=bokWinJournal;');
+let calls=[];
+ctx.Nomerok.api.post=async(a,b)=>{calls.push([a,b.ids.join(',')]);return {ok:true,updatedIds:b.ids,issuedAt:a==='adminAchWinUndo'?0:42}};
+const wins=['a','b','c','d'].map(id=>({id,key:'11',title:id,status:id==='d'?'ОЖИДАЕТ':'ВЫДАН',blocked:id==='c'?'Автоматический бонус':''}));
+const page=ctx.journal(wins,new Map());
+const button=t=>buttons(page).find(b=>textOf(b)===t);
+let status=findAll(page,e=>e.attrs['aria-label']==='Статус выигрыша')[0];
+status.value='ВЫДАН';status.listeners.change[0]({target:status});
+click(button('Выбрать выданные на странице'));
+click(button('↶ Отменить выдачу выбранных'));await sleep(5);
+assert.deepEqual(calls,[['adminAchWinUndo','a,b']]);
+assert.equal(wins[2].status,'ВЫДАН');
+status.value='all';status.listeners.change[0]({target:status});
+click(button('✓ Отметить выданным'));await sleep(5);
+click(button('↶ Отменить выдачу'));await sleep(5);
+assert.deepEqual(calls.slice(1),[['adminAchWinBatch','d'],['adminAchWinUndo','d']]);
+console.log('PASS page selection, single issue and undo, protected bonus');
+})();
+`);
