@@ -144,7 +144,7 @@
         h('div', { class: 'hero-stat' }, h('b', { class: 'num' }, used), h('span', null, 'занято')),
         h('div', { class: 'hero-stat' }, h('b', null, st.price), h('span', null, 'номерок'))),
       h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: { width: pct + '%' } })),
-      h('div', { class: 'progress-cap' }, 'Занято ' + used + ' из ' + total + ' · ' + pct + '%'));
+      h('div', { class: 'progress-cap snow-cap' }, 'Занято ' + used + ' из ' + total + ' · ' + pct + '%',window.BokSnow?.controls));
   }
 
   function renderBanner() {
