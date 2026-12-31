@@ -728,21 +728,23 @@
   }
 
   // The cabinet endpoint already restricts its response to the authenticated owner.
-  function deliveryDraft(w, history, own=false) {
-    if ((!own && !String(w.key||'').trim()) || (!w.create && w.rev!==0) ||
-        w.refunded || ['Отправлен','Получен'].includes(w.status)) return w;
-    const fields=['recipient','phone','address','pvz'];
-    const value=(row,k)=>String(row[k]||'').trim();
-    const draft={...w};
-    const candidates=history.filter(r=>r.id!==w.id && !r.refunded && !r.refundPending &&
-      (own || r.key===w.key) && (!w.won || !r.won || r.won<=w.won) &&
-      fields.some(k=>value(r,k))).sort((a,b)=>String(b.won||'').localeCompare(a.won||'') ||
-        (b.row||0)-(a.row||0));
-    for(const r of candidates){
-      // Never combine conflicting recipients or destinations.
-      if(fields.some(k=>value(draft,k)&&value(r,k)&&value(draft,k)!==value(r,k))) continue;
-      for(const k of fields) if(!value(draft,k)&&value(r,k)) draft[k]=value(r,k);
-      if(fields.every(k=>value(draft,k))) break;
+  function deliveryDraft(w,history,own=false,manual=false){
+    const fields=['recipient','phone','address','pvz'],limits=[180,48,500,250];
+    const value=(r,k)=>String(r[k]||'').trim();
+    const key=value(w,'key');
+    if((!own&&!key)||w.refunded||w.refundPending||
+       (!manual&&['Отправлен','Получен'].includes(w.status))||
+       fields.every(k=>value(w,k)))return w;
+    const draft=Object.assign({},w);
+    const normalize=(k,s)=>k==='phone'?s.replace(/[^0-9]/g,'').replace(/^8(?=\d{10}$)/,'7'):s.toLowerCase().replace(/\s+/g,' ');
+    const rows=history.filter(r=>r.id!==w.id&&!r.refunded&&!r.refundPending&&
+      (own||value(r,'key')===key)&&(manual||!w.won||!r.won||r.won<=w.won)&&
+      fields.some(k=>value(r,k))&&fields.every((k,i)=>value(r,k).length<=limits[i]&&!/^=/.test(value(r,k))))
+      .sort((a,b)=>value(b,'won').localeCompare(value(a,'won'))||(b.row||0)-(a.row||0));
+    for(const r of rows){
+      if(fields.some(k=>value(draft,k)&&value(r,k)&&normalize(k,value(draft,k))!==normalize(k,value(r,k))))continue;
+      for(const k of fields)if(!value(draft,k)&&value(r,k))draft[k]=value(r,k);
+      if(fields.every(k=>value(draft,k)))break;
     }
     return draft;
   }

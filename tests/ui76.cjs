@@ -236,5 +236,27 @@ click(buttons(body).filter(b=>textOf(b)==='Сохранить').at(-1));await sl
 assert.equal(saved.pastExchange?.tickets,30);assert.equal(saved.pastExchange.discount,4900);
 assert.equal(saved.freight,'425');assert.equal(saved.freightPay,'no');assert.equal(saved.won,'2024-01-02');
 console.log('Past exchange and freight form PASS');
+const recent={...items[0],id:'recent',key:'123',won:'2026-12-11',recipient:'Марина',address:'Пункт 7',pvz:'ОЗОН',phone:'89991234567',status:'Получен'};
+const target={...items[1],id:'blank',won:'2026-12-15',rev:4,phone:'+7 999 123-45-67',status:'Новый заказ'};
+const history=[target,{...recent,id:'first',won:'2026-11-03',address:'Старый'},recent,
+ {...recent,id:'other',key:'456',won:'2026-12-14',address:'Чужой'},
+ {...recent,id:'refund',refunded:5,won:'2026-12-13',address:'Отмена'}];
+const draft=ctx.Nomerok.deliveryDraft;
+for(const kind of ['ПОБЕДА','ОБМЕН','ЗАКАЗ']){
+ const x=draft({...target,kind},history);
+ assert.equal(x.phone,target.phone);assert.equal(x.address,recent.address);
+}
+assert.equal(draft({...target,key:''},history).address,undefined);
+assert.equal(draft({...target,recipient:'Другой'},history).address,undefined);
+assert.equal(draft({...target,key:undefined},[recent],true).address,recent.address);
+items.splice(0,items.length,{...target,won:'2025-01-01'},recent);
+app.replaceChildren(ctx.registry());await sleep(5);
+click(findAll(app,e=>e.className==='wrLine').at(-1));
+assert(!ctl('Город, улица, дом').value);
+click(buttons(body).filter(b=>textOf(b)==='Заполнить из истории').at(-1));
+assert.equal(ctl('Город, улица, дом').value,'Пункт 7');assert.equal(ctl('+7').value,target.phone);
+click(buttons(body).filter(b=>textOf(b)==='Сохранить').at(-1));await sleep(10);
+assert.equal(saved.address,'Пункт 7');assert.equal(saved.recipient,'Марина');
+console.log('Saved cards, client identity, manual history and delivery persistence PASS');
 process.exit(0);
 })();

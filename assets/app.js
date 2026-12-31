@@ -563,6 +563,8 @@
       const closed=['Отправлен','Получен'].includes(w.status);
       const note=h('p',{role:'status',class:'hint'});
       const inputs={};
+      if(['recipient','phone','address','pvz'].some(k=>w[k]&&!String(original[k]||'').trim()))
+        note.textContent='Данные из прошлых заказов. Проверьте их и сохраните.';
       const fields=[['recipient','ФИО получателя',180],['phone','Телефон получателя',48],['address','Адрес доставки',500],['pvz','Предпочитаемый способ доставки',250]].map(([k,label,maxlength])=>{
         if(closed)return h('div',null,label+' · '+(w[k]||'—'));
         inputs[k]=h('input',{class:'input',type:k==='phone'?'tel':'text',maxlength,placeholder:k==='pvz'?'ОЗОН, Яндекс, СДЭК, WB, Почта РФ':'',value:w[k]||'','aria-label':label,oninput:()=>{note.textContent='Изменения не сохранены';}});

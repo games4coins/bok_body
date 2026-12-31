@@ -1877,6 +1877,20 @@
         href:'https://vk.ru/gim227093583/convo/'+w.vkId+'?entrypoint=list_all'},shop?'Связаться с клиентом в ВК':'Связаться с победителем в ВК'):h('p',{class:'hint'},'Для связи проверьте привязку VK ID участника.');
       const address=input('address',500,'Город, улица, дом'),pvz=input('pvz',250,'ОЗОН, Яндекс, СДЭК, WB, Почта РФ'),phone=input('phone',48,'+7');
       phone.setAttribute('type','tel');
+      const deliveryInputs={recipient,phone,address,pvz};
+      const inherited=Object.keys(deliveryInputs).some(k=>w[k]&&!String(orderBase[k]||'').trim());
+      const deliveryHint=h('p',{class:'hint',role:'status'},inherited?'Подставлены данные из истории клиента. Проверьте их перед сохранением.':!w.key?'Для поиска доставки выберите клиента из базы при создании заказа.':'');
+      const fillDelivery=btn('Заполнить из истории',()=>{
+        const current={...w};
+        for(const [k,el] of Object.entries(deliveryInputs))current[k]=el.value.trim();
+        const draft=Nomerok.deliveryDraft(current,historyRows,false,true);
+        let count=0;
+        for(const [k,el] of Object.entries(deliveryInputs)){
+          if(!current[k]&&draft[k]){el.value=draft[k];count++;}
+        }
+        deliveryHint.textContent=count?'Заполнено полей · '+count+'. Проверьте данные и нажмите «Сохранить».':
+          Object.keys(deliveryInputs).every(k=>current[k])?'Все поля уже заполнены.':'В истории клиента нет подходящих данных для пустых полей.';
+      });
       const copyField=(label,el)=>h('div',{style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) auto',alignItems:'end',gap:'6px',marginBottom:'8px'}},
         field(label,el),h('button',{class:'btn btn-soft btn-sm',type:'button','aria-label':'Копировать · '+label,onclick:async()=>{
           if(!el.value.trim())return toast('Поле не заполнено','bad');
@@ -1918,7 +1932,7 @@
         const q=quote();
         if((recalculated||model.value===svc)&&!q){error.textContent='Выберите модель из каталога и проверьте опции.';return;}
         if(w.merge&&!confirm('Объединить '+w.merge.length+' обмена в один заказ? Скидка '+money(w.discount)+'. Повторное списание не требуется.'))return;
-        const changes={freight:freight.value.trim(),freightPay:freightPay.value,qty:Number(qty.value),archive:w.archive,merge:w.merge,
+        const changes={deliveryReviewed:true,freight:freight.value.trim(),freightPay:freightPay.value,qty:Number(qty.value),archive:w.archive,merge:w.merge,
           ...(approval?{approved:approved.checked}:{}),
           ...(recalculated?{config:q.config,quote:q.total}:{}),
           id:w.id,rev:w.rev,due:due?String(Number(due)):'',paidOn:paymentDate,
@@ -1965,6 +1979,7 @@
         paymentBox,approval&&!w.mods?null:menu,extra,field('Опции',options),h('h4',null,'Доставка'),
         h('div',{class:'bp-admin-pair'},field('Стоимость доставки, ₽',freight),field('Оплата доставки',freightPay)),
         h('p',{class:'hint'},'В режиме «Авто» доставка считается оплаченной на этапах «Отправлен» и «Получен». Укажите 0 для бесплатной доставки.'),
+        w.key?fillDelivery:null,deliveryHint,
         copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('Предпочитаемый способ доставки',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
         approval?h('label',{class:'sw'},approved,'Утвердить итоговую комплектацию и цену для клиента'):null,
