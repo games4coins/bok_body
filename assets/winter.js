@@ -24,11 +24,11 @@
  document.body.prepend(defs);
  const icon=i=>'<svg aria-hidden="true" viewBox="0 0 64 64"><use href="#bauble'+i+'"/></svg>';
  const num=n=>n.toLocaleString('ru-RU'),feedback=t=>$('feedback').textContent=t,notice=t=>$('notice').textContent=t;
- const storeKey='bok-winter-1:', profile=()=>String(vk?.profile?.()?.id||'');
+ const storeKey='bok-winter-2:', profile=()=>String(vk?.profile?.()?.id||'');
  let state=E.start(252),moves=[],round=null,playing=false,busy=false,animating=false,loading=false;
  for(let i=0;i<36;i++){
   const t=document.createElement('button');
-  t.type='button';t.addEventListener('click',()=>play(i));field.append(t);tiles.push(t);
+  t.type='button';drag(t,i);t.addEventListener('click',e=>{if(!e.detail||Date.now()>suppress)play(i);});field.append(t);tiles.push(t);
  }
  for(let i=0;i<E.limit;i++){
   const el=document.createElement('i');document.querySelector('.lights').append(el);lamps.push(el);
@@ -40,7 +40,7 @@
  function restore(){
   let data;
   try{data=JSON.parse(localStorage.getItem(storeKey+round.user));}catch(_){}
-  if(data?.id!==round.id||!Array.isArray(data.moves)||data.moves.length>E.limit)return;
+  if(data?.id!==round.id||!Array.isArray(data.moves)||data.moves.length>E.limit+18)return;
   const trial=E.start(round.seed);
   if(data.moves.every(i=>E.move(trial,i))){state=trial;moves=data.moves.slice();}
  }
@@ -52,63 +52,182 @@
   $('mode').textContent=playing?(round?'Рейтинг недели':'Тренировка'):'Новогодняя игра';
   document.body.classList.toggle('playing',playing);
  }
- function render(result){
-  $('score').textContent=num(state.score);
-  $('left').textContent=E.limit-state.moves;
-  $('target').innerHTML=icon(state.target);
-  $('target').setAttribute('role','img');
-  $('target').setAttribute('aria-label','Желание Варежки — '+art[state.target][0]);
-  lamps.forEach((lamp,i)=>lamp.classList.toggle('on',i<state.moves));
-  tiles.forEach((t,i)=>{
-   const c=state.cells[i];
-   t.classList.remove('glow');
-   t.setAttribute('aria-label','Ряд '+(1+Math.floor(i/6))+', место '+(i%6+1)+', '+art[c][0]);
-   if(t.dataset.color!==String(c)){t.innerHTML=icon(c);t.dataset.color=c;}
-   const drop=result?.falls[i];
-   if(drop&&!reduce.matches)t.firstChild.animate?.([{transform:'translateY(-'+100*drop+'%)'}, {transform:'translateY(4%)',offset:.84},{transform:'none'}],{duration:166+drop*15,easing:'ease-out'});
-  });
- }
- function hint(){
-  const g=E.hint(state);
-  tiles.forEach((t,i)=>t.classList.toggle('glow',g.includes(i)));
-  if(g.length)feedback('Попробуйте группу из '+g.length+' · '+art[state.cells[g[0]]][0]);
- }
  function sparkle(i,r){
   if(reduce.matches||!field.animate)return;
   const pop=document.createElement('span');
-  pop.className='flying';pop.textContent=(r.wish?'✦ ':'')+'+'+num(r.earned);
+  pop.className='flying';pop.textContent=(r.multi>1?'×'+r.multi+'  ':'')+'+'+num(r.earned);
   pop.style.left=Math.max(16,Math.min(84,100*(i%6+.5)/6))+'%';
   pop.style.top=Math.max(16,100*(Math.floor(i/6)+.5)/6)+'%';
   field.append(pop);
   const a=pop.animate([{opacity:1,transform:'translate(-50%,-40%) scale(.8)'},{opacity:1,transform:'translate(-50%,-90%) scale(1.1)',offset:.4},{opacity:0,transform:'translate(-50%,-180%)'}],{duration:730});
   a.onfinish=()=>pop.remove();
  }
- function play(i){
-  if(!playing||busy||animating)return;
+ let gesture=null,suppress=0;
+ function arrow(i,delta){
+  return (delta===1&&i%6===5)||(delta===-1&&i%6===0)||i+delta<0||i+delta>=36?-1:i+delta;
+ }
+ function drag(t,i){
+  t.addEventListener('keydown',e=>{
+   const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6}[e.key];
+   if(!d)return;
+   e.preventDefault();const j=arrow(i,d);
+   if(j>=0&&!e.repeat)play(36+i*36+j);
+  });
+  t.addEventListener('pointerdown',e=>{
+   if(!playing||busy||animating||gesture||e.button!==0||!e.isPrimary)return;
+   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,width:t.offsetWidth,j:-1};
+   t.setPointerCapture(e.pointerId);
+  });
+  function track(e){
+   const g=gesture;
+   if(!g||e.pointerId!==g.id)return;
+   const x=e.clientX-g.x,y=e.clientY-g.y,h=Math.abs(x)>=Math.abs(y);
+   const v=h?x:y,d=(h?1:6)*Math.sign(v);
+   if(g.j>=0)tiles[g.j].classList.remove('landing');
+   g.j=Math.abs(v)>g.width*.24?arrow(i,d):-1;
+   if(g.j>=0)tiles[g.j].classList.add('landing');
+   g.dragged=g.dragged||Math.abs(v)>g.width*.24;
+   const distance=Math.sign(v)*Math.min(Math.abs(v),g.width*(g.j<0 ? .16 : .8));
+   t.style.zIndex='4';
+   t.style.transform='translate('+(h?distance:0)+'px,'+(h?0:distance)+'px)';
+  }
+  function release(e){
+   if(!gesture||gesture.id!==e.pointerId)return;
+   if(e.type==='pointerup')track(e);
+   const g=gesture;gesture=null;
+   if(g.j>=0)tiles[g.j].classList.remove('landing');
+   t.style.transform='';t.style.zIndex='';
+   if(e.type!=='pointerup'||!g.dragged)return;
+   suppress=Date.now()+320;
+   if(g.j<0){feedback('Сдвигайте на соседнее место');return;}
+   play(36+i*36+g.j,[e.clientX-g.x,e.clientY-g.y]);
+  }
+  t.addEventListener('pointermove',track);
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])t.addEventListener(name,release);
+ }
+ const tasks=[['stars',12,'Желания'],['swaps',8,'Сдвиги'],['chains',6,'Каскады'],['quads',3,'Бонусные фигуры'],['best',3,'Длина каскада']];
+ const ornaments=['Золотая звезда','Мятная ёлочка','Сердце зимы','Снежинка','Лунный свет','Колокольчик','Праздничный бант'];
+ const day=()=>Math.floor((Date.now()+10800000)/86400000);
+ let daily=day(),album={},albumKey='';
+ function readAlbum(){
+  daily=day();album={};albumKey='bok-baubles:'+profile();
+  try{album=JSON.parse(localStorage.getItem(albumKey))||{};}catch(_){}
+ }
+ function quest(done=false){
+  const [key,goal,title]=tasks[daily%tasks.length],value=state.moves?Math.min(goal,state[key]):0;
+  const count=()=>Object.keys(album).length;
+  if(done&&value>=goal&&!album[daily]){
+   album[daily]=ornaments[count()%7];
+   try{localStorage.setItem(albumKey,JSON.stringify(album));}catch(_){}
+  }
+  $('daily').textContent=album[daily]?'✦ '+album[daily]+' · собрано '+count():
+    'Задание дня · '+title+' '+value+'/'+goal;
+  $('daily').classList.toggle('won',!!album[daily]||value>=goal);
+  $('album').textContent=album[daily]?'Сегодня получено украшение «'+album[daily]+'». Завтра будет новое задание.':
+   'За одну партию — '+title.toLowerCase()+' · '+goal+'. Приз — «'+ornaments[count()%7]+'».';
+  const progress=Math.min(count(),7);
+  if($('collection').getAttribute('data-total')!==String(count())){
+   $('collection').setAttribute('data-total',String(count()));
+   $('collection').replaceChildren(...ornaments.map((name,i)=>{
+    const item=document.createElement('span');
+    item.className=i<progress?'unlocked':'locked';
+    item.title=(i<progress?'Собрано · ':'Впереди · ')+name;
+    item.setAttribute('aria-label',item.title);item.setAttribute('role','img');
+    if(i<5)item.innerHTML=icon([1,3,0,2,4][i]);else item.textContent=i===5?'🔔':'🎀';
+    return item;
+   }));
+  }
+ }
+ function paint(cells){
+  tiles.forEach((t,i)=>{
+   const c=cells[i];
+   t.classList.remove('glow');t.classList.remove('landing');
+   t.setAttribute('aria-label','Ряд '+(1+Math.floor(i/6))+', место '+(i%6+1)+', '+art[c][0]);
+   if(t.dataset.color!==String(c)){t.innerHTML=icon(c);t.dataset.color=c;}
+  });
+ }
+ function render(){
+  $('score').textContent=num(state.score);
+  $('left').textContent=String(state.left);
+  $('target').innerHTML=icon(state.target);
+  $('target').setAttribute('role','img');
+  $('target').setAttribute('aria-label','Желание Варежки — '+art[state.target][0]);
+  $('power').textContent=(state.freeze?'❄ '+state.freeze+'  ·  ':'')+'×'+Math.min(3,1+state.streak);
+  $('power').classList.toggle('icy',!!state.freeze);
+  lamps.forEach((lamp,i)=>lamp.classList.toggle('on',i<Math.min(E.limit,state.left)));
+  paint(state.cells);quest();
+ }
+ function hint(){
+  if(!playing||animating||gesture)return;
+  const x=E.suggest(state),g=x?[x.a,x.b]:E.hint(state);
+  tiles.forEach((t,i)=>t.classList.toggle('glow',g.includes(i)));
+  if(x)feedback(x.b-x.a===1?'↔ Поменяйте подсвеченную пару':'↕ Поменяйте подсвеченную пару');
+  else feedback('Нажмите на группу из '+g.length);
+ }
+ async function tween(el,frames,duration,easing='ease-out',delay=0){
+  if(reduce.matches||!el?.animate)return;
+  const anim=el.animate(frames,{duration,easing,delay,fill:'both'});
+  try{await anim.finished;}catch(_){}finally{anim.cancel();}
+ }
+ async function exchange(a,b,valid,offset){
+  const t=tiles[a],u=tiles[b],dx=u.offsetLeft-t.offsetLeft,dy=u.offsetTop-t.offsetTop;
+  const shift=(x,y)=>({transform:'translate('+x+'px,'+y+'px)'});
+  const from=offset?shift(dx?Math.sign(dx)*Math.min(Math.abs(offset[0]),Math.abs(dx)*.8):0,dy?Math.sign(dy)*Math.min(Math.abs(offset[1]),Math.abs(dy)*.8):0):shift(0,0);
+  const end=shift(0,0);
+  await Promise.all([tween(t,[from,shift(dx,dy),...(valid?[]:[end])],valid?155:300,'ease-in-out'),
+    tween(u,[end,shift(-dx,-dy),...(valid?[]:[end])],valid?155:300,'ease-in-out')]);
+ }
+ async function burst(frame){
+  const focus=frame.group[Math.floor(frame.group.length/2)];
+  sparkle(focus,frame);
+  await Promise.all(frame.group.map(async(j,k)=>{
+   const t=tiles[j];
+   if(!reduce.matches&&field.animate){
+    const ring=document.createElement('span');ring.className='ring';
+    ring.style.left=t.offsetLeft+t.offsetWidth/2+'px';ring.style.top=t.offsetTop+t.offsetHeight/2+'px';
+    field.append(ring);
+    tween(ring,[{transform:'scale(.25)',opacity:0},{opacity:1,offset:.35},{transform:'scale(1.65)',opacity:0}],380).then(()=>ring.remove());
+   }
+   await tween(t.firstChild,[{transform:'scale(1)'},{transform:'scale(1.16)',filter:'brightness(1.65)',offset:.38},{transform:'scale(.1) rotate(25deg)',opacity:0}],210,'ease-in',Math.min(65,k*13));
+   if(t.firstChild?.style)t.firstChild.style.opacity='0';
+   delete t.dataset.color;
+  }));
+  paint(frame.after);
+  await Promise.all(tiles.map((t,i)=>{
+   const d=frame.falls[i];
+   if(frame.shuffle)return tween(t,[{opacity:0},{opacity:1}],220);
+   if(d)return tween(t,[{transform:'translateY(-'+100*d+'%)'}, {transform:'translateY(5%)',offset:.8},{transform:'none'}],210+d*37,'cubic-bezier(.36,.02,.56,1)');
+  }));
+ }
+ async function play(i,offset){
+  if(!playing||busy||animating||gesture)return;
   const r=E.move(state,i);
-  if(!r){feedback('Нужны хотя бы две рядом');return;}
-  moves.push(i);save();animating=true;
-  feedback((r.wish?'Желание исполнено! ':'')+'+'+num(r.earned)+' очков');
-  if(!reduce.matches)r.group.forEach(j=>tiles[j].firstChild.animate?.([{transform:'scale(1)'},{transform:'scale(1.1)'},{transform:'scale(.1)',opacity:0}],{duration:125,fill:'forwards'}));
-  setTimeout(()=>{
-   for(const j of r.group)delete tiles[j].dataset.color;
-   render(r);sparkle(i,r);
-   setTimeout(()=>{
-    animating=false;
-    if(state.moves===E.limit)finish();
-   },reduce.matches?0:245);
-  },reduce.matches?0:120);
+  animating=true;
+  try{
+   if(r){moves.push(i);save();}
+   if(i>=36)await exchange(Math.floor((i-36)/36),i%36,!!r,offset);
+   if(!r){feedback(i>=36?'Нужен ряд от трёх · ход сохранён':'Нажмите на пару или сдвиньте шар');return;}
+   let total=state.score-r.earned;
+   for(const [k,f] of r.frames.entries()){
+    paint(f.before);
+    feedback((k?'Каскад '+(k+1):f.label||'Игрушки')+' · ×'+f.multi+' · +'+num(f.earned));
+    await burst(f);total+=f.earned;$('score').textContent=num(total);
+   }
+   render();
+   const label=r.frames.find(f=>f.label&&f.label!=='Сдвиг'&&f.label!=='Каскад')?.label;
+   feedback([label,r.frames.length>1?'Каскад '+r.frames.length:r.wish?'Желание ★':'',r.steps?'+'+r.steps+' ход.':'',r.ice?'❄ +'+r.ice:'','+'+num(r.earned)].filter(Boolean).join(' · '));
+  }finally{animating=false;if(!state.left)finish();}
  }
  function begin(session){
-  round=session;moves=[];state=E.start(round?.seed||1+Math.floor(Math.random()*4294967294));
+  readAlbum();round=session;moves=[];state=E.start(round?.seed||1+Math.floor(Math.random()*4294967294));
   if(round)restore();
   playing=true;busy=false;$('retry').hidden=true;$('login').hidden=true;
-  $('intro').textContent='Ищите группы одинаковых игрушек. Значок над полем показывает желание Варежки на этот ход.';
+  $('intro').textContent='Меняйте соседние шарики местами или нажимайте на группу. Собирайте загаданный цвет подряд для серии.';
   field.inert=false;$('hint').disabled=false;
   controls();render();notice(round?'Лучший счёт попадёт в рейтинг.':'Тренировка без записи в рейтинг.');
-  feedback(round?'Рейтинг · 24 хода':'Тренировка · 24 хода');
+  feedback('Сдвигайте шарики или нажмите на пару');
   if(moves.length)feedback('Партия восстановлена');
-  if(state.moves===E.limit){finish();return;}
+  if(!state.left){finish();return;}
   window.scrollTo(0,0);
  }
  function login(){
@@ -124,8 +243,9 @@
    const token=await vk?.ensureToken?.();
    if(!token){notice('Для участия в рейтинге нужен VK ID.');login();return;}
    const user=profile();
-   const r=await api.post('winterStart',{vkAccessToken:token});
+   const r=await api.post('winterStart',{vkAccessToken:token,version:2});
    if(!r?.ok||!r.id||!r.seed)throw Error(r?.error?.message||'Не удалось начать партию.');
+   if(r.version!==2)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
    begin({id:r.id,seed:r.seed,user});
   }catch(e){notice(e.message||'Нет соединения. Доступна тренировка.');}
   finally{busy=false;controls();}
@@ -134,11 +254,11 @@
   playing=false;field.inert=true;$('hint').disabled=true;controls();
   $('intro').textContent='Ёлка украшена! Вы набрали '+num(state.score)+' очков. Желаний исполнено — '+state.stars+'.';
   $('mode').textContent=round?'Рейтинг недели':'Тренировка завершена';
-  feedback('Все 24 хода сделаны');window.scrollTo(0,0);
+  quest(true);feedback('Ходов · '+state.moves+'   Лучший каскад · '+state.best);window.scrollTo(0,0);
   if(round)submit();else notice('Сыграйте в рейтинге, чтобы побороться за приз.');
  }
  async function submit(){
-  if(busy||!round||moves.length!==E.limit)return;
+  if(busy||!round||state.left!==0)return;
   busy=true;controls();notice('Проверяем результат…');$('retry').hidden=true;
   try{
    const token=await vk.ensureToken();
@@ -179,5 +299,5 @@
  }
  $('practice').onclick=()=>begin(null);$('rank').onclick=startRank;$('reload').onclick=()=>refresh(true);
  $('retry').onclick=submit;$('hint').onclick=hint;
- field.inert=true;$('hint').disabled=true;controls();render();feedback('Выберите режим игры');refresh();
+ readAlbum();field.inert=true;$('hint').disabled=true;controls();render();feedback('Выберите режим игры');refresh();
 })();
