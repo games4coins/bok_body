@@ -99,3 +99,11 @@ li:first-child,li:first-child b{color:var(--gold)}
 #collection svg{width:88%}
 #collection .locked{filter:grayscale(1);opacity:.43}
 #collection .unlocked{border-color:#ffda8b90;box-shadow:0 0 12px #ffc34224}
+.effects{display:flex;align-items:center;gap:4px;margin-left:auto;margin-right:8px}
+header strong{margin-left:auto}
+.effects button{width:44px;height:44px;position:relative;padding:10px;border-radius:50%;color:var(--gold);background:#173e46}
+.effects svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.effects button[aria-pressed=false]{color:#a1b7be;background:transparent}
+.effects button[aria-pressed=false]::after{content:"";position:absolute;width:26px;height:2px;left:8px;top:20px;transform:rotate(-45deg);background:currentColor;box-shadow:0 2px #102937}
+@media(max-width:440px){header strong{display:none}.effects{margin:auto}}
+@media(max-width:340px){header a{padding:10px 6px;font-size:13px}}

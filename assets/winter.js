@@ -2,6 +2,52 @@
  'use strict';
  const $=id=>document.getElementById(id), E=window.BokWinter, api=window.Nomerok?.api, vk=window.BokVK;
  const field=$('board'), tiles=[], lamps=[], reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ // One quiet glass pop per wave, regardless of the number of balls.
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ const settings={sound:!!Audio,vibro:typeof navigator.vibrate==='function'};
+ let audio=null;
+ function unlock(){
+  if(!settings.sound)return;
+  try{
+   if(!audio)audio=new Audio();
+   if(audio.state==='suspended'||audio.state==='interrupted')audio.resume()?.catch(()=>{});
+  }catch(_){}
+ }
+ function pop(level){
+  if(!settings.sound||!audio||document.hidden)return;
+  try{
+   const t=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();
+   const hz=470+Math.min(level,4)*62;
+   osc.type='sine';osc.frequency.setValueAtTime(hz*1.28,t);
+   osc.frequency.exponentialRampToValueAtTime(hz,t+.055);
+   gain.gain.setValueAtTime(.0001,t);
+   gain.gain.linearRampToValueAtTime(.048,t+.009);
+   gain.gain.exponentialRampToValueAtTime(.0001,t+.24);
+   osc.connect(gain);gain.connect(audio.destination);
+   osc.onended=()=>{osc.disconnect();gain.disconnect();};
+   osc.start(t);osc.stop(t+.25);
+  }catch(_){}
+ }
+ function pulse(pattern){
+  if(settings.vibro&&!document.hidden)try{navigator.vibrate(pattern);}catch(_){}
+ }
+ for(const k of Object.keys(settings)){
+  const button=$(k),key='bok-winter-fx:'+k;
+  if(!settings[k]){button.hidden=true;continue;}
+  try{settings[k]=localStorage.getItem(key)!=='off';}catch(_){}
+  const update=()=>{
+   button.setAttribute('aria-pressed',String(settings[k]));
+   button.title=(settings[k]?'Выключить ':'Включить ')+(k==='sound'?'звук':'вибрацию');
+  };
+  update();
+  button.onclick=()=>{
+   settings[k]=!settings[k];update();
+   try{localStorage.setItem(key,settings[k]?'on':'off');}catch(_){}
+   if(k==='sound'){if(settings.sound){unlock();pop(0);}}
+   else if(settings.vibro)pulse(14);
+   else try{navigator.vibrate(0);}catch(_){}
+  };
+ }
  const art=[
   ['сердечко','#ffabba','#f54865','#96133c','<path d="M32 51C3 33 25 18 32 31C39 18 61 33 32 51Z"/>'],
   ['звезда','#fff2aa','#ffb538','#bc570d','<path d="M32 20L36 31L48 31L39 39L42 50L32 44L22 50L25 39L16 31L28 31Z"/>'],
@@ -24,7 +70,7 @@
  document.body.prepend(defs);
  const icon=i=>'<svg aria-hidden="true" viewBox="0 0 64 64"><use href="#bauble'+i+'"/></svg>';
  const num=n=>n.toLocaleString('ru-RU'),feedback=t=>$('feedback').textContent=t,notice=t=>$('notice').textContent=t;
- const storeKey='bok-winter-2:', profile=()=>String(vk?.profile?.()?.id||'');
+ const storeKey='bok-winter-3:', profile=()=>String(vk?.profile?.()?.id||'');
  let state=E.start(252),moves=[],round=null,playing=false,busy=false,animating=false,loading=false;
  for(let i=0;i<36;i++){
   const t=document.createElement('button');
@@ -201,16 +247,19 @@
  }
  async function play(i,offset){
   if(!playing||busy||animating||gesture)return;
+  unlock();
   const r=E.move(state,i);
   animating=true;
   try{
    if(r){moves.push(i);save();}
    if(i>=36)await exchange(Math.floor((i-36)/36),i%36,!!r,offset);
-   if(!r){feedback(i>=36?'Нужен ряд от трёх · ход сохранён':'Нажмите на пару или сдвиньте шар');return;}
+   if(!r){feedback(i>=36?'Соедините от трёх шаров · ход сохранён':'Нажмите на пару или сдвиньте шар');return;}
    let total=state.score-r.earned;
    for(const [k,f] of r.frames.entries()){
     paint(f.before);
     feedback((k?'Каскад '+(k+1):f.label||'Игрушки')+' · ×'+f.multi+' · +'+num(f.earned));
+    if(!reduce.matches||!k)pop(k);
+    if(k===1||(!k&&(f.group.length>=4||f.multi>1)))pulse(k===1?[12,35,16]:12);
     await burst(f);total+=f.earned;$('score').textContent=num(total);
    }
    render();
@@ -243,9 +292,9 @@
    const token=await vk?.ensureToken?.();
    if(!token){notice('Для участия в рейтинге нужен VK ID.');login();return;}
    const user=profile();
-   const r=await api.post('winterStart',{vkAccessToken:token,version:2});
+   const r=await api.post('winterStart',{vkAccessToken:token,version:3});
    if(!r?.ok||!r.id||!r.seed)throw Error(r?.error?.message||'Не удалось начать партию.');
-   if(r.version!==2)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
+   if(r.version!==3)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
    begin({id:r.id,seed:r.seed,user});
   }catch(e){notice(e.message||'Нет соединения. Доступна тренировка.');}
   finally{busy=false;controls();}

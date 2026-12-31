@@ -1,5 +1,5 @@
 // Shared by BOK PLAY and Apps Script. Cell indexes are row-major, starting at zero.
-var BokWinter = (function(){
+function bokWinterRules(connected){
  'use strict';
  var size=6, limit=36;
  function next(s,n){
@@ -47,11 +47,25 @@ var BokWinter = (function(){
   }
   return {group:all,longest:longest,cross:cross,count:runs.length};
  }
+ // Only a moved ball can start a match. Its entire orthogonal component burns.
+ function clusters(c,changed){
+  var all=[],seen=[],count=0,largest=0,base=0;
+  for(var i of changed){
+   if(seen[i])continue;
+   var part=group({cells:c},i);
+   part.forEach(function(j){seen[j]=true;});
+   if(part.length<3)continue;
+   count++;base+=part.length*part.length;largest=Math.max(largest,part.length);all=all.concat(part);
+  }
+  var shape=lines(c.map(function(v,j){return all.includes(j)?v:-1-j;}));
+  shape.group=all;shape.count=Math.max(count,shape.count);shape.largest=largest;shape.base=base;
+  return shape;
+ }
  function swap(c,a,b){
   if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0||a>=36||b>=36||
      Math.abs(a%6-b%6)+Math.abs(Math.floor(a/6)-Math.floor(b/6))!==1||c[a]===c[b])return null;
   var copy=c.slice();copy[a]=c[b];copy[b]=c[a];
-  var match=lines(copy);
+  var match=connected?clusters(copy,[a,b]):lines(copy);
   if(!match.group.includes(a)&&!match.group.includes(b))return null;
   return {cells:copy,match:match};
  }
@@ -63,7 +77,7 @@ var BokWinter = (function(){
   }
   return best;
  }
- function settle(s,removed){
+ function settle(s,removed,depth){
   var falls=[];
   removed.forEach(function(j){s.cells[j]=-1;});
   for(var x=0;x<size;x++){
@@ -74,6 +88,14 @@ var BokWinter = (function(){
    }
    var depth=(to-x)/size+1;
    for(;to>=0;to-=size){s.cells[to]=next(s,5);falls[to]=depth;}
+  }
+  if(connected){
+   // Avoid long self-playing chains from newly spawned balls.
+   for(var j=35;j>=0;j--){
+    if(!falls[j]||j>=falls[j]*6)continue;
+    if(!depth&&next(s,3)===0)continue;
+    for(var tries=0;tries<5&&group(s,j).length>=3;tries++)s.cells[j]=(s.cells[j]+1)%5;
+   }
   }
   return falls;
  }
@@ -102,7 +124,7 @@ var BokWinter = (function(){
    s.cells=x.cells;match=x.match;s.swaps++;
   }else{
    var g=group(s,i);if(g.length<2)return null;
-   match={group:g,count:1,longest:0,cross:false};
+   match=connected&&g.length>=3?clusters(s.cells,[i]):{group:g,count:1,longest:0,cross:false};
   }
   var result={frames:[],earned:0,steps:0,ice:0,free:s.freeze>0,slide:slide,wish:false};
   if(s.freeze)s.freeze--;else s.left--;
@@ -114,19 +136,19 @@ var BokWinter = (function(){
    if(wants)result.wish=true;
    var square=cells.some(function(j){return j%6!==5&&cells.includes(j+1)&&cells.includes(j+6)&&cells.includes(j+7);});
    var multi=Math.min(5,1+depth+Math.min(2,Math.max(0,s.streak-1))+(match.count>1?1:0));
-   var earned=(n*n*10+30*wants+(slide&&!depth?60:0))*multi;
+   var earned=((match.base||n*n)*10+30*wants+(slide&&!depth?60:0))*multi;
    var ice=match.cross||match.longest>=5||square;
-   var more=match.longest===4||(!slide&&!depth&&n>=5);
+   var more=match.longest===4||match.largest>=5||(!slide&&!depth&&n>=5);
    if(ice||more)s.quads++;
    var gain=Math.min(18-s.bonus,ice?2:more?1:0);
    s.bonus+=gain;
    if(ice){result.ice+=gain;s.freeze+=gain;}
    else {result.steps+=gain;s.left+=gain;}
    var frame={group:cells,before:s.cells.slice(),earned:earned,multi:multi,
-    label:match.cross?'Перекрёсток':square?'Квадрат':match.longest>=4?match.longest+' в ряд':match.count>1?'Двойной ряд':depth?'Каскад':slide?'Сдвиг':n>=5?'Букет':''};
-   frame.falls=settle(s,cells);
+    label:match.cross?'Перекрёсток':square?'Квадрат':match.longest>=4?match.longest+' в ряд':match.count>1?(connected?'Двойная фигура':'Двойной ряд'):connected&&match.largest>=4?'Фигура':depth?'Каскад':slide?'Сдвиг':n>=5?'Букет':''};
+   frame.falls=settle(s,cells,depth);
    s.score+=earned;result.earned+=earned;
-   match=lines(s.cells);
+   match=connected?clusters(s.cells,s.cells.map(function(_,j){return j;}).filter(function(j){return frame.falls[j]>0;})):lines(s.cells);
    if((depth>=11&&match.group.length)||(!match.group.length&&!hint(s).length)){
     fresh(s);match=lines(s.cells);frame.shuffle=true;
    }
@@ -146,4 +168,5 @@ var BokWinter = (function(){
   return s.left?null:s;
  }
  return {start:start,group:group,move:move,hint:hint,suggest:suggest,swap:swap,limit:limit,replay:replay};
-})();
+}
+var BokWinter=bokWinterRules(true);
