@@ -1665,18 +1665,30 @@
         picks.map(({a,box})=>h('label',{class:'sw',style:{padding:'8px 0',display:'flex'}},box,info(a))),
         note,proceed]);recount();
     }
-    function createOrder(archive=false){
+    let historyRate;
+    function createOrder(archive=false,past=false){
+      const tickets=h('input',{class:'input',inputmode:'numeric',maxlength:6,placeholder:'Например, 30'});
+      const discount=h('input',{class:'input',inputmode:'numeric',maxlength:9,placeholder:'Сумма в рублях'});
+      let manual=false;
+      discount.addEventListener('input',()=>{manual=!!discount.value.trim();});
+      tickets.addEventListener('input',()=>{
+        if(!manual)discount.value=tickets.value&&Number.isFinite(historyRate)?String(Math.round(Number(tickets.value)*historyRate)):'';
+      });
       const event=h('input',{class:'input',inputmode:'numeric',placeholder:'Номер эфира'});
       const lookup=adminPlayerLookup('Имя или ссылка ВК нового клиента',true),name=h('input',{class:'input',maxlength:180,placeholder:'Имя заказчика'});
       const proceed=btn('К оформлению',async()=>{
         if(lookup.input.value.trim()&&name.value.trim())return toast('Выберите один способ указать клиента','bad');
         const p=lookup.input.value.trim()?await lookup.get():null;
         if(!p&&!name.value.trim())return toast('Выберите клиента или введите имя','bad');
+        if(past&&(!/^[1-9]\d{0,5}$/.test(tickets.value.trim())||!/^\d{1,9}$/.test(discount.value.trim())))return toast('Проверьте номерки и скидку','bad');
         if(archive&&!/^\d{1,8}$/.test(event.value.trim()))return toast('Укажите номер эфира','bad');
         edit({create:true,orderVk:p?.orderVk,vkId:p?.vkId,id:'shop:'+crypto.randomUUID(),rev:0,key:p?String(p.key):'',name:p?p.name:name.value.trim(),
-          kind:archive?'ПОБЕДА':'ЗАКАЗ',event:archive?event.value.trim():'',archive:archive?event.value.trim():undefined,won:archive?'':today(),ship:'',notes:'',status:archive?'Получен':'Новый заказ',parcel:[],hidden:false});
+          ...(past?{pastExchange:true,tickets:Number(tickets.value),discount:Number(discount.value)}:{}),
+          kind:past?'ОБМЕН':archive?'ПОБЕДА':'ЗАКАЗ',event:archive?event.value.trim():'',archive:archive?event.value.trim():undefined,won:archive||past?'':today(),ship:'',notes:'',status:archive||past?'Получен':'Новый заказ',parcel:[],hidden:false});
       },true);
-      openModal([h('h3',null,archive?'Старый выигрыш без начислений':'Новый заказ мастерской'),archive?event:null,h('b',null,'Клиент по имени или ссылке ВК'),lookup.container,
+      openModal([h('h3',null,past?'Старый обмен':archive?'Старый выигрыш без начислений':'Новый заказ мастерской'),archive?event:null,
+        past?[h('p',{class:'hint'},'Баланс не изменится. Проверьте сумму скидки по курсу на дату обмена.'),
+          h('div',{class:'bp-admin-pair'},field('Номерков',tickets),field('Скидка, ₽',discount))]:null,h('b',null,'Клиент по имени или ссылке ВК'),lookup.container,
         h('p',{class:'hint'},'Вставьте ссылку ВК. Если клиента ещё нет, его кабинет будет создан при сохранении заказа.'),
         field('Или заказ без привязки к VK',name),proceed]);
     }
@@ -1713,7 +1725,7 @@
     function draw(){
       const term=norm(search.value.trim().replace(/^№/,''));
       const rows=items.filter(w=>(!people.selectedIndex||people.value===(w.key||w.name))&&inPeriod(w,deadlineFilter.selectedIndex)&&(!payments.selectedIndex||payment(w)===payments.selectedIndex)&&(!kind.selectedIndex||w.kind===kind.value)&&(visibility.selectedIndex===2||w.hidden===(visibility.selectedIndex===1))&&
-        (!filter.selectedIndex||w.status===filter.value)&&norm([w.id,w.kind,w.key,w.vkId,w.tickets,w.discount,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
+        (!filter.selectedIndex||w.status===filter.value)&&norm([w.id,w.kind,w.pastExchange?'старый обмен':'',w.key,w.vkId,w.tickets,w.discount,w.recipient,w.name,w.event,w.notes,w.model,w.mods,w.options,...(w.parcel||[]).map(g=>g.title)].join(' ')).includes(term));
       rows.sort((a,b)=>{
         const recent=b.won.localeCompare(a.won)||b.event.localeCompare(a.event,'ru',{numeric:true});
         switch(sort.selectedIndex){
@@ -1746,13 +1758,14 @@
         @media(max-width:950px){.wrLine.wrHead{display:none}.wrLine{min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px;padding:10px 3px}.wrCell:nth-child(2),.wrCell:nth-child(9){grid-column:span 2}.wrCell:nth-child(6){grid-column:span 2}.wrLabel{display:block;opacity:.72;font-size:12px}.wrCell{-webkit-line-clamp:3}}
       `),rows.length?[h('div',{class:'wrLine wrHead'},labels.map(x=>h('span',null,x))),
         rows.map(w=>h('button',{type:'button',class:'wrLine',onclick:()=>edit(w),'aria-label':'Изменить карточку '+w.name+' №'+w.event},
-          [w.kind==='ОБМЕН'?'Обмен\n'+w.tickets+' ном.':w.kind==='ЗАКАЗ'?'Заказ\n'+w.id.slice(-6):'Эфир №'+w.event,w.name+(w.hidden?' · скрыт':''),(w.qty>1?w.qty+' × ':'')+(w.model||''),short(w.mods),w.cost?money(w.cost):'',short(w.options),
+          [w.kind==='ОБМЕН'?(w.pastExchange?'Старый обмен\n':'Обмен\n')+w.tickets+' ном.':w.kind==='ЗАКАЗ'?'Заказ\n'+w.id.slice(-6):'Эфир №'+w.event,w.name+(w.hidden?' · скрыт':''),(w.qty>1?w.qty+' × ':'')+(w.model||''),short(w.mods),w.cost?money(w.cost):'',short(w.options),
            giftText(w)||((available[w.key]||[]).length?'К выбору: '+available[w.key].length:''),
            date(w.won)+' → '+(w.ship?date(w.ship):'—'),w.refunded?w.status:w.spec?.approved===false?'На согласовании':w.status==='Отправлен'?'В пути':w.status].map(cell),deadline(w),
           h('span',{style:{fontWeight:600,color:w.paidOn?'#126442':Number(w.due)>0?'#ab3218':'#63594f'}},
             h('small',{class:'wrLabel'},shop?'Оплата':'Доплата'),
             Number(w.due)>0?Number(w.due).toLocaleString('ru-RU')+' ₽':'',
-            h('div',null,w.refunded?(w.refundPending?'Сверить журнал':'Возврат '+w.refunded+' ном.'):w.paidOn?'✓ Оплачено '+date(w.paidOn):Number(w.due)>0?'Не оплачено':w.due==='0'?'Не требуется':'Не указано'))))]:
+            h('div',null,w.refunded?(w.refundPending?'Сверить журнал':'Возврат '+w.refunded+' ном.'):w.paidOn?'✓ Оплачено '+date(w.paidOn):Number(w.due)>0?'Не оплачено':w.due==='0'?'Не требуется':'Не указано'),
+            w.refunded?null:h('div',{style:{fontSize:'12px',color:w.freightPaid?'#126442':'#85461d'}},'Доставка · '+(w.freight==='0'?'бесплатно':(w.freight?money(Number(w.freight))+' · ':'')+(w.freightPaid?'оплачена':'не оплачена'))))))]:
         h('p',{class:'hint'},'Нет записей по выбранным условиям.'));
     }
     function edit(w){
@@ -1880,11 +1893,20 @@
         gifts.map(({g,box})=>h('label',{style:{display:'flex',gap:'8px',alignItems:'center',padding:'6px 0'}},box,g.title+' · '+(/^\d+$/.test(g.event)?'эфир №':'')+(g.event||'без номера')+' · '+g.id.slice(-5))));
       const status=choice('Этап',stages);status.value=w.status;status.removeEventListener('change',draw);
       const won=h('input',{class:'input',type:'date',value:w.won});
+      if(w.pastExchange)won.max=today();
+      const freight=input('freight',9,'Не указана');
+      freight.setAttribute('inputmode','numeric');
+      const auto=h('option',{value:'auto'},'Авто');
+      const freightPay=h('select',{class:'select','aria-label':'Оплата доставки'},auto,
+        h('option',{value:'yes'},'Оплачена'),h('option',{value:'no'},'Не оплачена'));
+      freightPay.value=w.freightPay||'auto';
       const ship=h('input',{class:'input',type:'date',value:w.ship});
       const notes=h('textarea',{class:'input',rows:5,maxlength:3000,style:{height:'auto',width:'100%'}},w.notes);
       const hidden=h('input',{type:'checkbox',checked:w.hidden});
       const error=h('p',{class:'msg err',role:'alert'});
       const save=btn('Сохранить',async()=>{
+        if(!/^\d{0,9}$/.test(freight.value.trim())){error.textContent='Укажите стоимость доставки целым числом в рублях.';return;}
+        if(w.pastExchange&&won.value>today()){error.textContent='Дата обмена не может быть в будущем.';return;}
         if(!won.value||ship.value&&ship.value<won.value){error.textContent='Укажите дату заказа и проверьте дату отгрузки.';return;}
         if(!/^\d{0,9}$/.test(cost.value.trim())){error.textContent='Укажите стоимость целым числом в рублях.';return;}
         const mods=originalSelection===chosenMods().join(', ')&&extra.value===originalExtra?(w.mods||''):chosenMods().concat(extra.value.trim()||[]).join(', ');
@@ -1896,13 +1918,14 @@
         const q=quote();
         if((recalculated||model.value===svc)&&!q){error.textContent='Выберите модель из каталога и проверьте опции.';return;}
         if(w.merge&&!confirm('Объединить '+w.merge.length+' обмена в один заказ? Скидка '+money(w.discount)+'. Повторное списание не требуется.'))return;
-        const changes={qty:Number(qty.value),archive:w.archive,merge:w.merge,
+        const changes={freight:freight.value.trim(),freightPay:freightPay.value,qty:Number(qty.value),archive:w.archive,merge:w.merge,
           ...(approval?{approved:approved.checked}:{}),
           ...(recalculated?{config:q.config,quote:q.total}:{}),
           id:w.id,rev:w.rev,due:due?String(Number(due)):'',paidOn:paymentDate,
           ...(w.create?{create:true,key:w.key,name:w.name,orderVk:w.orderVk}:{}),recipient:recipient.value.trim(),address:address.value.trim(),phone:phone.value.trim(),pvz:pvz.value.trim(),model:model.value.trim(),mods,cost:cost.value.trim(),options:options.value.trim(),giftIds:gifts.filter(x=>x.box.checked).map(x=>x.g.id),status:status.value,won:won.value,ship:ship.value,notes:notes.value,hidden:hidden.checked};
         save.disabled=true;
         const sheet=save.closest('.sheet'),payload={...changes,password:A.pw};
+        if(w.create&&w.pastExchange)payload.pastExchange={tickets:w.tickets,discount:w.discount};
         sheet.inert=true;error.textContent='Сохраняем…';
         try{
           const r=await Nomerok.saveOrder(orderBase,w,payload,false,()=>save.isConnected&&A.pw===payload.password);
@@ -1921,6 +1944,7 @@
       },true);
       const due=h('p',{'aria-live':'polite'});
       const updateDue=()=>{
+        auto.textContent=['Отправлен','Получен'].includes(status.value)?'Авто · оплачена':'Авто · не оплачена';
         const info=shipmentInfo(status.value,ship.value);
         Object.assign(due.style,info.style);
         due.textContent=(['Отправлен','Получен'].includes(status.value)?'Статус · ':'До отправки · ')+info.text;
@@ -1928,7 +1952,7 @@
       status.addEventListener('change',updateDue);ship.addEventListener('input',updateDue);updateDue();
       openModal([h('h3',null,w.name+(w.event?' · эфир №'+w.event:'')),w.kind==='ОБМЕН'?h('p',null,'ОБМЕН · '+w.tickets+' номерков'+(w.discount!=null?' · скидка '+w.discount+' ₽':'')):null,
         w.orderVk?h('p',{class:'hint'},'Проверьте профиль · VK ID '+w.vkId):null,
-        w.refundable?cancel:w.kind==='ОБМЕН'&&!w.merge?h('p',{class:'hint'},'Перед возвратом проверьте привязку, оплату и вложения. Отправленные заказы закрыты.'):null,
+        w.pastExchange?h('p',{class:'hint'},'Старый обмен · без списания и возврата номерков. Проверьте дату и этап заказа.'):w.refundable?cancel:w.kind==='ОБМЕН'&&!w.merge?h('p',{class:'hint'},'Перед возвратом проверьте привязку, оплату и вложения. Отправленные заказы закрыты.'):null,
         w.mergeable&&items.some(a=>a.key===w.key&&a.mergeable&&a.id!==w.id)?btn('Объединить обмены',()=>mergeDialog(w)):null,
         w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
         w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
@@ -1939,6 +1963,8 @@
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
         h('p',{class:'hint'},'Укажите 0, если оплата не требуется. Пустое поле означает, что сумма пока неизвестна.'),
         paymentBox,approval&&!w.mods?null:menu,extra,field('Опции',options),h('h4',null,'Доставка'),
+        h('div',{class:'bp-admin-pair'},field('Стоимость доставки, ₽',freight),field('Оплата доставки',freightPay)),
+        h('p',{class:'hint'},'В режиме «Авто» доставка считается оплаченной на этапах «Отправлен» и «Получен». Укажите 0 для бесплатной доставки.'),
         copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('Предпочитаемый способ доставки',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
         approval?h('label',{class:'sw'},approved,'Утвердить итоговую комплектацию и цену для клиента'):null,
@@ -1955,9 +1981,9 @@
       deadlineFilter=choice('Отгрузка',['Любой срок','Просрочено','Ближайшие 7 дней','Без даты']);deadlineFilter.selectedIndex=period;
       people=h('select',{class:'select','aria-label':'Участник',onchange:draw},h('option',{value:''},'Все участники'),
         Array.from(new Map(items.map(w=>[w.key||w.name,w.name])).entries()).sort((a,b)=>a[1].localeCompare(b[1],'ru')).map(([k,n])=>h('option',{value:k,selected:k===person},n+(k!==n?' · '+k:''))));
-      pricing=r.pricing;dashboard();
+      historyRate=r.exchangeRate;pricing=r.pricing;dashboard();
       fill(root,title,overview,
-        h('div',{style:{display:'flex',gap:'6px',margin:'8px 0'}},btn('+ Новый заказ',()=>createOrder(false),true),shop?null:btn('+ Старый выигрыш',()=>createOrder(true))),
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,165px),1fr))',gap:'6px',margin:'8px 0'}},btn('+ Новый заказ',()=>createOrder(false),true),shop?null:btn('+ Старый выигрыш',()=>createOrder(true)),shop?null:btn('+ Старый обмен',()=>createOrder(false,true))),
         prices(),search,h('div',{style:{display:'grid',gap:'5px',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,140px),1fr))'}},
         field('Участник',people),shop?null:field('Вид заказа',kind),field('Оплата',payments),field('Показать',visibility),field('Этап',filter),field('Отгрузка',deadlineFilter),field('Сортировка',sort)),
         h('details',null,h('summary',{style:{cursor:'pointer'}},'Модели и цены'),catalog()),count,list,btn('Обновить список',load));

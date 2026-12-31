@@ -591,13 +591,15 @@
         h('summary',{style:{cursor:'pointer'}},h('strong',null,w.kind+(w.event?' · эфир №'+w.event:'')+' · '+date(w.won)),
           h('div',null,w.pending?'На согласовании':(w.model||'Модель уточняется')+' · '+w.status),w.kind==='ОБМЕН'?h('div',null,w.tickets+' номерков · '+(w.discount!=null?rub(w.discount):'скидка уточняется')):null,
           h('b',null,'План отправки · '+date(w.ship))),
-        w.pending?h('p',{class:'hint'},'После утверждения здесь появятся комплектация и стоимость.'):null,!w.pending?[w.kind==='ОБМЕН'?h('p',null,'Списано номерков · '+w.tickets+(w.discount!=null?' · Скидка '+rub(w.discount):'')):null,
+        w.pending?h('p',{class:'hint'},'После утверждения здесь появятся комплектация и стоимость.'):null,!w.pending?[w.kind==='ОБМЕН'?h('p',null,(w.pastExchange?'Номерков в старом обмене · ':'Списано номерков · ')+w.tickets+(w.discount!=null?' · Скидка '+rub(w.discount):'')):null,
         h('p',null,'Стоимость · '+(w.cost!==''&&w.cost!=null?rub(w.cost):'уточняется')),
         w.due!==''&&w.due!=null?h('p',{style:{fontWeight:700,color:w.paidOn?'#126442':'#8c4515'}},
           (w.kind==='ЗАКАЗ'?'Оплата':'Доплата')+' · '+(Number(w.due)?rub(w.due)+(w.paidOn?' · Оплачено '+date(w.paidOn):' · Не оплачено'):'не требуется')):null,
         h('div',null,'Модификации · '+(w.mods||'—')),h('div',null,'Опции · '+(w.options||'—')),
         h('div',null,'Подарки в посылке · '+(w.gifts.join(', ')||'—'))]:null,
-        h('h4',null,'Доставка'),fields,closed?h('p',{class:'hint'},'После отправки данные доступны только для просмотра.'): [note,save]);
+        h('h4',null,'Доставка'),
+        w.freightPaid==null?null:h('p',null,w.freight==='0'?'Бесплатно':(w.freight?rub(Number(w.freight)):'Стоимость уточняется')+' · '+(w.freightPaid?'Оплачена':'Не оплачена')),
+        fields,closed?h('p',{class:'hint'},'После отправки данные доступны только для просмотра.'): [note,save]);
     }
     async function load(){
       if(!active()){fill(list,'Сессия изменилась. Откройте кабинет заново.');return;}

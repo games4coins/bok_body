@@ -213,7 +213,7 @@ click(buttons(body).filter(b=>textOf(b)==='Подтвердить обмен').a
 assert.equal(payload.quote,700);assert.equal(payload.tickets,3);assert.equal(payload.config.printGrams,20);
 let undo;
 items[0].refundable=true;
-ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,models,pricing,available:{},items,stages:['Новый заказ']}:a==='adminOrderProfile'?{ok:true,key:'432123',vkId:'432123',name:'Новый',exists:false}:a==='adminExchangeRefund'?(undo=x,{ok:true,refunded:30,balance:43}):{ok:true,rev:1,notes:(saved=x).notes,parcel:[]};
+ctx.Nomerok.api.post=async(a,x)=>a==='adminWinnerList'?{ok:true,models,pricing,available:{},items,exchangeRate:200,stages:['Новый заказ','Получен','Отправлен']}:a==='adminOrderProfile'?{ok:true,key:'432123',vkId:'432123',name:'Новый',exists:false}:a==='adminExchangeRefund'?(undo=x,{ok:true,refunded:30,balance:43}):{ok:true,rev:1,notes:(saved=x).notes,parcel:[]};
 app.replaceChildren(ctx.registry());await sleep(5);
 click(findAll(app,e=>e.className==='wrLine')[0]);click(buttonByText(body,'Отменить обмен и вернуть'));await sleep(10);assert.equal(undo.id,'x1');assert.equal(undo.tickets,30);
 click(buttons(app).find(b=>textOf(b)==='+ Новый заказ'));
@@ -224,5 +224,17 @@ const mass=lastLabel('3D печать');mass.value='200';mass.listeners.input[0]
 click(buttons(body).filter(b=>textOf(b)==='Сохранить').at(-1));await sleep(10);
 assert.equal(saved.orderVk,'https://vk.ru/id432123');assert.equal(saved.qty,0);assert.equal(saved.quote,7000);assert.equal(saved.due,'7000');
 console.log('VK order, admin refund and cabinet workshop service PASS');
+click(buttonByText(app,'+ Старый обмен'));
+const ctl=label=>findAll(body,e=>e.attrs.placeholder===label).at(-1);
+ctl('Имя заказчика').value='Архив';
+const oldTickets=ctl('Например, 30');oldTickets.value='30';oldTickets.listeners.input[0]();
+assert.equal(ctl('Сумма в рублях').value,'6000');ctl('Сумма в рублях').value='4900';
+click(buttons(body).filter(b=>textOf(b)==='К оформлению').at(-1));await sleep(5);
+findAll(body,e=>e.attrs.type==='date').at(-3).value='2024-01-02';
+ctl('Не указана').value='425';lastLabel('Оплата доставки').value='no';
+click(buttons(body).filter(b=>textOf(b)==='Сохранить').at(-1));await sleep(10);
+assert.equal(saved.pastExchange?.tickets,30);assert.equal(saved.pastExchange.discount,4900);
+assert.equal(saved.freight,'425');assert.equal(saved.freightPay,'no');assert.equal(saved.won,'2024-01-02');
+console.log('Past exchange and freight form PASS');
 process.exit(0);
 })();
