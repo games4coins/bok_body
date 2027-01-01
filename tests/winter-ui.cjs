@@ -30,16 +30,26 @@ ctx.document.createElement=t=>Object.assign(new FEl(t),{dataset:{}});
 body.prepend=x=>body.append(x);ctx.scrollTo=()=>{};
 ctx.Nomerok.api.post=async (action,b)=>{
  if(action==='winterPublic')return {ok:true,enabled:true,week:'2026-12-28',nextReset:'2027-01-03T21:00:00Z',leaders:[]};
- if(action==='winterStart')return {ok:true,id:'session',seed:25,version:3};
+ if(action==='winterStart')return {ok:true,id:'session',seed:25,version:4};
  if(action==='winterFinish'){submits++;assert(b.moves.length>=36&&b.moves.length<=54);assert.equal(b.score,undefined);
    return submits===1?{ok:false,error:{code:'NETWORK'}}:{ok:true,score:ctx.BokWinter.replay(25,b.moves).score};}
  throw Error(action);
 };
 ctx.BokVK={profile:()=>({id:'1'}),ensureToken:async()=>'test'};
-let pops=0,vibrations=0;
+let pops=0,vibrations=0,crunches=0,visits=0;
+ctx.matchMedia=()=>({matches:false});
+FEl.prototype.animate=()=>({finished:Promise.resolve(),cancel(){}});
+el('board').clientWidth=el('board').clientHeight=360;
+el('sheep').content={firstElementChild:{cloneNode(){
+ visits++;const lamb=new FEl('svg');lamb.style.setProperty=()=>{};return lamb;
+}}};
+ctx.Math=Object.create(Math);ctx.Math.random=()=>24/4294967294;
 ctx.navigator.vibrate=p=>{if(p)vibrations++;};
 const param={setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
 ctx.AudioContext=class{
+ sampleRate=24000;
+ createBuffer(n,size){return {getChannelData:()=>new Float32Array(size)};}
+ createBufferSource(){return {connect(){},start(){crunches++;}};}
  createOscillator(){return {frequency:param,start(){pops++},stop(){},connect(){}};}
  createGain(){return {gain:param,connect(){}};}
 };
@@ -59,20 +69,20 @@ if(group.length===2&&hasText(el('feedback'),'Поменяйте')){
 await sleep(3);};
 assert.equal(buttons(el('board')).length,36);el('practice').onclick();
 for(let i=0;i<54&&Number(el('left').textContent);i++)await step();
-assert(pops>=36);assert(vibrations>0);
+assert(visits>0);assert.equal(crunches,visits*3);assert(pops>=36);assert(vibrations>0);
 el('sound').onclick();el('vibro').onclick();
 assert.equal(ctx.localStorage.getItem('bok-winter-fx:sound'),'off');
 assert.equal(ctx.localStorage.getItem('bok-winter-fx:vibro'),'off');
-const silent=[pops,vibrations];
+const silent=[pops,vibrations,crunches];
 assert.equal(submits,0);assert.equal(el('left').textContent,'0');
 const restored=ctx.BokWinter.start(25),first=ctx.BokWinter.hint(restored)[0];
 ctx.BokWinter.move(restored,first);
-ctx.localStorage.setItem('bok-winter-3:1',JSON.stringify({id:'session',moves:[first]}));
+ctx.localStorage.setItem('bok-winter-4:1',JSON.stringify({id:'session',moves:[first]}));
 await el('rank').onclick();assert.equal(el('left').textContent,String(restored.left));
 assert(hasText(el('feedback'),'восстановлена'));assert(swipes>0);
 for(let i=0;i<54&&Number(el('left').textContent);i++)await step();
 assert.equal(submits,1);assert.equal(el('retry').hidden,false);await el('retry').onclick();
-assert.deepEqual([pops,vibrations],silent);assert.equal(submits,2);assert(hasText(el('notice'),'В рейтинг принято'));
+assert.deepEqual([pops,vibrations,crunches],silent);assert.equal(submits,2);assert(hasText(el('notice'),'В рейтинг принято'));
 console.log('PASS training, slides, cascades, ranked moves, offline retry and server replay');
 })().catch(err=>{console.error(err);process.exitCode=1;});
 `);

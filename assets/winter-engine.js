@@ -1,5 +1,5 @@
 // Shared by BOK PLAY and Apps Script. Cell indexes are row-major, starting at zero.
-function bokWinterRules(connected){
+function bokWinterRules(connected,sheep){
  'use strict';
  var size=6, limit=36;
  function next(s,n){
@@ -146,9 +146,22 @@ function bokWinterRules(connected){
    else {result.steps+=gain;s.left+=gain;}
    var frame={group:cells,before:s.cells.slice(),earned:earned,multi:multi,
     label:match.cross?'Перекрёсток':square?'Квадрат':match.longest>=4?match.longest+' в ряд':match.count>1?(connected?'Двойная фигура':'Двойной ряд'):connected&&match.largest>=4?'Фигура':depth?'Каскад':slide?'Сдвиг':n>=5?'Букет':''};
-   frame.falls=settle(s,cells,depth);
+   var removed=cells;
+   if(sheep&&n>=5){
+    // Eat three distinct survivors before gravity. Refill first only on a near-clear.
+    if(n>33){
+     var firstFall=settle(s,cells,depth);
+     frame.refill=s.cells.slice();removed=[];
+    }
+    var pool=[];
+    for(var pos=0;pos<36;pos++)if(!removed.includes(pos))pool.push(pos);
+    frame.bites=[];
+    for(var bite=0;bite<3;bite++)frame.bites.push(pool.splice(next(s,pool.length),1)[0]);
+    removed=removed.concat(frame.bites);
+   }
+   frame.falls=settle(s,removed,depth);
    s.score+=earned;result.earned+=earned;
-   match=connected?clusters(s.cells,s.cells.map(function(_,j){return j;}).filter(function(j){return frame.falls[j]>0;})):lines(s.cells);
+   match=connected?clusters(s.cells,s.cells.map(function(_,j){return j;}).filter(function(j){return frame.falls[j]>0||(frame.refill&&firstFall[j]>0);})):lines(s.cells);
    if((depth>=11&&match.group.length)||(!match.group.length&&!hint(s).length)){
     fresh(s);match=lines(s.cells);frame.shuffle=true;
    }
@@ -169,4 +182,4 @@ function bokWinterRules(connected){
  }
  return {start:start,group:group,move:move,hint:hint,suggest:suggest,swap:swap,limit:limit,replay:replay};
 }
-var BokWinter=bokWinterRules(true);
+var BokWinter=bokWinterRules(true,true);

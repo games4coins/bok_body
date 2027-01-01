@@ -70,7 +70,7 @@
  document.body.prepend(defs);
  const icon=i=>'<svg aria-hidden="true" viewBox="0 0 64 64"><use href="#bauble'+i+'"/></svg>';
  const num=n=>n.toLocaleString('ru-RU'),feedback=t=>$('feedback').textContent=t,notice=t=>$('notice').textContent=t;
- const storeKey='bok-winter-3:', profile=()=>String(vk?.profile?.()?.id||'');
+ const storeKey='bok-winter-4:', profile=()=>String(vk?.profile?.()?.id||'');
  let state=E.start(252),moves=[],round=null,playing=false,busy=false,animating=false,loading=false;
  for(let i=0;i<36;i++){
   const t=document.createElement('button');
@@ -223,7 +223,65 @@
   await Promise.all([tween(t,[from,shift(dx,dy),...(valid?[]:[end])],valid?155:300,'ease-in-out'),
     tween(u,[end,shift(-dx,-dy),...(valid?[]:[end])],valid?155:300,'ease-in-out')]);
  }
- async function burst(frame){
+ // A short, irregular crackle followed by a rounded lip smack. No audio downloads.
+ function crunch(k){
+  if(!settings.sound||!audio||document.hidden||!audio.createBuffer)return;
+  try{
+   const rate=audio.sampleRate,b=audio.createBuffer(1,Math.ceil(rate*.21),rate),out=b.getChannelData(0);
+   let smooth=0,phase=0;
+   for(let i=0;i<out.length;i++){
+    const t=i/rate,n=Math.random()*2-1;
+    smooth+=.42*(n-smooth);
+    const snap=Math.exp(-t*45)+.73*Math.exp(-Math.abs(t-.034)*140)+.52*Math.exp(-Math.abs(t-.067)*155);
+    const lip=Math.exp(-Math.pow((t-.12)/.036,2));
+    phase+=2*Math.PI*(170+k*30+440*Math.exp(-Math.abs(t-.118)*37))/rate;
+    out[i]=Math.min(1,t*900)*(.22*smooth*snap+.056*lip*Math.sin(phase)+.013*lip*n);
+   }
+   const src=audio.createBufferSource();src.buffer=b;src.connect(audio.destination);
+   src.onended=()=>src.disconnect();src.start();
+  }catch(_){}
+ }
+ async function feast(frame,fast){
+  if(frame.refill)paint(frame.refill);
+  const mark=j=>{delete tiles[j].dataset.color;if(tiles[j].firstChild?.style)tiles[j].firstChild.style.opacity='0';};
+  feedback('Бешеная овечка! Хрум-хрум!');
+  if(reduce.matches||!field.animate){frame.bites.forEach(mark);crunch(0);return;}
+  const lamb=$('sheep').content.firstElementChild.cloneNode(true);
+  const unit=field.clientWidth/6,w=unit*1.72,h=w*124/160;
+  lamb.style.width=w+'px';field.append(lamb);
+  const pos=(x,y,r=0)=>'translate('+x+'px,'+y+'px) rotate('+r+'deg)';
+  let x=frame.bites[0]%6<3?field.clientWidth:-w,y=unit*2;
+  const speed=fast ? .68:1;
+  try{
+   for(const [k,j] of frame.bites.entries()){
+    const t=tiles[j],tx=t.offsetLeft+t.offsetWidth/2,ty=t.offsetTop+t.offsetHeight*.55;
+    const dir=j%6<3?-1:1;
+    const nx=tx-(dir===1 ? .96:.04)*w,ny=Math.max(2,Math.min(field.clientHeight-h-2,ty-h*.67));
+    const mx=nx+w*(dir===1 ? .79:.21),my=ny+h*.66;
+    lamb.style.transform=pos(nx,ny);
+    lamb.style.setProperty('--face',String(dir));
+    t.classList.add('snack');
+    await tween(lamb,[{transform:pos(x,y,dir*8)},{transform:pos((x+nx)/2,Math.max(-h*.2,(y+ny)/2-unit*.68),-dir*14),offset:.47},{transform:pos(nx,ny)}],(190+Math.hypot(nx-x,ny-y)/unit*23)*speed,'ease-in-out');
+    x=nx;y=ny;
+    lamb.classList.add('chew');t.classList.remove('snack');
+    const pull='translate('+(mx-tx)+'px,'+(my-ty)+'px)';
+    await tween(t.firstChild,[{transform:'scale(1.13)'},{transform:pull+' scale(.42) rotate(-30deg)',offset:.75},{transform:pull+' scale(0)'}],120*speed,'ease-in');
+    mark(j);crunch(k);
+    for(let i=0;i<7;i++){
+     const bit=document.createElement('i'),angle=i*2.4;
+     bit.className='crumb';bit.style.left=mx+'px';bit.style.top=my+'px';
+     bit.style.background=i%2?'#ffeb9c':art[(frame.refill||frame.before)[j]][1];field.append(bit);
+     tween(bit,[{transform:'scale(.7)'},{transform:pos(unit*.55*Math.cos(angle),unit*.55*Math.sin(angle)-unit*.2,135),offset:.55},{transform:pos(unit*.84*Math.cos(angle),unit*.78*Math.sin(angle)+unit*.15,240),opacity:0}],285*speed).then(()=>bit.remove());
+    }
+    await tween(lamb.querySelector('.head'),[{transform:'rotate(0)'},{transform:'rotate(13deg) scale(1.12)'},{transform:'rotate(-6deg)'},{transform:'rotate(0)'}],130*speed);
+    lamb.classList.remove('chew');
+   }
+   const exit=x>unit*2?field.clientWidth+w:-w;
+   lamb.style.setProperty('--face',exit>0?'1':'-1');
+   await tween(lamb,[{transform:pos(x,y)},{transform:pos((exit+x)/2,y-unit*.55,-10)},{transform:pos(exit,y)}],215*speed,'ease-in');
+  }finally{lamb.remove();frame.bites.forEach(j=>tiles[j].classList.remove('snack'));}
+ }
+ async function burst(frame,fast){
   const focus=frame.group[Math.floor(frame.group.length/2)];
   sparkle(focus,frame);
   await Promise.all(frame.group.map(async(j,k)=>{
@@ -238,6 +296,7 @@
    if(t.firstChild?.style)t.firstChild.style.opacity='0';
    delete t.dataset.color;
   }));
+  if(frame.bites)await feast(frame,fast);
   paint(frame.after);
   await Promise.all(tiles.map((t,i)=>{
    const d=frame.falls[i];
@@ -254,17 +313,17 @@
    if(r){moves.push(i);save();}
    if(i>=36)await exchange(Math.floor((i-36)/36),i%36,!!r,offset);
    if(!r){feedback(i>=36?'Соедините от трёх шаров · ход сохранён':'Нажмите на пару или сдвиньте шар');return;}
-   let total=state.score-r.earned;
+   let meals=0,total=state.score-r.earned;
    for(const [k,f] of r.frames.entries()){
     paint(f.before);
     feedback((k?'Каскад '+(k+1):f.label||'Игрушки')+' · ×'+f.multi+' · +'+num(f.earned));
     if(!reduce.matches||!k)pop(k);
     if(k===1||(!k&&(f.group.length>=4||f.multi>1)))pulse(k===1?[12,35,16]:12);
-    await burst(f);total+=f.earned;$('score').textContent=num(total);
+    await burst(f,meals>0);if(f.bites)meals++;total+=f.earned;$('score').textContent=num(total);
    }
    render();
    const label=r.frames.find(f=>f.label&&f.label!=='Сдвиг'&&f.label!=='Каскад')?.label;
-   feedback([label,r.frames.length>1?'Каскад '+r.frames.length:r.wish?'Желание ★':'',r.steps?'+'+r.steps+' ход.':'',r.ice?'❄ +'+r.ice:'','+'+num(r.earned)].filter(Boolean).join(' · '));
+   feedback([meals?"🐑 ×"+meals:label,r.frames.length>1?'Каскад '+r.frames.length:r.wish?'Желание ★':'',r.steps?'+'+r.steps+' ход.':'',r.ice?'❄ +'+r.ice:'','+'+num(r.earned)].filter(Boolean).join(' · '));
   }finally{animating=false;if(!state.left)finish();}
  }
  function begin(session){
@@ -292,9 +351,9 @@
    const token=await vk?.ensureToken?.();
    if(!token){notice('Для участия в рейтинге нужен VK ID.');login();return;}
    const user=profile();
-   const r=await api.post('winterStart',{vkAccessToken:token,version:3});
+   const r=await api.post('winterStart',{vkAccessToken:token,version:4});
    if(!r?.ok||!r.id||!r.seed)throw Error(r?.error?.message||'Не удалось начать партию.');
-   if(r.version!==3)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
+   if(r.version!==4)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
    begin({id:r.id,seed:r.seed,user});
   }catch(e){notice(e.message||'Нет соединения. Доступна тренировка.');}
   finally{busy=false;controls();}
