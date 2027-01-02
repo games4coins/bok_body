@@ -30,7 +30,7 @@ ctx.document.createElement=t=>Object.assign(new FEl(t),{dataset:{}});
 body.prepend=x=>body.append(x);ctx.scrollTo=()=>{};
 ctx.Nomerok.api.post=async (action,b)=>{
  if(action==='winterPublic')return {ok:true,enabled:true,week:'2026-12-28',nextReset:'2027-01-03T21:00:00Z',leaders:[]};
- if(action==='winterStart')return {ok:true,id:'session',seed:25,version:4};
+ if(action==='winterStart')return {ok:true,id:'session',seed:25,version:5};
  if(action==='winterFinish'){submits++;assert(b.moves.length>=36&&b.moves.length<=54);assert.equal(b.score,undefined);
    return submits===1?{ok:false,error:{code:'NETWORK'}}:{ok:true,score:ctx.BokWinter.replay(25,b.moves).score};}
  throw Error(action);
@@ -69,7 +69,7 @@ if(group.length===2&&hasText(el('feedback'),'Поменяйте')){
 await sleep(3);};
 assert.equal(buttons(el('board')).length,36);el('practice').onclick();
 for(let i=0;i<54&&Number(el('left').textContent);i++)await step();
-assert(visits>0);assert.equal(crunches,visits*3);assert(pops>=36);assert(vibrations>0);
+assert(visits>0);assert(crunches>=visits&&crunches<=visits*3);assert(pops>=36);assert(vibrations>0);
 el('sound').onclick();el('vibro').onclick();
 assert.equal(ctx.localStorage.getItem('bok-winter-fx:sound'),'off');
 assert.equal(ctx.localStorage.getItem('bok-winter-fx:vibro'),'off');
@@ -77,7 +77,7 @@ const silent=[pops,vibrations,crunches];
 assert.equal(submits,0);assert.equal(el('left').textContent,'0');
 const restored=ctx.BokWinter.start(25),first=ctx.BokWinter.hint(restored)[0];
 ctx.BokWinter.move(restored,first);
-ctx.localStorage.setItem('bok-winter-4:1',JSON.stringify({id:'session',moves:[first]}));
+ctx.localStorage.setItem('bok-winter-5:1',JSON.stringify({id:'session',moves:[first]}));
 await el('rank').onclick();assert.equal(el('left').textContent,String(restored.left));
 assert(hasText(el('feedback'),'восстановлена'));assert(swipes>0);
 for(let i=0;i<54&&Number(el('left').textContent);i++)await step();

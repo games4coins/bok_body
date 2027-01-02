@@ -70,7 +70,7 @@
  document.body.prepend(defs);
  const icon=i=>'<svg aria-hidden="true" viewBox="0 0 64 64"><use href="#bauble'+i+'"/></svg>';
  const num=n=>n.toLocaleString('ru-RU'),feedback=t=>$('feedback').textContent=t,notice=t=>$('notice').textContent=t;
- const storeKey='bok-winter-4:', profile=()=>String(vk?.profile?.()?.id||'');
+ const storeKey='bok-winter-5:', profile=()=>String(vk?.profile?.()?.id||'');
  let state=E.start(252),moves=[],round=null,playing=false,busy=false,animating=false,loading=false;
  for(let i=0;i<36;i++){
   const t=document.createElement('button');
@@ -241,47 +241,60 @@
    src.onended=()=>src.disconnect();src.start();
   }catch(_){}
  }
- async function feast(frame,fast){
-  if(frame.refill)paint(frame.refill);
+ async function feast(frame){
+
   const mark=j=>{delete tiles[j].dataset.color;if(tiles[j].firstChild?.style)tiles[j].firstChild.style.opacity='0';};
-  feedback('Бешеная овечка! Хрум-хрум!');
+  feedback('Овечка нашла одиночные шарики!');
   if(reduce.matches||!field.animate){frame.bites.forEach(mark);crunch(0);return;}
   const lamb=$('sheep').content.firstElementChild.cloneNode(true);
   const unit=field.clientWidth/6,w=unit*1.72,h=w*124/160;
   lamb.style.width=w+'px';field.append(lamb);
   const pos=(x,y,r=0)=>'translate('+x+'px,'+y+'px) rotate('+r+'deg)';
-  let x=frame.bites[0]%6<3?field.clientWidth:-w,y=unit*2;
-  const speed=fast ? .68:1;
+  // Visit one side at a time, so the lamb turns at most once.
+  const path=frame.bites.slice().sort((a,b)=>a%6-b%6||a-b);
+  let dir=path[0]%6<3?-1:1;
+  let x=dir<0?field.clientWidth:-w,y=unit*2;
+  const speed=.93;
+  const hop=async(nx,ny,duration)=>{
+   const distance=Math.hypot(nx-x,ny-y);
+   const lift=Math.min(unit*.72,distance*.25,Math.min(x===nx?y:(y+ny)/2,unit)+h*.05);
+   const frames=Array.from({length:25},(_,i)=>{
+    const u=i/24,p=u*u*(3-2*u),air=4*p*(1-p);
+    const dip=Math.sin(2*Math.PI*u);
+    const squish=.065*Math.sin(Math.PI*u)**2-.075*Math.exp(-((u-.84)**2)/.006)*air;
+    return {transform:pos(x+(nx-x)*p,y+(ny-y)*p-lift*air,-dir*9*dip)+' scale('+(1-squish*.6)+','+(1+squish)+')'};
+   });
+   lamb.style.transform=pos(nx,ny);
+   await tween(lamb,frames,duration,'linear');
+   x=nx;y=ny;
+  };
+  lamb.style.setProperty('--face',String(dir));
   try{
-   for(const [k,j] of frame.bites.entries()){
+   for(const [k,j] of path.entries()){
     const t=tiles[j],tx=t.offsetLeft+t.offsetWidth/2,ty=t.offsetTop+t.offsetHeight*.55;
-    const dir=j%6<3?-1:1;
+    dir=j%6<3?-1:1;
     const nx=tx-(dir===1 ? .96:.04)*w,ny=Math.max(2,Math.min(field.clientHeight-h-2,ty-h*.67));
     const mx=nx+w*(dir===1 ? .79:.21),my=ny+h*.66;
-    lamb.style.transform=pos(nx,ny);
     lamb.style.setProperty('--face',String(dir));
     t.classList.add('snack');
-    await tween(lamb,[{transform:pos(x,y,dir*8)},{transform:pos((x+nx)/2,Math.max(-h*.2,(y+ny)/2-unit*.68),-dir*14),offset:.47},{transform:pos(nx,ny)}],(190+Math.hypot(nx-x,ny-y)/unit*23)*speed,'ease-in-out');
-    x=nx;y=ny;
+    await hop(nx,ny,185+Math.hypot(nx-x,ny-y)/unit*25);
     lamb.classList.add('chew');t.classList.remove('snack');
     const pull='translate('+(mx-tx)+'px,'+(my-ty)+'px)';
-    await tween(t.firstChild,[{transform:'scale(1.13)'},{transform:pull+' scale(.42) rotate(-30deg)',offset:.75},{transform:pull+' scale(0)'}],120*speed,'ease-in');
+    await tween(t.firstChild,[{transform:'scale(1.13)'},{transform:pull+' scale(.42) rotate(-30deg)',offset:.75},{transform:pull+' scale(0)'}],145*speed,'ease-in');
     mark(j);crunch(k);
     for(let i=0;i<7;i++){
      const bit=document.createElement('i'),angle=i*2.4;
      bit.className='crumb';bit.style.left=mx+'px';bit.style.top=my+'px';
-     bit.style.background=i%2?'#ffeb9c':art[(frame.refill||frame.before)[j]][1];field.append(bit);
+     bit.style.background=i%2?'#ffeb9c':art[frame.snacks[j]][1];field.append(bit);
      tween(bit,[{transform:'scale(.7)'},{transform:pos(unit*.55*Math.cos(angle),unit*.55*Math.sin(angle)-unit*.2,135),offset:.55},{transform:pos(unit*.84*Math.cos(angle),unit*.78*Math.sin(angle)+unit*.15,240),opacity:0}],285*speed).then(()=>bit.remove());
     }
-    await tween(lamb.querySelector('.head'),[{transform:'rotate(0)'},{transform:'rotate(13deg) scale(1.12)'},{transform:'rotate(-6deg)'},{transform:'rotate(0)'}],130*speed);
+    await tween(lamb.querySelector('.head'),[{transform:'rotate(0)'},{transform:'rotate(10deg) scale(1.06)'},{transform:'rotate(-4deg)'},{transform:'rotate(0)'}],155*speed,'ease-in-out');
     lamb.classList.remove('chew');
    }
-   const exit=x>unit*2?field.clientWidth+w:-w;
-   lamb.style.setProperty('--face',exit>0?'1':'-1');
-   await tween(lamb,[{transform:pos(x,y)},{transform:pos((exit+x)/2,y-unit*.55,-10)},{transform:pos(exit,y)}],215*speed,'ease-in');
+   await hop(dir>0?field.clientWidth+w:-w,y,260);
   }finally{lamb.remove();frame.bites.forEach(j=>tiles[j].classList.remove('snack'));}
  }
- async function burst(frame,fast){
+ async function burst(frame){
   const focus=frame.group[Math.floor(frame.group.length/2)];
   sparkle(focus,frame);
   await Promise.all(frame.group.map(async(j,k)=>{
@@ -296,13 +309,17 @@
    if(t.firstChild?.style)t.firstChild.style.opacity='0';
    delete t.dataset.color;
   }));
-  if(frame.bites)await feast(frame,fast);
-  paint(frame.after);
+  paint(frame.snacks||frame.after);
   await Promise.all(tiles.map((t,i)=>{
    const d=frame.falls[i];
    if(frame.shuffle)return tween(t,[{opacity:0},{opacity:1}],220);
    if(d)return tween(t,[{transform:'translateY(-'+100*d+'%)'}, {transform:'translateY(5%)',offset:.8},{transform:'none'}],210+d*37,'cubic-bezier(.36,.02,.56,1)');
   }));
+  if(frame.bites){
+   await feast(frame);
+   paint(frame.after);
+   await Promise.all(frame.bites.map(j=>tween(tiles[j].firstChild,[{opacity:0,transform:'scale(.25)'},{opacity:1,transform:'scale(1.09)',offset:.75},{transform:'scale(1)'}],165)));
+  }
  }
  async function play(i,offset){
   if(!playing||busy||animating||gesture)return;
@@ -319,7 +336,7 @@
     feedback((k?'Каскад '+(k+1):f.label||'Игрушки')+' · ×'+f.multi+' · +'+num(f.earned));
     if(!reduce.matches||!k)pop(k);
     if(k===1||(!k&&(f.group.length>=4||f.multi>1)))pulse(k===1?[12,35,16]:12);
-    await burst(f,meals>0);if(f.bites)meals++;total+=f.earned;$('score').textContent=num(total);
+    await burst(f);if(f.bites)meals=f.bites.length;total+=f.earned;$('score').textContent=num(total);
    }
    render();
    const label=r.frames.find(f=>f.label&&f.label!=='Сдвиг'&&f.label!=='Каскад')?.label;
@@ -351,9 +368,9 @@
    const token=await vk?.ensureToken?.();
    if(!token){notice('Для участия в рейтинге нужен VK ID.');login();return;}
    const user=profile();
-   const r=await api.post('winterStart',{vkAccessToken:token,version:4});
+   const r=await api.post('winterStart',{vkAccessToken:token,version:5});
    if(!r?.ok||!r.id||!r.seed)throw Error(r?.error?.message||'Не удалось начать партию.');
-   if(r.version!==4)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
+   if(r.version!==5)throw Error("Сервер обновляется. Попробуйте позже или выберите тренировку.");
    begin({id:r.id,seed:r.seed,user});
   }catch(e){notice(e.message||'Нет соединения. Доступна тренировка.');}
   finally{busy=false;controls();}

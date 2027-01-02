@@ -3,18 +3,22 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d2432">
 <title>Ёлка для Варежки · BOK PLAY</title>
-<link rel="stylesheet" href="assets/winter.css?v=6.7.103">
+<link rel="stylesheet" href="assets/winter.css?v=6.7.105">
 <script defer src="config.js"></script>
 <script defer src="assets/common.js?v=6.7.100-delivery"></script>
 <script defer src="assets/vk-auth.js?v=6.7.57-auth"></script>
-<script defer src="assets/winter-engine.js?v=6.7.103"></script>
-<script defer src="assets/winter.js?v=6.7.103"></script>
+<script defer src="assets/winter-engine.js?v=6.7.105"></script>
+<script defer src="assets/winter.js?v=6.7.105"></script>
 </head>
 <body>
 <template id="sheep">
  <svg class="lamb" aria-hidden="true" viewBox="0 0 160 124" fill="#fffdf3" stroke="#372236" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">
   <defs>
-   <linearGradient id="wool" x2="0" y2="1"><stop stop-color="#fffef0"/><stop offset=".58" stop-color="#fff5dc"/><stop offset="1" stop-color="#d4b8cb"/></linearGradient>
+   <radialGradient id="wool" cx=".35" cy=".29" r=".75"><stop stop-color="#fff"/><stop offset=".48" stop-color="#fff8e4"/><stop offset=".8" stop-color="#eed6ce"/><stop offset="1" stop-color="#ae91ae"/></radialGradient>
+   <radialGradient id="face" cx=".6" cy=".32" r=".73"><stop stop-color="#ac7281"/><stop offset=".62" stop-color="#72485d"/><stop offset="1" stop-color="#382039"/></radialGradient>
+   <radialGradient id="nose" cx=".5" cy=".25" r=".72"><stop stop-color="#ffe4bc"/><stop offset=".7" stop-color="#ffb198"/><stop offset="1" stop-color="#d37579"/></radialGradient>
+   <radialGradient id="bell" cx=".34" cy=".25" r=".74"><stop stop-color="#fffbd1"/><stop offset=".48" stop-color="#ffd450"/><stop offset="1" stop-color="#d47419"/></radialGradient>
+   <linearGradient id="silk" x2=".3" y2="1"><stop stop-color="#ff8291"/><stop offset=".45" stop-color="#f42b59"/><stop offset="1" stop-color="#a31144"/></linearGradient>
   </defs>
   <g class="turn"><g class="trot">
    <path fill="#623f4a" d="M37 78l-8 29q4 8 13 3l12-27m23 2 6 26q6 5 13-1l-4-30"/>
@@ -24,20 +28,22 @@
   <g class="fleece">
    <path d="M26 61Q3 64 6 48Q9 37 26 50" fill="url(#wool)"/>
    <path fill="url(#wool)" d="M23 58Q12 39 35 33Q40 15 57 23Q72 10 85 25Q108 21 112 46Q128 61 110 75Q111 96 91 93Q80 108 64 98Q44 108 37 93Q17 96 19 77Q8 65 23 58Z"/>
+   <g stroke="none" fill="url(#wool)" opacity=".66"><circle cx="40" cy="61" r="15"/><circle cx="58" cy="73" r="16"/><circle cx="76" cy="54" r="13"/></g>
+   <path fill="none" stroke="#fff" opacity=".8" d="M25 51q-1-12 11-13m9-7q4-6 10-4"/>
    <path fill="none" stroke="#e9cfc5" d="M29 70q-7-12 8-14m2-12q3-13 16-9m-4 42q-10-12 4-17 11-3 8 7m9 20q10 4 14-7"/>
   </g>
-  <path class="scarf" fill="#ed3657" d="M98 68Q60 33 20 24l12 15-11 5q19-1 67 34Z"/>
-  <path fill="#ee3351" d="M83 47Q67 70 95 92L111 81 92 45Z"/>
-  <circle cx="92" cy="89" r="8" fill="#ffbf3e"/><path d="M90 95l2-5"/>
+  <path class="scarf" fill="url(#silk)" d="M98 68Q60 33 20 24l12 15-11 5q19-1 67 34Z"/>
+  <path fill="url(#silk)" d="M83 47Q67 70 95 92L111 81 92 45Z"/>
+  <circle cx="92" cy="89" r="8" fill="url(#bell)"/><path d="M90 95l2-5"/>
   <g class="head">
    <path fill="#79546a" d="M124 44Q152 18 153 38Q152 48 129 54"/>
-   <path fill="#593747" d="M88 46Q85 24 117 28Q142 30 142 62Q160 81 138 92Q110 103 93 79Q80 66 88 46Z"/>
-   <path fill="#82556a" d="M95 45Q60 29 62 47Q66 60 93 55Z"/>
+   <path fill="url(#face)" d="M88 46Q85 24 117 28Q142 30 142 62Q160 81 138 92Q110 103 93 79Q80 66 88 46Z"/>
+   <path class="ear" fill="#82556a" d="M95 45Q60 29 62 47Q66 60 93 55Z"/>
    <path stroke="#ff9e99" d="M72 46l12 3"/>
    <g class="jaw"><path d="M105 72Q113 107 142 88L144 73Z" fill="#36182c"/>
     <path d="M113 88q8-11 22 1-13 9-22-1" fill="#ff6684" stroke="none"/>
     <path fill="#fff" d="M115 73v9h9v-9h9v9h-9"/></g>
-   <path fill="#ffc2a3" d="M105 71Q97 55 124 55Q150 52 149 68Q148 80 125 76Q110 79 105 71Z"/>
+   <path fill="url(#nose)" d="M105 71Q97 55 124 55Q150 52 149 68Q148 80 125 76Q110 79 105 71Z"/>
    <path fill="#402039" d="M121 64q6-4 13 0l-6 5Z"/>
    <ellipse cx="102" cy="48" rx="14" ry="17"/><ellipse cx="130" cy="45" rx="13" ry="16"/>
    <g fill="#24172b" stroke="none"><circle cx="107" cy="52" r="6"/><circle cx="129" cy="49" r="5"/></g>
@@ -48,7 +54,7 @@
  </g></svg>
 </template>
 
-<header><a href="play.html?v=6.7.103">‹ Все игры</a><strong>BOK <em>✦</em> PLAY</strong><div class="effects">
+<header><a href="play.html?v=6.7.105">‹ Все игры</a><strong>BOK <em>✦</em> PLAY</strong><div class="effects">
 <button type="button" aria-label="Звук" id="sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z M16 9q3 3 0 6 M19 6q6 6 0 12"/></svg></button>
 <button type="button" aria-label="Вибрация" id="vibro"><svg viewBox="0 0 24 24"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M4 8l-2 2 2 4-2 2 M20 8l2 2-2 4 2 2 M11 17h2"/></svg></button>
 </div><a href="#league">Рейтинг</a></header>
@@ -87,7 +93,7 @@
  <p id="album"></p><div id="collection"></div>
  <p>Завершите партию в любом режиме. Задание меняется в полночь по Москве. Украшения остаются в этом браузере и не влияют на рейтинг.</p>
  <h2>Как собрать комбо</h2>
- <p><b>Бешеная овечка</b> прибегает, когда за раз сгорает пять или больше шариков. Она съедает ещё три случайных шарика без затрат хода. Падение может запустить новый каскад.</p>
+ <p><b>Овечка-помощница.</b> Сожгите сразу пять шариков или больше. После каскадов овечка заменит до трёх одиночных шариков, по возможности создавая пары. Она бережёт цвета желания и комбинации, доступные за один сдвиг. Если подходящих шариков нет, поле останется как есть.</p>
  <p>Проведите пальцем или мышью к соседнему шару по горизонтали или вертикали. На клавиатуре выберите шар клавишей Tab и нажмите стрелку. Сгорают все шарики одного цвета, соединённые сторонами, включая уголки и ответвления. Диагонали не считаются. Если тройки нет, ход сохранится.</p>
  <p>Нажатие убирает группу одного цвета. За пару — 40 очков, за тройку — 90. Удачный сдвиг даёт ещё 60 очков.</p>
  <p><b>+1 ход</b> за четыре в ряд или фигуру от пяти. <b>❄ Два бесплатных хода</b> за квадрат 2×2, пересечение рядов или ряд от пяти. За одну волну действует старший бонус. Всего до 18 бонусных ходов.</p>

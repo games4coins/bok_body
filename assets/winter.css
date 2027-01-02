@@ -108,16 +108,19 @@ header strong{margin-left:auto}
 @media(max-width:440px){header strong{display:none}.effects{margin:auto}}
 @media(max-width:340px){header a{padding:10px 6px;font-size:13px}}
 #board .lamb{position:absolute;top:0;left:0;z-index:7;pointer-events:none;filter:drop-shadow(0 5px 4px #07142299);will-change:transform}
-.turn{transform-origin:80px 62px;transform:scaleX(var(--face,1))}
-.trot{transform-origin:66px 81px;animation:gallop .16s linear infinite alternate}
+.turn{transform-origin:80px 62px;transform:scaleX(var(--face,1));transition:transform .14s ease-in-out}
+.trot{transform-origin:66px 81px;animation:gallop .18s ease-in-out infinite alternate}
 .trot.back{animation-direction:alternate-reverse}
-.fleece{transform-origin:68px 90px;animation:bob .14s ease-in-out infinite alternate}
-.scarf{transform-origin:90px 65px;animation:flap .12s infinite alternate}
+.fleece{transform-origin:68px 90px;animation:bob .22s ease-in-out infinite alternate}
+.scarf{transform-origin:90px 65px;animation:flap .21s ease-in-out infinite alternate}
 .lamb .head{transform-origin:92px 52px}
 .chew .jaw{transform-origin:110px 72px;animation:munch .12s ease-in-out 2}
 #board button.snack{box-shadow:inset 0 0 0 2px #ffe9ae,0 0 15px #ffd67b99;background:#ffdd812a}
 .crumb{position:absolute;z-index:8;width:1.55%;height:1.2%;border-radius:40%;pointer-events:none}
-@keyframes gallop{from{transform:rotate(-25deg)}to{transform:rotate(25deg)}}
+@keyframes gallop{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
 @keyframes flap{from{transform:rotate(-17deg)}to{transform:rotate(13deg)}}
-@keyframes bob{to{transform:scale(1.04,.9)}}
-@keyframes munch{0%,100%{transform:rotate(0)}40%{transform:rotate(25deg)}80%{transform:rotate(-15deg)}}
+@keyframes bob{to{transform:scale(1.028,.95)}}
+@keyframes munch{0%,100%{transform:rotate(0)}40%{transform:rotate(18deg)}80%{transform:rotate(-15deg)}}
+.lamb .ear{transform-origin:92px 51px;animation:earSwing .22s ease-in-out infinite alternate}
+@keyframes earSwing{from{transform:rotate(-6deg)}to{transform:rotate(9deg)}}
+.lamb.chew .trot{animation-play-state:paused}

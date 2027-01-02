@@ -1,5 +1,5 @@
 // Shared by BOK PLAY and Apps Script. Cell indexes are row-major, starting at zero.
-function bokWinterRules(connected,sheep){
+function bokWinterRules(connected,sheep,smart){
  'use strict';
  var size=6, limit=36;
  function next(s,n){
@@ -115,6 +115,45 @@ function bokWinterRules(connected,sheep){
   fresh(s);s.target=next(s,5);return s;
  }
  // Taps are 0..35. A directed slide is 36 + origin * 36 + destination.
+ // Resolve gravity and all cascades first. Protect every ball in a legal
+ // one-slide match, including stationary neighbours and both moving pieces.
+ function graze(s,frame,previousTarget){
+  var c=s.cells,protectedCells=[],pool=[],bites=[];
+  for(var i=0;i<36;i++){
+   if(c[i]===previousTarget||c[i]===s.target||group(s,i).length>1)protectedCells[i]=true;
+   for(var j of [i+1,i+6]){
+    if(j>=36||(j===i+1&&j%6===0)||c[i]===c[j])continue;
+    var a=c[i],b=c[j];c[i]=b;c[j]=a;
+    for(var k of [i,j]){
+     var part=group(s,k);
+     if(part.length>=3){
+      protectedCells[i]=protectedCells[j]=true;
+      part.forEach(function(p){protectedCells[p]=true;});
+     }
+    }
+    c[i]=a;c[j]=b;
+   }
+  }
+  for(var i=0;i<36;i++)if(!protectedCells[i])pool.push(i);
+  // A separate stream keeps the next wish and refills independent of the sheep.
+  var rng={seed:s.seed},before=c.slice();
+  while(pool.length&&bites.length<3){
+   var p=pool.splice(next(rng,pool.length),1)[0],old=c[p];
+   if(group(s,p).length!==1)continue;
+   var start=next(rng,5),pick=old;
+   for(var t=0;t<5;t++){
+    var color=(start+t)%5;
+    if(color===old)continue;
+    c[p]=color;
+    var length=group(s,p).length;
+    if(length===2){pick=color;break;}
+    if(length===1)pick=color;
+   }
+   c[p]=pick;
+   if(pick!==old)bites.push(p);
+  }
+  if(bites.length){frame.snacks=before;frame.bites=bites;frame.after=c.slice();}
+ }
  function move(s,i){
   if(!s.left||!Number.isInteger(i)||i<0||i>=1332)return null;
   var slide=i>=36,a=slide?Math.floor((i-36)/36):i,b=i%36;
@@ -147,7 +186,7 @@ function bokWinterRules(connected,sheep){
    var frame={group:cells,before:s.cells.slice(),earned:earned,multi:multi,
     label:match.cross?'Перекрёсток':square?'Квадрат':match.longest>=4?match.longest+' в ряд':match.count>1?(connected?'Двойная фигура':'Двойной ряд'):connected&&match.largest>=4?'Фигура':depth?'Каскад':slide?'Сдвиг':n>=5?'Букет':''};
    var removed=cells;
-   if(sheep&&n>=5){
+   if(sheep&&!smart&&n>=5){
     // Eat three distinct survivors before gravity. Refill first only on a near-clear.
     if(n>33){
      var firstFall=settle(s,cells,depth);
@@ -171,7 +210,10 @@ function bokWinterRules(connected,sheep){
   s.best=Math.max(s.best,result.frames.length);
   if(result.wish)s.stars++;
   if(!s.left&&s.freeze){s.freeze--;s.left++;}
+  var previousTarget=s.target;
   s.target=(s.target+1+next(s,4))%5;
+  if(smart&&result.frames.some(function(f){return f.group.length>=5;}))
+   graze(s,result.frames[result.frames.length-1],previousTarget);
   return result;
  }
  function replay(seed,moves){
@@ -182,4 +224,4 @@ function bokWinterRules(connected,sheep){
  }
  return {start:start,group:group,move:move,hint:hint,suggest:suggest,swap:swap,limit:limit,replay:replay};
 }
-var BokWinter=bokWinterRules(true,true);
+var BokWinter=bokWinterRules(true,true,true);
