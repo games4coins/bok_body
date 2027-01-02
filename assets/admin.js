@@ -1929,14 +1929,23 @@
       const extra=h('input',{class:'input',maxlength:600,placeholder:'Другие модификации',value:original.filter(x=>!variants.some(v=>key(v)===key(x))).join(', ')});
       const heading=h('summary',{style:{cursor:'pointer',padding:'10px',fontWeight:'600',overflowWrap:'anywhere'}});
       const chosenMods=()=>boxes.filter(b=>b.box.checked).map(b=>b.name);
-      const updateMods=()=>{heading.textContent='Модификации без пересчёта цены · '+(chosenMods().join(', ')||'Выбрать из списка');};
+      const updateMods=()=>{
+        const names=chosenMods().concat(extra.value.trim()||[]);
+        heading.textContent='Без доплаты · '+(names.length?names.join(', '):'Выбрать модификации');
+      };
+      extra.setAttribute('aria-label','Другие модификации без доплаты');
+      extra.addEventListener('input',updateMods);
       const boxes=variants.map(name=>{
         const box=h('input',{type:'checkbox','aria-label':name,onchange:updateMods,style:{width:'19px',height:'19px',flexShrink:'0'}});
         box.checked=original.some(x=>key(x)===key(name));return {name,box};
       });
       updateMods();
-      const menu=h('details',{style:{border:'1px solid #d6c6b8',borderRadius:'12px',margin:'10px 0'}},heading,
-        boxes.map(({name,box})=>h('label',{style:{display:'flex',gap:'10px',padding:'9px 12px',alignItems:'center',cursor:'pointer'}},box,name)));
+      const menu=h('details',{class:'free-mods',style:{border:'1px solid #a8cfc0',background:'#f1faf6',color:'#195d47',borderRadius:'12px',margin:'10px 0'}},heading,
+        h('div',{style:{padding:'0 10px 10px'}},
+          h('p',{class:'hint'},'Выбор здесь не меняет цену. Если модификация уже выбрана в платных опциях, сначала снимите её там.'),
+          h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,210px),1fr))',gap:'4px',marginBottom:'8px'}},
+            boxes.map(({name,box})=>h('label',{style:{display:'flex',gap:'9px',padding:'8px',minHeight:'44px',background:'#fff',borderRadius:'9px',alignItems:'center',cursor:'pointer',lineHeight:'1.3'}},box,name))),
+          extra));
       const originalSelection=chosenMods().join(', '),originalExtra=extra.value;
       const contact=/^[1-9]\d{0,14}$/.test(w.vkId)?h('a',{class:'btn btn-soft btn-block',target:'_blank',rel:'noopener noreferrer',
         href:'https://vk.ru/gim227093583/convo/'+w.vkId+'?entrypoint=list_all'},shop?'Связаться с клиентом в ВК':'Связаться с победителем в ВК'):h('p',{class:'hint'},'Для связи проверьте привязку VK ID участника.');
@@ -2036,12 +2045,12 @@
         w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
         w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
         contact,h('div',{class:'bp-admin-pair'},field('Этап',status),field('Тел в заказе · 0 для услуг',qty)),
-        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,window.BokModelMenu?window.BokModelMenu(pick,choices,'Модель тела или услуги',model):field('Модель тела или услуги',pick),optionPanel,
+        h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,185px),1fr))',gap:'8px'}},field(shop?'Дата заказа':w.kind==='ОБМЕН'?'Дата обмена':'Дата выигрыша',won),field('Планируемая отгрузка',ship)),due,window.BokModelMenu?window.BokModelMenu(pick,choices,'Модель тела или услуги',model):field('Модель тела или услуги',pick),menu,optionPanel,
         h('div',{class:'bp-admin-pair'},field('Тело или услуги',model),field('Стоимость, ₽',cost)),
         field(shop?'Сумма к оплате, ₽':'Доплата, ₽',amount),
         canCalculate?btn(shop?'Подставить стоимость заказа':'Рассчитать доплату с учётом скидки',calculate):null,
         h('p',{class:'hint'},'Укажите 0, если оплата не требуется. Пустое поле означает, что сумма пока неизвестна.'),
-        paymentBox,approval&&!w.mods?null:menu,extra,field('Опции',options),h('h4',null,'Доставка'),
+        paymentBox,field('Опции',options),h('h4',null,'Доставка'),
         h('div',{class:'bp-admin-pair'},field('Стоимость доставки, ₽',freight),field('Оплата доставки',freightPay)),
         h('p',{class:'hint'},'В режиме «Авто» доставка считается оплаченной на этапах «Отправлен» и «Получен». Укажите 0 для бесплатной доставки.'),
         w.key?fillDelivery:null,deliveryHint,
