@@ -1504,13 +1504,30 @@
   }
 
   // ───── Модалка ─────
-  let modal = null;
-  function closeModal() { if (modal) { modal.remove(); modal = null; } }
-  function openModal(children) {
+  let modal = null, orderGuard = null;
+  function closeModal() {
+    orderGuard?.dispose();
+    orderGuard=null;
+    document.removeEventListener('keydown',onEsc);
+    if(modal){modal.remove();modal=null;}
+  }
+  function requestClose(){
+    if(!orderGuard||orderGuard.allow())closeModal();
+  }
+  function onEsc(e){
+    if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing&&!e.repeat)requestClose();
+  }
+  function openModal(children,order) {
     closeModal();
-    const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' }, h('button', { class: 'x', 'aria-label': 'Закрыть', onclick: closeModal }, '✕'), children);
-    modal = h('div', { class: 'overlay', onclick: (e) => { if (e.target === modal) closeModal(); } }, sheet);
+    const sheet=h('div',{class:'sheet',role:'dialog','aria-modal':'true'},
+      h('button',{class:'x',type:'button','aria-label':'Закрыть',onclick:requestClose},'✕'),children);
+    modal=h('div',{class:'overlay',onclick:e=>{
+      if(e.target===modal&&!orderGuard)closeModal();
+    }},sheet);
     document.body.appendChild(modal);
+    if(order)orderGuard=Nomerok.guardOrder(sheet,order);
+    if(order)document.addEventListener('keydown',onEsc);
+    return sheet;
   }
 
   function openTicket(t) {
@@ -1728,7 +1745,7 @@
       openModal([h('h3',null,'Объединить обмены · '+base.name),h('strong',null,info(base)),
         h('p',{class:'hint'},'За основу берём открытый заказ, включая доставку. Остальные записи дадут только скидку. Проверьте, что скидки ещё не использованы.'),
         picks.map(({a,box})=>h('label',{class:'sw',style:{padding:'8px 0',display:'flex'}},box,info(a))),
-        note,proceed]);recount();
+        note,proceed],{kind:'обмен'});recount();
     }
     let historyRate;
     function createOrder(archive=false,past=false){
@@ -1744,6 +1761,7 @@
       const proceed=btn('К оформлению',async()=>{
         if(lookup.input.value.trim()&&name.value.trim())return toast('Выберите один способ указать клиента','bad');
         const p=lookup.input.value.trim()?await lookup.get():null;
+        if(!proceed.isConnected)return;
         if(!p&&!name.value.trim())return toast('Выберите клиента или введите имя','bad');
         if(past&&(!/^[1-9]\d{0,5}$/.test(tickets.value.trim())||!/^\d{1,9}$/.test(discount.value.trim())))return toast('Проверьте номерки и скидку','bad');
         if(archive&&!/^\d{1,8}$/.test(event.value.trim()))return toast('Укажите номер эфира','bad');
@@ -1755,7 +1773,7 @@
         past?[h('p',{class:'hint'},'Баланс не изменится. Проверьте сумму скидки по курсу на дату обмена.'),
           h('div',{class:'bp-admin-pair'},field('Номерков',tickets),field('Скидка, ₽',discount))]:null,h('b',null,'Клиент по имени или ссылке ВК'),lookup.container,
         h('p',{class:'hint'},'Вставьте ссылку ВК. Если клиента ещё нет, его кабинет будет создан при сохранении заказа.'),
-        field('Или заказ без привязки к VK',name),proceed]);
+        field('Или заказ без привязки к VK',name),proceed],{kind:past?'обмен':archive?'выигрыш':'заказ'});
     }
     let models;
     function catalog(){
@@ -2041,7 +2059,7 @@
       openModal([h('h3',null,w.name+(w.event?' · эфир №'+w.event:'')),w.kind==='ОБМЕН'?h('p',null,'ОБМЕН · '+w.tickets+' номерков'+(w.discount!=null?' · скидка '+w.discount+' ₽':'')):null,
         w.orderVk?h('p',{class:'hint'},'Проверьте профиль · VK ID '+w.vkId):null,
         w.pastExchange?h('p',{class:'hint'},'Старый обмен · без списания и возврата номерков. Проверьте дату и этап заказа.'):w.refundable?cancel:w.kind==='ОБМЕН'&&!w.merge?h('p',{class:'hint'},'Перед возвратом проверьте привязку, оплату и вложения. Отправленные заказы закрыты.'):null,
-        w.mergeable&&items.some(a=>a.key===w.key&&a.mergeable&&a.id!==w.id)?btn('Объединить обмены',()=>mergeDialog(w)):null,
+        w.mergeable&&items.some(a=>a.key===w.key&&a.mergeable&&a.id!==w.id)?btn('Объединить обмены',()=>{if(orderGuard.allow())mergeDialog(w);}):null,
         w.spec?.sources?.map(a=>h('div',{class:'hint'},date(a.won)+' · '+a.tickets+' ном. · '+money(a.discount))),
         w.spec?.detail?h('p',null,'Пожелания · '+w.spec.detail):null,
         contact,h('div',{class:'bp-admin-pair'},field('Этап',status),field('Тел в заказе · 0 для услуг',qty)),
@@ -2057,7 +2075,8 @@
         copyField('ФИО получателя',recipient),copyField('Адрес доставки',address),copyField('Предпочитаемый способ доставки',pvz),copyField('Телефон получателя',phone),
         packing,field('Примечания',notes),
         approval?h('label',{class:'sw'},approved,'Утвердить итоговую комплектацию и цену для клиента'):null,
-        h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save]);
+        h('label',{class:'sw'},hidden,'Скрыть из основного списка'),error,save],
+        {kind:w.kind==='ОБМЕН'?'обмен':w.kind==='ПОБЕДА'?'выигрыш':'заказ',started:!!(w.create||w.merge)});
     }
     async function load(){
       fill(root,title,h('p',{class:'hint'},'Загружаем заказы…'));

@@ -119,16 +119,29 @@
   function fmtHours(x) { return Number.isInteger(x) ? x + ' ч' : Math.round(x * 60) + ' мин'; }
 
   // ───── Модальное окно ─────
-  let modal = null;
-  function closeModal() { if (modal) { modal.remove(); modal = null; document.removeEventListener('keydown', onEsc); } }
-  function onEsc(e) { if (e.key === 'Escape') closeModal(); }
-  function openModal(children) {
+  let modal = null, orderGuard = null;
+  function closeModal() {
+    orderGuard?.dispose();
+    orderGuard=null;
+    document.removeEventListener('keydown',onEsc);
+    if(modal){modal.remove();modal=null;}
+  }
+  function requestClose(){
+    if(!orderGuard||orderGuard.allow())closeModal();
+  }
+  function onEsc(e){
+    if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing&&!e.repeat)requestClose();
+  }
+  function openModal(children,order) {
     closeModal();
-    const sheet = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true' },
-      h('button', { class: 'x', 'aria-label': 'Закрыть', onclick: closeModal }, '✕'), children);
-    modal = h('div', { class: 'overlay', onclick: (e) => { if (e.target === modal) closeModal(); } }, sheet);
+    const sheet=h('div',{class:'sheet',role:'dialog','aria-modal':'true'},
+      h('button',{class:'x',type:'button','aria-label':'Закрыть',onclick:requestClose},'✕'),children);
+    modal=h('div',{class:'overlay',onclick:e=>{
+      if(e.target===modal&&!orderGuard)closeModal();
+    }},sheet);
     document.body.appendChild(modal);
-    document.addEventListener('keydown', onEsc);
+    if(order)orderGuard=Nomerok.guardOrder(sheet,order);
+    document.addEventListener('keydown',onEsc);
     return sheet;
   }
 
@@ -557,7 +570,7 @@
         h('div',{class:'bp-bill'},h('h4',null,'Расчёт обмена'),
           h('div',{class:'bp-balance'},'Доступно ',h('b',null,data.balance+' ном.'),' по ',h('b',null,rub(data.rate))),
           h('label',{class:'bp-debit'},'Списать номерков',tickets),total,submit,
-          h('small',null,'Номерки спишутся при подтверждении. Итоговую цену утвердит мастерская.')))]);update();
+          h('small',null,'Номерки спишутся при подтверждении. Итоговую цену утвердит мастерская.')))],{kind:'обмен',busy:()=>busy});update();
   }
   function myOrdersPanel(token){
     const active=()=>window.BokVK?.token?.()===token;

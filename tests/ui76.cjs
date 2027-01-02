@@ -47,6 +47,7 @@ class FEl extends FNode {
   set textContent(v) { this.children = [new FText(v)]; }
   focus() {} select() {} setSelectionRange() {}
   matches(sel) {
+    if(sel==='input, textarea, select')return ['input','textarea','select'].includes(this.tag);
     if(sel.startsWith('.'))return this.classList.contains(sel.slice(1));
     if (sel === '[data-act]') return 'data-act' in this.attrs;
     if (sel === 'input[type=search]') return this.tag === 'input' && this.attrs.type === 'search';
@@ -117,6 +118,25 @@ function boot(files) {
 const {app,body,ctx,clip}=boot(['assets/common.js']);
 function run(name,marker,add){vm.runInContext(fs.readFileSync('assets/'+name+'.js','utf8').split(marker)[0]+add+'})();',ctx)}
 run('admin','  // ───── Запуск','window.historyUI=gameHistory;window.registry=winnerRegistry;window.info=shipmentInfo;');
+const events=new Map();
+ctx.addEventListener=ctx.document.addEventListener=(name,fn)=>events.set(name,fn);
+ctx.removeEventListener=ctx.document.removeEventListener=(name,fn)=>{if(events.get(name)===fn)events.delete(name);};
+function stay(kind){
+ const overlay=findAll(body,e=>e.className==='overlay').at(-1);
+ const prompts=[];
+ ctx.confirm=message=>{prompts.push(message);return false;};
+ click(overlay);
+ assert(overlay.isConnected);assert.equal(prompts.length,0);
+ click(findAll(overlay,e=>e.className==='x')[0]);
+ assert(overlay.isConnected);
+ events.get('keydown')({key:'Escape'});
+ assert(overlay.isConnected);assert.equal(prompts.length,2);
+ assert(prompts.every(text=>text.includes('несохранённый '+kind)));
+ let warned=false;
+ events.get('beforeunload')({preventDefault(){warned=true;}});
+ assert(warned);
+ ctx.confirm=()=>true;
+}
 const midnight=Date.parse('2026-12-16T21:00:00Z');
 assert.equal(ctx.info('Сборка','2026-12-17',midnight-1).text,'1 день');
 assert.equal(ctx.info('Сборка','2026-12-17',midnight).text,'Сегодня');
@@ -139,6 +159,7 @@ assert.equal(findAll(body,e=>e.attrs.type==='checkbox'&&e.attrs['aria-label']).l
 assert(labelled('Грудь №2').checked);
 labelled('Шарнирная стопа').checked=true;
 labelled('Шарнирная стопа').listeners.change[0]();
+stay('заказ');assert(labelled('Шарнирная стопа').checked);
 for(const [placeholder,label,value] of [['+7','Телефон получателя','+7 000 000'],['Город, улица, дом','Адрес доставки','Тестовый адрес'],['ОЗОН, Яндекс, СДЭК, WB, Почта РФ','Предпочитаемый способ доставки','Код 008']]){
  findAll(body,e=>e.attrs.placeholder===placeholder)[0].value=value;
  click(labelled('Копировать · '+label));await sleep(1);assert.equal(clip.at(-1),value);
@@ -155,17 +176,18 @@ app.replaceChildren(ctx.registry(true));await sleep(5);
 assert(!hasText(app,'Ольга'));
 click(buttons(app).find(b=>textOf(b)==='+ Новый заказ'));
 findAll(body,e=>e.attrs.placeholder==='Имя заказчика')[0].value='Клиент';
+stay('заказ');
 click(buttonByText(body,'К оформлению'));await sleep(5);
 const select=labelled('Модель тела');select.selectedIndex=1;select.listeners.change[0]();
 const toggleFree=name=>{
  const box=labelled(name);assert(box);
  box.checked=!box.checked;box.listeners.change[0]();
 };
-toggleFree('Грудь №1');
+stay('заказ');toggleFree('Грудь №1');
 const pay=labelled('Статус оплаты');pay.value='yes';pay.listeners.change[0]();
 assert.equal(findAll(body,e=>e.attrs.placeholder==='Сумма в рублях')[0].value,'15000');
 click(buttons(body).find(b=>textOf(b)==='Сохранить'));await sleep(10);
-assert.equal(saved.mods,'Грудь №1');assert.equal(saved.create,true);assert.equal(saved.name,'Клиент');assert.equal(saved.due,'15000');assert(saved.paidOn);
+assert(!events.has('beforeunload'));assert.equal(saved.mods,'Грудь №1');assert.equal(saved.create,true);assert.equal(saved.name,'Клиент');assert.equal(saved.due,'15000');assert(saved.paidOn);
 ctx.Nomerok.api.post=async()=>({ok:true,timer:true,items:[{game:'Арканоид',name:'Тест',score:980,period:'2026-12-14',prize:1,at:1}]});
 app.replaceChildren(ctx.historyUI());await sleep(5);assert(hasText(app,'+1 вращение'));assert(hasText(app,'980 очков'));
 console.log('Workshop creation, payment date and game history PASS');
@@ -198,7 +220,7 @@ assert(hasText(body,'60 номерков'));click(buttonByText(body,'Собра�
 const bodyPick=labelled('Модель тела');bodyPick.selectedIndex=1;bodyPick.listeners.change[0]();
 const joint=labelled('Шарниры');joint.value='1';joint.listeners.input[0]();
 assert.equal(findAll(body,e=>e.attrs.placeholder==='Сумма в рублях')[0].value,'3600');
-toggleFree('Поворотное бедро');
+toggleFree('Поворотное бедро');stay('обмен');
 toggleFree('Обычная стопа');toggleFree('Обычная стопа');
 assert.equal(findAll(body,e=>e.attrs.placeholder==='Сумма в рублях')[0].value,'3600');
 labelled('Утверждено мастерской').checked=true;click(buttons(body).find(b=>textOf(b)==='Сохранить'));await sleep(10);
@@ -209,7 +231,12 @@ ctx.Nomerok.api.post=async(a,x)=>a==='vkBodyCatalog'?{ok:true,enabled:true,prici
 await ctx.exchangeBody();
 const selectBody=findAll(body,e=>e.tag==='select'&&hasText(e,'Выберите тело'))[0];selectBody.selectedIndex=1;selectBody.listeners.change[0]();
 const cabinetJoint=findAll(body,e=>e.attrs['aria-label']==='Шарниры').at(-1);cabinetJoint.value='2';cabinetJoint.listeners.input[0]();
+stay('обмен');
 click(buttonByText(body,'Подтвердить обмен'));await sleep(5);
+stay('обмен');
+const activeDialog=findAll(body,e=>e.className==='overlay').at(-1);
+click(findAll(activeDialog,e=>e.className==='x')[0]);
+assert(!activeDialog.isConnected);assert(!events.has('beforeunload'));
 assert.equal(payload.quote,16200);assert.equal(payload.tickets,30);assert.equal(payload.model,'Алена');assert(!('merge' in payload));
 console.log('Single cabinet exchange with live quote PASS');
 pricing.groups.unshift({name:'Услуги мастерской',service:true,items:[{id:'printGrams',price:35,label:'3D печать',unit:'г',max:99999,step:0.1}]});
@@ -234,7 +261,7 @@ assert.equal(saved.orderVk,'https://vk.ru/id432123');assert.equal(saved.qty,0);a
 console.log('VK order, admin refund and cabinet workshop service PASS');
 click(buttonByText(app,'+ Старый обмен'));
 const ctl=label=>findAll(body,e=>e.attrs.placeholder===label).at(-1);
-ctl('Имя заказчика').value='Архив';
+ctl('Имя заказчика').value='Архив';stay('обмен');
 const oldTickets=ctl('Например, 30');oldTickets.value='30';oldTickets.listeners.input[0]();
 assert.equal(ctl('Сумма в рублях').value,'6000');ctl('Сумма в рублях').value='4900';
 click(buttons(body).filter(b=>textOf(b)==='К оформлению').at(-1));await sleep(5);

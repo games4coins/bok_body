@@ -749,5 +749,25 @@
     return draft;
   }
 
-  global.Nomerok = { saveOrder, deliveryDraft, sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
+  // Only keep the initial values in memory while this particular sheet is open.
+  function guardOrder(sheet, {kind='заказ', started=false, busy=()=>false}) {
+    const snapshot=()=>JSON.stringify(Array.from(sheet.querySelectorAll('input, textarea, select'),
+      e=>[e.value,e.checked,e.selectedIndex,e.validity?.badInput]));
+    const initial=snapshot();
+    const pending=()=>sheet.inert||busy();
+    const changed=()=>started||snapshot()!==initial;
+    const warn=e=>{
+      if(!sheet.isConnected||(!pending()&&!changed()))return;
+      e.preventDefault();
+      e.returnValue=true;
+    };
+    global.addEventListener?.('beforeunload',warn);
+    return {
+      allow:()=>!pending()&&(!changed()||global.confirm(
+        'У вас есть несохранённый '+kind+'. Выйти без сохранения?\n\n«Отмена» — продолжить заполнение. «ОК» — удалить введённые данные.')),
+      dispose:()=>global.removeEventListener?.('beforeunload',warn)
+    };
+  }
+
+  global.Nomerok = { guardOrder, saveOrder, deliveryDraft, sortedGifts, giftDate, CFG, DEMO, h, fill, timerSpan, tickTimer, timerNodes, svg, qrSvg, safeUrl, avatar, nowMs, tzName, fmtDT, fmtLeft, fmtMin, clientId, store, copyText, toast, beep, unlockAudio, avatarColor, api, gridQuality, bookingGridColumns, bookingGridStyle };
 })(window);
