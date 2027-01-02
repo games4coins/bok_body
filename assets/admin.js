@@ -1018,6 +1018,69 @@
     return h('section',{class:'card cash-box'},toggle,body);
   }
 
+  function reminderRows(rows,mode){
+    return rows.map(row=>({...row,numbers:row.numbers.filter(n=>
+      mode==='all'||(mode==='claimed')===row.claimed.includes(n))})).filter(row=>row.numbers.length);
+  }
+
+  function reminderText(rows,event,mode) {
+    const tags=[],missing=[],seen=new Set();
+    for(const row of rows){
+      const id=String(row.vkId||'');
+      const name=String(row.name||'').replace(/[^а-яёa-z0-9 .’'-]/gi,' ').replace(/\s+/g,' ').trim().slice(0,55)||'Участник';
+      if(!/^[1-9]\d{0,14}$/.test(id)){missing.push(row);continue;}
+      if(!seen.has(id))tags.push('[id'+id+'|'+name+']');
+      seen.add(id);
+    }
+    const list=tags.join(', ');
+    const title=event?'Эфир №'+event+' · ':'';
+    const message=mode==='claimed'?'Оплата отмечена, но ещё не подтверждена. Проверьте, пожалуйста, что в комментарии к посту бронирования есть номерки и скриншот оплаты.':
+      'Пожалуйста, проверьте свои номерки. Если уже оплатили, отметьте оплату на странице бронирования и оставьте номерки со скриншотом в комментарии к посту бронирования.';
+    return {missing,list,post:list?title+'Напоминание о брони 💛\n\n'+list+'\n\n'+message+' Спасибо!':''};
+  }
+
+  async function showReminders(mode='all'){
+    const body=h('div',null,'Проверяем брони…');
+    openModal([h('h2',null,'Напоминание для ВК'),body]);
+    const dialog=modal;
+    const retry=h('button',{class:'btn btn-ghost btn-sm',onclick:()=>showReminders(mode)},'Обновить список');
+    const r=await api.post('adminReminders',{password:A.pw}).catch(()=>null);
+    if(modal!==dialog||!A.pw)return;
+    if(!r?.ok||!Array.isArray(r.rows)){
+      fill(body,h('p',null,'Не удалось проверить брони. Попробуйте ещё раз.'),retry);return;
+    }
+    const result=h('div');
+    const filter=h('select',{class:'input','aria-label':'Статус брони',onchange:()=>{mode=filter.value;draw();}},
+      h('option',{value:'all'},'Все без подтверждения'),
+      h('option',{value:'pending'},'Ждут оплаты'),
+      h('option',{value:'claimed'},'Оплата заявлена'));
+    filter.value=mode;
+    fill(body,filter,result);
+    draw();
+    function draw(){
+      const rows=reminderRows(r.rows,mode);
+      const {list,post,missing}=reminderText(rows,r.event,mode);
+      const preview=h('textarea',{class:'input',readonly:true,rows:6,'aria-label':'Текст для ВК',
+        style:{width:'100%',height:'auto',fontSize:'16px',lineHeight:'1.45',resize:'vertical',userSelect:'text',webkitUserSelect:'text'}});
+      preview.value=post;
+      const copy=async value=>{
+        preview.value=value;
+        if(await copyText(value).catch(()=>false))toast('Скопировано для ВК');
+        else {preview.focus();preview.select();toast('Текст выделен. Скопируйте его вручную.');}
+      };
+      fill(result,h('p',{class:'hint'},(r.event?'Эфир №'+r.event+' · ':'')+(rows.length?
+        'участников '+rows.length+' · номерков '+rows.reduce((n,x)=>n+x.numbers.length,0):'Нет броней по этому фильтру')),
+        list?[preview,h('div',{style:{display:'flex',flexWrap:'wrap',gap:'8px',margin:'12px 0'}},
+          h('button',{class:'btn btn-primary',onclick:()=>copy(list)},'Копировать теги ВК'),
+          h('button',{class:'btn btn-ghost',onclick:()=>copy(post)},'Копировать пост'))]:null,
+        missing.length?h('div',{class:'card',style:{marginBottom:'12px'}},
+          h('b',null,'Без подтверждённого VK ID · '+missing.length),
+          h('p',{class:'hint'},'В текст для ВК не включены.'),
+          missing.map(x=>h('div',null,x.name+' · № '+x.numbers.join(', ')))):null,
+        retry,h('p',{class:'hint'},'Перед копированием обновите список, если статус брони мог измениться.'));
+    }
+  }
+
   function queueView() {
     const st = A.st;
     // Keep the input mounted while users type. Rebuilding renderTab() on each
@@ -1058,7 +1121,9 @@
         h('b',null,'Свободно '+st.counts.free+' · ждут '+st.counts.pending+
         ' · оплата заявлена '+st.counts.paid+' · подтверждено '+st.counts.taken+
         (st.counts.blocked?' · блок '+st.counts.blocked:''))),
-      bookingMoneyView(st),chips,search,results);
+      bookingMoneyView(st),
+      h('button',{class:'btn btn-ghost btn-block',style:{marginBottom:'12px'},onclick:()=>showReminders()},'Без подтверждения · список для ВК'),
+      chips,search,results);
   }
 
   function timerLine(b) {

@@ -32,9 +32,16 @@
     class: 'input', type: 'search', placeholder: 'Найти имя или номерок', autocomplete: 'off',
     oninput: (e) => { S.search = e.target.value; renderPlayers(); }
   });
+  const pendingTitle=h('summary',{style:{cursor:'pointer',fontWeight:'700',padding:'11px 12px'}});
+  const pendingList=h('div',{style:{maxHeight:'32vh',overflowY:'auto',padding:'0 12px 8px'}});
+  const pendingFilter=h('select',{class:'input','aria-label':'Статус брони',style:{width:'calc(100% - 24px)',margin:'0 12px 8px'},onchange:()=>renderPlayers()},
+    h('option',{value:'all'},'Все без подтверждения'),
+    h('option',{value:'pending'},'Ждут оплаты'),
+    h('option',{value:'claimed'},'Оплата заявлена'));
+  const pendingPanel=h('details',{hidden:true,style:{background:'#fff4e7',color:'#713810',borderRadius:'14px',marginBottom:'10px'}},pendingTitle,pendingFilter,pendingList);
   const plistEl = h('div', { class: 'plist' });
   const playersCard = h('aside', { class: 'card players', 'aria-label': 'Список участников' },
-    h('div', { class: 'players-head' }, h('h2', null, 'Участники'), countChip), searchEl, plistEl,
+    h('div', { class: 'players-head' }, h('h2', null, 'Участники'), countChip), pendingPanel, searchEl, plistEl,
     h('div', { class: 'note-foot' }, h('span', { class: 'chip' }, '№'), ' подтверждено  ', h('span', { class: 'chip pend' }, '№'), ' ждёт подтверждения'));
 
   // ЭФИРЫ, row 4 of номерки.xlsx, indexed by event number minus one.
@@ -2015,6 +2022,20 @@
   function renderPlayers() {
     const st = S.st;
     countChip.textContent = String(st.players.length);
+    const waiting=st.players.filter(p=>p.unpaid?.length||p.claimed?.length);
+    pendingPanel.hidden=!waiting.length;
+    pendingTitle.textContent='Без подтверждения · '+waiting.length;
+    const groups=[['pending','Ждут оплаты','unpaid'],['claimed','Оплата заявлена','claimed']];
+    const sections=[];
+    for(const [type,label,key] of groups){
+      if(pendingFilter.value && pendingFilter.value!=='all' && pendingFilter.value!==type)continue;
+      const people=waiting.filter(p=>p[key]?.length);
+      if(!people.length)continue;
+      sections.push(h('b',{style:{display:'block',margin:'8px 0'}},label+' · '+people.length),
+        people.map(p=>h('div',{style:{display:'flex',gap:'8px',justifyContent:'space-between',padding:'6px 0',borderTop:'1px solid #efdcc9',overflowWrap:'anywhere'}},
+          h('span',null,p.name),h('b',{style:{textAlign:'right',minWidth:'4em'}},'№ '+p[key].join(', ')))));
+    }
+    fill(pendingList,sections.length?sections:'Нет броней по этому фильтру');
     const q = norm(S.search.trim());
     const players = st.players.slice().sort((a, b) => norm(a.name) < norm(b.name) ? -1 : norm(a.name) > norm(b.name) ? 1 : 0)
       .filter((p) => !q || norm(p.name).indexOf(q) >= 0 || p.items.some((it) => String(it[0]) === q));
